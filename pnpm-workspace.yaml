@@ -1,0 +1,13 @@
+nodeVersion: 26.12.1
+engineStrict: true
+packages:
+  - .
+overrides:
+  '@gs/utils': 0.1.1
+  mongoose: '>=7.8.10 <8.0.0'
+  mongodb: ^5.9.2
+allowBuilds:
+  '@nestjs/core': true
+  '@scarf/scarf': true
+  '@swc/core': true
+  esbuild: true

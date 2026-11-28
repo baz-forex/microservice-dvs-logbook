@@ -1,0 +1,56 @@
+# Salida compilada
+/dist
+dist-tools/
+/node_modules
+
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# Sistema operativo
+.DS_Store
+
+# Pruebas
+coverage/
+/.nyc_output
+
+# IDEs y editores
+/.idea
+.project
+.classpath
+
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+package-lock.json
+
+# Directorios de dependencias
+*.scannerwork
+rds-combined-ca-bundle.pem
+.codegpt
+
+# Husky
+.husky
+
+# Scripts
+scripts/
+scripts/*

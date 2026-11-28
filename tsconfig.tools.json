@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist-tools",
+    "types": ["node"]
+  },
+  "include": [
+    "tests/contract/catalog-contract.ts",
+    "tests/parity/compare-readings.ts",
+    "src/common/normalizer.ts"
+  ],
+  "exclude": ["dist", "dist-tools", "node_modules"]
+}

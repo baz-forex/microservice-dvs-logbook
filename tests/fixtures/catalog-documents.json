@@ -1,0 +1,21 @@
+{
+  "catNacionalidades": [
+    { "_id": "MX", "descripcion": "México", "activo": true, "restriccion_pais": false, "restriccion_nacionalidad": false }
+  ],
+  "catEstados": [{ "_id": "CDMX", "descripcion": "Ciudad de México", "activo": true }],
+  "catMonedas": [
+    { "_id": "USD", "descripcion": "Dólar", "activo": true, "limites": [] },
+    { "_id": "OLP", "descripcion": "Operación Local Protegida", "activo": true, "limites": [] }
+  ],
+  "catIdentificaciones": [
+    { "_id": "doc-1", "id_cliente_amigo": "INE", "descripcion": "INE", "activo": true }
+  ],
+  "catEstatusCotizacion": [{ "_id": "quote-1", "compra": { "estatus_banca": "PENDIENTE" } }],
+  "catTipoOperacion": [{ "_id": "410", "descripcion": "COMPRA EFECTIVO", "activo": true }],
+  "catTipoCliente": [{ "_id": "PF", "descripcion": "Persona física", "activo": true }],
+  "catPerfilClienteCampanias": [{ "_id": "P", "descripcion": "Perfil", "activo": true }],
+  "catTipoLimiteCampanias": [{ "_id": "D", "descripcion": "Diario", "activo": true }],
+  "catTipoAcumuladoCampanias": [{ "_id": "M", "descripcion": "Mensual", "activo": true }],
+  "catEstatusCampanias": [{ "_id": "A", "descripcion": "Activa", "activo": true }],
+  "catRangoEdadesCampanias": [{ "_id": "1", "descripcion": "Adultos", "activo": true, "minimo": 18, "maximo": 65 }]
+}

@@ -1,0 +1,24 @@
+{
+  "withData": {
+    "codigo": "200.Portal-Divisas.200",
+    "mensaje": "Operación exitosa.",
+    "folio": "synthetic-folio",
+    "resultado": [{ "id": "USD", "descripcion": "Dólar", "activo": true }]
+  },
+  "empty": {
+    "codigo": "404.Portal-Divisas.404",
+    "mensaje": "No existe información.",
+    "folio": "synthetic-folio",
+    "info": "https://baz-developer.bancoazteca.com.mx/info#404.Portal-Divisas.404",
+    "detalles": ["No existe informacion."]
+  },
+  "duplicate": {
+    "codigo": "400.Portal-Divisas.400",
+    "mensaje": "Petición no válida.",
+    "detalles": ["Ya existe un limite de divisa igual."]
+  },
+  "dependencyFailure": {
+    "codigo": "500.Portal-Divisas.500",
+    "mensaje": "Ocurrio un error al procesar la peticion."
+  }
+}
