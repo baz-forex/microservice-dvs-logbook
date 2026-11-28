@@ -52,5 +52,5 @@ rds-combined-ca-bundle.pem
 .husky
 
 # Scripts
-scripts/
+scripts
 scripts/*
