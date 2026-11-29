@@ -2,6 +2,7 @@ import './bootstrap-env';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { WinstonModule } from 'nest-winston';
 import { CatalogsModule } from './modules/catalogs/catalogs.module';
 import { LogbookModule } from './modules/logbook/logbook.module';
 import { CommonModule } from './modules/common';
@@ -12,8 +13,11 @@ import {
   ResponseInterceptorProvider,
   SerializerInterceptorProvider
 } from './common/providers';
+import { loadCorporateLogger } from './common/corporate-logger';
 import { configuration, loadConfig } from './config/config';
 import { validateEnv } from './validate-env';
+
+const { loggerConfig } = loadCorporateLogger();
 
 // No cargues MonitoringModule cuando el interruptor corporativo sea explícitamente falso.
 // El paquete crea sus temporizadores de rotación de archivos al inicializar el módulo.
@@ -25,6 +29,7 @@ const config = loadConfig();
 @Module({
   imports: [
     CommonModule,
+    WinstonModule.forRoot(loggerConfig),
     CatalogsModule.register({ database: config.databaseEngine }),
     LogbookModule,
     ...monitoringModules,

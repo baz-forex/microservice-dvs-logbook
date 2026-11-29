@@ -2,49 +2,25 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { Logger, ValidationPipe, VersioningType } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { WINSTON_MODULE_NEST_PROVIDER } from "nest-winston";
 import * as expressWinston from "express-winston";
-import { WinstonModule } from "nest-winston";
 import { AppModule } from "./app.module";
 import { loadConfig } from "./config/config";
+import { loadCorporateLogger } from "./common/corporate-logger";
 import { correlationMiddleware } from "./common/correlation";
 import { createLoggerHttpConfig } from "./common/http-logger";
 import { createValidationException } from "./common/validation";
 
-type CorporateLoggerModule = typeof import("@gs/logger");
-
-function loadCorporateLogger(): CorporateLoggerModule {
-  if (process.env.AWS_LOG_ENABLED !== "false") {
-    return require("@gs/logger") as CorporateLoggerModule;
-  }
-
-  // @gs/logger instala un intervalo de vaciado al cargar su transporte de consola.
-  // La ruta deshabilitada sigue usando su formateador corporativo, pero no debe
-  // conservar un identificador de monitoreo cuando MonitoringModule no se compone intencionalmente.
-  const timers: ReturnType<typeof setInterval>[] = [];
-  const originalSetInterval = globalThis.setInterval;
-  globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
-    const timer = originalSetInterval(...args);
-    timers.push(timer);
-    return timer;
-  }) as typeof setInterval;
-  try {
-    return require("@gs/logger") as CorporateLoggerModule;
-  } finally {
-    globalThis.setInterval = originalSetInterval;
-    timers.forEach((timer) => clearInterval(timer));
-  }
-}
-
-const { loggerConfig, loggerHttpConfig } = loadCorporateLogger();
+const { loggerHttpConfig } = loadCorporateLogger();
 
 export async function createApplication() {
   const config = loadConfig();
   process.env.PROXY_HEADER_NAME ||= config.proxyHeaderName;
   process.env.SECURITY_HEADER_NAME ||= config.securityHeaderName;
   const app = await NestFactory.create(AppModule, {
-    // logger: WinstonModule.createLogger(loggerConfig),
     rawBody: true,
   });
+  app.useLogger(app.get(WINSTON_MODULE_NEST_PROVIDER));
   app.use(correlationMiddleware);
   app.use(expressWinston.logger(createLoggerHttpConfig(loggerHttpConfig)));
   app.useGlobalPipes(

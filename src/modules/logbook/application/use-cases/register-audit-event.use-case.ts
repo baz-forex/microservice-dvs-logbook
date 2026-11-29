@@ -5,6 +5,7 @@ import {
 } from '../../domain/audit-event';
 import type {
   AuditEventRegistrationPort,
+  AuditLoggerPort,
   AuditIdentityContext,
   AuditIdentityResolverPort,
   AuditPolicyPort
@@ -27,11 +28,12 @@ export class RegisterAuditEventUseCase {
   constructor(
     private readonly registration: AuditEventRegistrationPort,
     private readonly identityResolver: AuditIdentityResolverPort,
-    private readonly policy: AuditPolicyPort
+    private readonly policy: AuditPolicyPort,
+    private readonly logger: AuditLoggerPort
   ) {}
 
   async execute(command: RegisterAuditEventCommand, operation: string): Promise<AuditRegistrationResult> {
-    logExecution('started', {
+    this.logger.info('audit.registration.started', {
       operation,
       command: {
         id: '[REDACTED]',
@@ -46,10 +48,10 @@ export class RegisterAuditEventUseCase {
     });
 
     const decision = await this.policy.getDecision(operation);
-    logExecution('policy-resolved', { operation, decision });
+    this.logger.info('audit.registration.policy-resolved', { operation, decision });
 
     const identity = await this.identityResolver.resolve(command.identityContext);
-    logExecution('identity-resolved', {
+    this.logger.info('audit.registration.identity-resolved', {
       operation,
       identity: {
         resolved: true,
@@ -70,9 +72,9 @@ export class RegisterAuditEventUseCase {
       ...(command.previousState === undefined ? {} : { previousState: command.previousState }),
       ...(command.currentState === undefined ? {} : { currentState: command.currentState })
     });
-    logExecution('event-created', {
+    this.logger.info('audit.registration.event-created', {
       operation,
-      event: {
+      auditEvent: {
         id: '[REDACTED]',
         moduleId: event.moduleId,
         identity: '[REDACTED]',
@@ -86,11 +88,11 @@ export class RegisterAuditEventUseCase {
 
     try {
       const auditId = await this.registration.register(event);
-      logExecution('persisted', { operation, auditId: '[REDACTED]' });
+      this.logger.info('audit.registration.persisted', { operation, auditId: '[REDACTED]' });
       return { status: 'recorded', auditId };
     } catch (error) {
       if (error instanceof DuplicateAuditEventError) throw error;
-      logExecution('persistence-failed', {
+      this.logger.error('audit.registration.persistence-failed', {
         operation,
         criticality: decision.criticality,
         failureMode: decision.failureMode,
@@ -102,12 +104,4 @@ export class RegisterAuditEventUseCase {
       return { status: 'degraded' };
     }
   }
-}
-
-function logExecution(stage: string, details: Readonly<Record<string, unknown>>): void {
-  console.info(JSON.stringify({
-    component: 'RegisterAuditEventUseCase',
-    stage,
-    ...details
-  }));
 }

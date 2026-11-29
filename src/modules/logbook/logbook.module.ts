@@ -3,6 +3,7 @@ import { FailedProxyAuthException, ProxyAuthGuard } from '@gs/proxy';
 import { DocumentDBModule } from '@gs/documentdb';
 import { getConnectionToken } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
+import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import { loadConfig, type AppConfig } from '../../config/config';
 import { RegisterAuditEventUseCase } from './application/use-cases/register-audit-event.use-case';
 import { QueryAuditEventsUseCase } from './application/use-cases/query-audit-events.use-case';
@@ -14,6 +15,7 @@ import { MongoAuditRepository } from './infrastructure/mongo-audit.repository';
 import { ServiceAuditIdentityAdapter } from './infrastructure/audit-identity.adapter';
 import { InternalAuditPolicyAdapter } from './infrastructure/audit-policy.adapter';
 import { LogbookBoundaryAdapter } from './infrastructure/logbook-boundary.adapter';
+import { CorporateAuditLoggerAdapter } from './infrastructure/corporate-audit-logger.adapter';
 import { LogbookController } from './presentation/logbook.controller';
 import {
   AUDIT_CONSUMER_AUTHORIZATION,
@@ -21,6 +23,7 @@ import {
   AUDIT_EVENT_REGISTRATION,
   AUDIT_EVENT_LOOKUP,
   AUDIT_EVENT_QUERY,
+  AUDIT_LOGGER,
   AUDIT_IDENTITY_RESOLVER,
   LOGBOOK_CONFIG,
   AUDIT_POLICY,
@@ -87,6 +90,12 @@ const proxyAuthProvider = loadConfig().nodeEnv === 'test'
       useClass: InternalAuditPolicyAdapter
     },
     {
+      provide: AUDIT_LOGGER,
+      inject: [WINSTON_MODULE_NEST_PROVIDER],
+      useFactory: (logger: ConstructorParameters<typeof CorporateAuditLoggerAdapter>[0]) =>
+        new CorporateAuditLoggerAdapter(logger)
+    },
+    {
       provide: AUDIT_CONSUMER_AUTHORIZATION,
       inject: [LOGBOOK_CONFIG],
       useFactory: (config: AppConfig) =>
@@ -97,9 +106,10 @@ const proxyAuthProvider = loadConfig().nodeEnv === 'test'
       useFactory: (
         registration: ConstructorParameters<typeof RegisterAuditEventUseCase>[0],
         identityResolver: ConstructorParameters<typeof RegisterAuditEventUseCase>[1],
-        policy: ConstructorParameters<typeof RegisterAuditEventUseCase>[2]
-      ) => new RegisterAuditEventUseCase(registration, identityResolver, policy),
-      inject: [AUDIT_EVENT_REGISTRATION, AUDIT_IDENTITY_RESOLVER, AUDIT_POLICY]
+        policy: ConstructorParameters<typeof RegisterAuditEventUseCase>[2],
+        logger: ConstructorParameters<typeof RegisterAuditEventUseCase>[3]
+      ) => new RegisterAuditEventUseCase(registration, identityResolver, policy, logger),
+      inject: [AUDIT_EVENT_REGISTRATION, AUDIT_IDENTITY_RESOLVER, AUDIT_POLICY, AUDIT_LOGGER]
     },
     {
       provide: QueryAuditEventsUseCase,
