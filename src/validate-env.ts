@@ -15,6 +15,9 @@ const knownEnvironmentKeys = [
   "DATABASE_ENGINE",
   "MONGO_URI",
   "CATALOGS_DB",
+  "LOGBOOK_DB",
+  "LOGBOOK_COLLECTION",
+  "LOGBOOK_ALLOWED_CONSUMERS",
   "DOCUMENT_DB_DATABASE",
   "DOCUMENT_DB_CONNECTION_ATTEMPTS",
   "DOCUMENT_DB_CONNECTION_TIMEOUT",
@@ -155,6 +158,9 @@ export function validateEnv(
 
       MONGO_URI: str(requiredWhen(isMongoEnvironment)),
       CATALOGS_DB: str(requiredWhen(isMongoEnvironment)),
+      LOGBOOK_DB: str(requiredWhen(isExternalEnvironment)),
+      LOGBOOK_COLLECTION: str(requiredWhen(isExternalEnvironment)),
+      LOGBOOK_ALLOWED_CONSUMERS: str(requiredWhen(isExternalEnvironment)),
       DOCUMENT_DB_DATABASE: str(requiredWhen(isDocumentDbEnvironment)),
       DOCUMENT_DB_CONNECTION_ATTEMPTS: num(
         requiredWhen(isDocumentDbEnvironment),

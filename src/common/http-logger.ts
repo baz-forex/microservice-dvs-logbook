@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import type { FilterRequest, FilterResponse } from 'express-winston';
 
 const REDACTED_VALUE = '[REDACTED]';
-const sensitiveKeyPattern = /authorization|token|password|secret|credential|private.?key|hmac|passphrase|x-id-acceso|api.?key|account|card|cvv|clabe|iban|balance|amount|monto|saldo|financial|email|phone|telephone|address|ssn|curp|rfc|^id$|codigoDivisa|idTipoOperacion|limites|resultado|detalles|descripcion/i;
+const sensitiveKeyPattern = /authorization|token|password|secret|credential|private.?key|hmac|passphrase|x-id-acceso|api.?key|account|card|cvv|clabe|iban|balance|amount|monto|saldo|financial|email|phone|telephone|address|ssn|curp|rfc|^id$|codigoDivisa|idTipoOperacion|limites|resultado|detalles|descripcion|description|previous.?state|current.?state/i;
 
 export function sanitizeForLogging(value: unknown, key?: string): unknown {
   if (key && sensitiveKeyPattern.test(key)) return REDACTED_VALUE;
@@ -26,9 +26,14 @@ function responseFilter(response: FilterResponse, propertyName: string): unknown
   return sanitizeForLogging(response[propertyName], propertyName);
 }
 
-export function createLoggerHttpConfig(
-  baseConfig: Record<string, unknown>,
-): Record<string, unknown> {
+export function createLoggerHttpConfig<T extends Record<string, unknown>>(
+  baseConfig: T,
+): T & {
+  requestFilter: typeof requestFilter;
+  responseFilter: typeof responseFilter;
+  headerBlacklist: string[];
+  dynamicMeta: (request: Request, response: Response) => { res: { headers: unknown; body: unknown } };
+} {
   return {
     ...baseConfig,
     requestFilter,
@@ -49,5 +54,10 @@ export function createLoggerHttpConfig(
         body: sanitizeForLogging((response as Response & { body?: unknown }).body)
       }
     })
+  } as T & {
+    requestFilter: typeof requestFilter;
+    responseFilter: typeof responseFilter;
+    headerBlacklist: string[];
+    dynamicMeta: (request: Request, response: Response) => { res: { headers: unknown; body: unknown } };
   };
 }

@@ -1,0 +1,131 @@
+import {
+  Body,
+  BadRequestException,
+  ConflictException,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Post,
+  Req,
+  ServiceUnavailableException,
+  UseGuards
+} from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { RegisterAuditEventUseCase } from '../application/use-cases/register-audit-event.use-case';
+import { GetAuditEventUseCase } from '../application/use-cases/get-audit-event.use-case';
+import { QueryAuditEventsUseCase } from '../application/use-cases/query-audit-events.use-case';
+import { InvalidAuditEventError } from '../domain/audit-event';
+import {
+  AuditRequiredFailureError,
+  DuplicateAuditEventError
+} from '../application/use-cases/audit-use-case-errors';
+import { AuditConsumerGuard, type AuditRequest } from '../infrastructure/audit-consumer.guard';
+import { CreateAuditEventDto } from './audit-event.dto';
+import { AuditQueryDto } from './audit-query.dto';
+import { toLegacyAuditEvent, toLegacyAuditSummary } from './audit-response.mapper';
+import { InvalidAuditQueryError } from '../application/use-cases/audit-use-case-errors';
+
+@ApiTags('Logbook')
+@ApiResponse({ status: HttpStatus.UNAUTHORIZED, description: 'Credencial ausente o inválida.' })
+@ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'Consumidor no autorizado.' })
+@UseGuards(AuditConsumerGuard)
+@Controller()
+export class LogbookController {
+  constructor(
+    private readonly registerAuditEventUseCase: RegisterAuditEventUseCase,
+    private readonly queryAuditEventsUseCase: QueryAuditEventsUseCase,
+    private readonly getAuditEventUseCase: GetAuditEventUseCase
+  ) {}
+
+  @Post('interno/eventos-de-auditoria')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Registra un evento de auditoría servicio-a-servicio' })
+  @ApiResponse({ status: HttpStatus.CREATED, schema: { example: { id: 'synthetic-audit-id' } } })
+  async registerAuditEvent(
+    @Body() body: CreateAuditEventDto,
+    @Req() request: AuditRequest
+  ): Promise<{ id: string }> {
+    const consumerId = request.auditPrincipal?.consumerId;
+    if (!consumerId) throw new ServiceUnavailableException('Servicio no disponible.');
+
+    try {
+      const result = await this.registerAuditEventUseCase.execute({
+        id: body.id,
+        moduleId: body.moduleId,
+        identityContext: { userId: consumerId, moduleId: body.moduleId },
+        action: body.action,
+        description: body.description,
+        correlationId: body.correlationId,
+        ...(body.previousState === undefined ? {} : { previousState: body.previousState }),
+        ...(body.currentState === undefined ? {} : { currentState: body.currentState })
+      }, 'internal-audit-event');
+
+      if (result.status !== 'recorded' || !result.auditId) {
+        throw new ServiceUnavailableException('Servicio no disponible.');
+      }
+      return { id: result.auditId };
+    } catch (error) {
+      if (error instanceof DuplicateAuditEventError) {
+        throw new ConflictException('El evento ya fue registrado.');
+      }
+      if (error instanceof InvalidAuditEventError) {
+        throw new BadRequestException('Petición no válida.');
+      }
+      if (error instanceof AuditRequiredFailureError) {
+        throw new ServiceUnavailableException('Servicio no disponible.');
+      }
+      throw error;
+    }
+  }
+
+  @Post('api/bitacora')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Devuelve los registros de la bitácora' })
+  @ApiResponse({ status: HttpStatus.OK })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND })
+  async queryAuditEvents(
+    @Body() body: AuditQueryDto
+  ): Promise<ReturnType<typeof toLegacyAuditSummary>[]> {
+    try {
+      const result = await this.queryAuditEventsUseCase.execute({
+        moduleId: body.idModulo,
+        ...(body.fechaInicio === undefined ? {} : { startDate: body.fechaInicio }),
+        ...(body.fechaFin === undefined ? {} : { endDate: body.fechaFin }),
+        ...(body.idUsuario === undefined ? {} : { userId: body.idUsuario })
+      });
+      if (result.status === 404 || result.result === undefined) {
+        throw new NotFoundException('No existe informacion.');
+      }
+      return result.result.map(toLegacyAuditSummary);
+    } catch (error) {
+      if (error instanceof InvalidAuditQueryError) {
+        throw new BadRequestException('Petición no válida.');
+      }
+      throw error;
+    }
+  }
+
+  @Get('api/bitacora/:idBitacora')
+  @ApiOperation({ summary: 'Devuelve un registro de la bitácora por id' })
+  @ApiResponse({ status: HttpStatus.OK })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND })
+  async getAuditEvent(
+    @Param('idBitacora') id: string
+  ): Promise<ReturnType<typeof toLegacyAuditEvent>> {
+    try {
+      const result = await this.getAuditEventUseCase.execute(id);
+      if (result.status === 404 || result.result === undefined) {
+        throw new NotFoundException('No existe informacion.');
+      }
+      return toLegacyAuditEvent(result.result);
+    } catch (error) {
+      if (error instanceof InvalidAuditQueryError) {
+        throw new BadRequestException('Petición no válida.');
+      }
+      throw error;
+    }
+  }
+}

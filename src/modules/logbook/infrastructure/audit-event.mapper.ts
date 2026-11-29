@@ -1,0 +1,99 @@
+import {
+  AuditEvent,
+  AUDIT_ACTIONS,
+  type AuditAction,
+  type AuditDocument,
+  type AuditIdentity
+} from '../domain/audit-event';
+
+/**
+ * Infrastructure representation of the legacy bitácora document.
+ *
+ * This type deliberately does not leak into the domain or presentation layers.
+ * `_id` remains a string because that is the observed legacy representation.
+ */
+export interface AuditEventDocument {
+  readonly _id: string;
+  readonly idModulo: string;
+  readonly idUsuario: string;
+  readonly nombre?: string;
+  readonly apellidoPaterno?: string;
+  readonly apellidoMaterno?: string;
+  readonly tipoAccion: AuditAction;
+  readonly descripcionAccion: string;
+  readonly correlationId?: string;
+  readonly datosAnteriores?: AuditDocument;
+  readonly datosActuales?: AuditDocument;
+}
+
+export function toAuditEventDocument(event: AuditEvent): AuditEventDocument {
+  return {
+    _id: event.id,
+    idModulo: event.moduleId,
+    idUsuario: event.identity.userId,
+    ...(event.identity.firstName === undefined ? {} : { nombre: event.identity.firstName }),
+    ...(event.identity.paternalSurname === undefined ? {} : { apellidoPaterno: event.identity.paternalSurname }),
+    ...(event.identity.maternalSurname === undefined ? {} : { apellidoMaterno: event.identity.maternalSurname }),
+    tipoAccion: event.action,
+    descripcionAccion: event.description,
+    ...(event.correlationId === undefined ? {} : { correlationId: event.correlationId }),
+    ...(event.previousState === undefined ? {} : { datosAnteriores: copyDocument(event.previousState) }),
+    ...(event.currentState === undefined ? {} : { datosActuales: copyDocument(event.currentState) })
+  };
+}
+
+export function fromAuditEventDocument(document: Readonly<Record<string, unknown>>): AuditEvent {
+  const firstName = optionalString(document.nombre);
+  const paternalSurname = optionalString(document.apellidoPaterno);
+  const maternalSurname = optionalString(document.apellidoMaterno);
+  const identity: AuditIdentity = {
+    userId: requiredString(document.idUsuario, 'idUsuario'),
+    ...(firstName === undefined ? {} : { firstName }),
+    ...(paternalSurname === undefined ? {} : { paternalSurname }),
+    ...(maternalSurname === undefined ? {} : { maternalSurname })
+  };
+  const action = requiredString(document.tipoAccion, 'tipoAccion');
+  if (!AUDIT_ACTIONS.includes(action as AuditAction)) {
+    throw new Error('Invalid persisted audit action');
+  }
+
+  const correlationId = optionalString(document.correlationId);
+  const previousState = optionalDocument(document.datosAnteriores, 'datosAnteriores');
+  const currentState = optionalDocument(document.datosActuales, 'datosActuales');
+
+  return AuditEvent.create({
+    id: requiredString(document._id ?? document.id, '_id'),
+    moduleId: requiredString(document.idModulo, 'idModulo'),
+    identity,
+    action: action as AuditAction,
+    description: requiredString(document.descripcionAccion, 'descripcionAccion'),
+    ...(correlationId === undefined ? {} : { correlationId }),
+    ...(previousState === undefined ? {} : { previousState }),
+    ...(currentState === undefined ? {} : { currentState })
+  });
+}
+
+function requiredString(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new Error(`Invalid persisted audit field: ${field}`);
+  }
+  return value;
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+function optionalDocument(value: unknown, field: string): AuditDocument | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isRecord(value) || Array.isArray(value)) throw new Error(`Invalid persisted audit document: ${field}`);
+  return copyDocument(value as AuditDocument);
+}
+
+function copyDocument(document: AuditDocument): AuditDocument {
+  return JSON.parse(JSON.stringify(document)) as AuditDocument;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
