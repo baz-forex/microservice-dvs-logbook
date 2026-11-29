@@ -6,5 +6,6 @@ export const AUDIT_POLICY = Symbol('AUDIT_POLICY');
 export const AUDIT_CONSUMER_AUTHORIZATION = Symbol('AUDIT_CONSUMER_AUTHORIZATION');
 export const AUDIT_EVENT_QUERY = Symbol('AUDIT_EVENT_QUERY');
 export const AUDIT_EVENT_LOOKUP = Symbol('AUDIT_EVENT_LOOKUP');
+export const AUDIT_LOGGER = Symbol('AUDIT_LOGGER');
 export const LOGBOOK_CONFIG = Symbol('LOGBOOK_CONFIG');
 export const AUDIT_PRINCIPAL_REQUEST_KEY = 'auditPrincipal';

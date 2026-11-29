@@ -62,6 +62,11 @@ export interface AuditPolicyPort {
   getDecision(operation: string): Promise<AuditPolicyDecision>;
 }
 
+export interface AuditLoggerPort {
+  info(event: string, metadata: Readonly<Record<string, unknown>>): void;
+  error(event: string, metadata: Readonly<Record<string, unknown>>): void;
+}
+
 export interface AuditEventInput {
   readonly id: string;
   readonly moduleId: string;
