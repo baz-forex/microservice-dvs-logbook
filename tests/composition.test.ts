@@ -28,6 +28,9 @@ const environmentKeys = [
   'DATABASE_ENGINE',
   'MONGO_URI',
   'CATALOGS_DB',
+  'LOGBOOK_DB',
+  'LOGBOOK_COLLECTION',
+  'LOGBOOK_ALLOWED_CONSUMERS',
   'DOCUMENT_DB_DATABASE',
   'DOCUMENT_DB_CONNECTION_ATTEMPTS',
   'DOCUMENT_DB_CONNECTION_TIMEOUT',
@@ -97,7 +100,10 @@ describe('catalog persistence composition', () => {
       MICROSERVICE_PORT: '5050',
       DATABASE_ENGINE: 'mongodb',
       MONGO_URI: 'mongodb://localhost:27017',
-      CATALOGS_DB: 'catalogs'
+      CATALOGS_DB: 'catalogs',
+      LOGBOOK_DB: 'logbook',
+      LOGBOOK_COLLECTION: 'bitacoraPortalDivisas',
+      LOGBOOK_ALLOWED_CONSUMERS: 'synthetic-logbook-consumer'
     }, () => {
       const dynamicModule = CatalogsModule.register({ database: 'mongodb' });
       const provider = repositoryProvider(dynamicModule);
@@ -118,7 +124,10 @@ describe('catalog persistence composition', () => {
       DOCUMENT_DB_CONNECTION_TIMEOUT: '90000',
       DOCUMENT_DB_CERTIFICATED_NAME: 'certificate.pem',
       DOCUMENT_DB_CREDENTIALS_SECRET: 'secret',
-      DOCUMENT_DB_URI: 'mongodb://documentdb'
+      DOCUMENT_DB_URI: 'mongodb://documentdb',
+      LOGBOOK_DB: 'logbook',
+      LOGBOOK_COLLECTION: 'bitacoraPortalDivisas',
+      LOGBOOK_ALLOWED_CONSUMERS: 'synthetic-logbook-consumer'
     }, () => {
       const dynamicModule = CatalogsModule.register({ database: 'documentdb' });
       const provider = repositoryProvider(dynamicModule);

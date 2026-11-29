@@ -46,11 +46,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     res.status(status).json(body);
   }
 
-  private codeForStatus(status: number): 'NO_AUTORIZADO' | 'NO_PERMITIDO' | 'PETICION_INCORRECTA' | 'SIN_RESULTADOS' | 'ERROR_INTERNO' {
+  private codeForStatus(status: number): 'NO_AUTORIZADO' | 'NO_PERMITIDO' | 'PETICION_INCORRECTA' | 'SIN_RESULTADOS' | 'CONFLICTO' | 'SERVICIO_NO_DISPONIBLE' | 'ERROR_INTERNO' {
     if (status === HttpStatus.UNAUTHORIZED) return 'NO_AUTORIZADO';
     if (status === HttpStatus.FORBIDDEN) return 'NO_PERMITIDO';
     if (status === HttpStatus.BAD_REQUEST) return 'PETICION_INCORRECTA';
     if (status === HttpStatus.NOT_FOUND) return 'SIN_RESULTADOS';
+    if (status === HttpStatus.CONFLICT) return 'CONFLICTO';
+    if (status === HttpStatus.SERVICE_UNAVAILABLE) return 'SERVICIO_NO_DISPONIBLE';
     return 'ERROR_INTERNO';
   }
 
@@ -58,6 +60,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (status === HttpStatus.BAD_REQUEST) return ['El cuerpo de la petición no cumple las validaciones requeridas.'];
     if (status === HttpStatus.NOT_FOUND) return ['No existe informacion.'];
     if (status === HttpStatus.UNAUTHORIZED || status === HttpStatus.FORBIDDEN) return ['Acceso denegado.'];
+    if (status === HttpStatus.CONFLICT) return ['El evento ya fue registrado.'];
+    if (status === HttpStatus.SERVICE_UNAVAILABLE) return ['El servicio no está disponible.'];
     return ['Error no controlado.'];
   }
 

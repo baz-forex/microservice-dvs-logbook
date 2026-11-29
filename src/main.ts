@@ -46,7 +46,7 @@ export async function createApplication() {
     rawBody: true,
   });
   app.use(correlationMiddleware);
-  app.use(expressWinston.logger(loggerHttpConfig));
+  app.use(expressWinston.logger(createLoggerHttpConfig(loggerHttpConfig)));
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,

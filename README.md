@@ -1,16 +1,16 @@
-# Microservice DVS Catalogs
+# Microservice DVS LogBook
 
-Microservicio NestJS para los catálogos de Divisas, compatible con el contrato
+Microservicio NestJS para la bitácora de Divisas, compatible con el contrato
 legacy de `Portal-Divisas`.
 
 ## Requisitos
 
-| Requisito | Detalle |
-| --- | --- |
-| Node.js | Versión exacta `v26.12.1`. |
-| pnpm | Versión `12.5.1`. |
-| NestJS | Versión mayor `v11.x`. |
-| Base de datos | MongoDB o AWS DocumentDB cuando no se use memoria. |
+| Requisito              | Detalle                                             |
+| ---------------------- | --------------------------------------------------- |
+| Node.js                | Versión exacta `v26.12.1`.                          |
+| pnpm                   | Versión `12.5.1`.                                   |
+| NestJS                 | Versión mayor `v11.x`.                              |
+| Base de datos          | MongoDB o AWS DocumentDB cuando no se use memoria.  |
 | AWS CLI y CodeArtifact | Requeridos para instalar las dependencias privadas. |
 
 Las versiones de Node.js y pnpm están fijadas en `package.json`. La versión de
@@ -72,20 +72,20 @@ registro privado y la limpieza automática de credenciales.
 Configura estas variables en `.env` para definir el puerto, la URL base y el
 prefijo global de las rutas:
 
-| Variable | Valor de ejemplo | Descripción |
-| --- | --- | --- |
-| `MICROSERVICE_PORT` | `5050` | Puerto local donde escucha el servicio. |
-| `MICROSERVICE_PREFIX` | `/portal-divisas/configuraciones/catalogos` | Prefijo global de las URLs. |
-| `MICROSERVICE_URL` | `http://localhost:5050` | URL base del servicio. |
-| `MICROSERVICE_VERSION` | `1` | Versión que forma parte del prefijo global. |
+| Variable               | Valor de ejemplo                           | Descripción                                 |
+| ---------------------- | ------------------------------------------ | ------------------------------------------- |
+| `MICROSERVICE_PORT`    | `5051`                                     | Puerto local donde escucha el servicio.     |
+| `MICROSERVICE_PREFIX`  | `/portal-divisas/configuraciones/bitacora` | Prefijo global de las URLs.                 |
+| `MICROSERVICE_URL`     | `http://localhost:5051`                    | URL base del servicio.                      |
+| `MICROSERVICE_VERSION` | `1`                                        | Versión que forma parte del prefijo global. |
 
 Ejemplo:
 
 ```dotenv
 # RUTA DEL MICROSERVICIO
-MICROSERVICE_PORT=5050
-MICROSERVICE_PREFIX=/portal-divisas/configuraciones/catalogos
-MICROSERVICE_URL=http://localhost:5050
+MICROSERVICE_PORT=5051
+MICROSERVICE_PREFIX=/portal-divisas/configuraciones/bitacora
+MICROSERVICE_URL=http://localhost:5051
 # MICROSERVICE_URL=https://coinshop-backend-dev.admin-proyectocoinpro.com
 MICROSERVICE_VERSION=1
 ```
@@ -117,23 +117,26 @@ También se activa automáticamente cuando `NODE_ENV=test`.
 ```dotenv
 NODE_ENV=development
 DATABASE_ENGINE=mongodb
-MONGO_URI=mongodb://localhost:27017
-CATALOGS_DB=catalogs
+MONGO_URI=mongodb://localhost:27019
+LOGBOOK_DB=MonitoreoClientes
+LOGBOOK_COLLECTION=bitacoraPortalDivisas
+# Solo desarrollo/pruebas; reemplazar por consumidores aprobados fuera de local.
+LOGBOOK_ALLOWED_CONSUMERS=microservice-catalogs,microservice-tef,microservice-clientes
 ```
 
 ### DocumentDB
 
 Selecciona el motor `documentdb` y configura las siguientes variables:
 
-| Variable | Descripción |
-| --- | --- |
-| `DATABASE_ENGINE` | Debe tener el valor `documentdb`. |
-| `DOCUMENT_DB_URI` | URI de conexión al clúster DocumentDB. |
-| `DOCUMENT_DB_DATABASE` | Nombre de la base de datos de catálogos. |
-| `DOCUMENT_DB_CREDENTIALS_SECRET` | Referencia al secreto de credenciales que resolverá el rol AWS asignado. |
-| `DOCUMENT_DB_CERTIFICATED_NAME` | Nombre del certificado utilizado por la conexión. |
-| `DOCUMENT_DB_CONNECTION_ATTEMPTS` | Número de intentos de conexión. |
-| `DOCUMENT_DB_CONNECTION_TIMEOUT` | Tiempo de espera de la conexión. |
+| Variable                          | Descripción                                                              |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| `DATABASE_ENGINE`                 | Debe tener el valor `documentdb`.                                        |
+| `DOCUMENT_DB_URI`                 | URI de conexión al clúster DocumentDB.                                   |
+| `DOCUMENT_DB_DATABASE`            | Nombre de la base de datos de catálogos.                                 |
+| `DOCUMENT_DB_CREDENTIALS_SECRET`  | Referencia al secreto de credenciales que resolverá el rol AWS asignado. |
+| `DOCUMENT_DB_CERTIFICATED_NAME`   | Nombre del certificado utilizado por la conexión.                        |
+| `DOCUMENT_DB_CONNECTION_ATTEMPTS` | Número de intentos de conexión.                                          |
+| `DOCUMENT_DB_CONNECTION_TIMEOUT`  | Tiempo de espera de la conexión.                                         |
 
 Ejemplo mínimo:
 
@@ -157,90 +160,112 @@ sobrescribirse mediante `.env.example`.
 
 ## Ejecución
 
-Para ejecutar la compilación:
+### Comandos
 
-```bash
-pnpm build
-pnpm start
-```
+| Comando      | Descripción |
+| ------------ | ----------- |
+| `pnpm build` | Compila `src` y genera la salida en `dist/`. |
+| `pnpm start` | Ejecuta la aplicación compilada. Requiere `pnpm build`. |
+
+### Rutas operativas
 
 Las URLs se construyen a partir de `MICROSERVICE_URL`,
-`MICROSERVICE_PREFIX` y `MICROSERVICE_VERSION`. Sin prefijo adicional, la
-aplicación expone las siguientes rutas versionadas:
+`MICROSERVICE_PREFIX` y `MICROSERVICE_VERSION`.
 
-- Health: `GET /v1/health`
-- Status: `GET /v1/status`
-- Swagger UI: `GET /v1/swagger`
-- Documento OpenAPI: `GET /v1/swagger-json`
+| Servicio          | Método | Ruta sin prefijo    | Ruta local configurada |
+| ----------------- | ------ | ------------------- | ---------------------- |
+| Health            | GET    | `/v1/health`        | `/portal-divisas/configuraciones/bitacora/v1/health` |
+| Status            | GET    | `/v1/status`        | `/portal-divisas/configuraciones/bitacora/v1/status` |
+| Swagger UI        | GET    | `/v1/swagger`       | `/portal-divisas/configuraciones/bitacora/v1/swagger` |
+| Documento OpenAPI | GET    | `/v1/swagger-json`  | `/portal-divisas/configuraciones/bitacora/v1/swagger-json` |
 
-Con `MICROSERVICE_PREFIX=/portal-divisas/configuraciones/catalogos` y
-`MICROSERVICE_VERSION=1`, por ejemplo, Swagger queda disponible en
-`/portal-divisas/configuraciones/catalogos/v1/swagger`. Health y Status son
-comprobaciones básicas; no validan la conectividad con MongoDB, DocumentDB ni
-servicios externos.
+Health y Status son comprobaciones básicas; no validan la conectividad con
+MongoDB, DocumentDB ni servicios externos.
 
 ## Logging, correlación y monitoreo
 
-Las solicitudes HTTP se registran con el formato corporativo de `@gs/logger`
-y `express-winston`. El middleware conserva o genera un identificador y lo
-propaga en `x-correlation-id` y `x-request-id`, además de incluirlo en el
-envelope de respuesta mediante `folio` cuando corresponde.
+| Área | Configuración o comportamiento |
+| ---- | ------------------------------ |
+| Registro HTTP | Las solicitudes se registran con el formato corporativo de `@gs/logger` y `express-winston`. |
+| Correlación | El middleware conserva o genera un identificador y lo propaga en `x-correlation-id` y `x-request-id`. |
+| Envelope de respuesta | El identificador se incluye como `folio` cuando corresponde. |
+| Redacción | Headers, cuerpos y respuestas pasan por un filtro de redacción. |
+| Datos excluidos | No se registran valores de `token`, `x-id-acceso`, credenciales, llaves, PII ni otros campos sensibles. |
 
-Los headers, cuerpos y respuestas pasan por un filtro de redacción. No se
-registran valores de `token`, `x-id-acceso`, credenciales, llaves, PII ni otros
-campos sensibles.
+### Monitoreo corporativo
 
-El monitoreo corporativo se controla con `AWS_LOG_ENABLED`:
-
-- `AWS_LOG_ENABLED=false` deshabilita `MonitoringModule` y permite trabajar
-  localmente sin configuración de envío a AWS.
-- Si se omite o tiene cualquier otro valor, el monitoreo queda habilitado y
-  requiere `AWS_LOG_REGION`, `AWS_LOG_BUCKET`, `AWS_LOG_PREFIX`,
-  `AWS_LOG_MAX_SIZE` y un `TEMP_FILES_PATH` utilizable.
-- `AWS_LOG_UPLOAD_INTERVAL` es opcional y usa `10000` milisegundos por defecto.
-- `LOG_LEVEL` es opcional y usa `info` por defecto.
+| Variable o condición | Comportamiento |
+| -------------------- | -------------- |
+| `AWS_LOG_ENABLED=false` | Deshabilita `MonitoringModule` y permite trabajar localmente sin configuración de envío a AWS. |
+| Variable omitida o con cualquier otro valor | Habilita el monitoreo y requiere `AWS_LOG_REGION`, `AWS_LOG_BUCKET`, `AWS_LOG_PREFIX`, `AWS_LOG_MAX_SIZE` y un `TEMP_FILES_PATH` utilizable. |
+| `AWS_LOG_UPLOAD_INTERVAL` | Opcional; usa `10000` milisegundos por defecto. |
+| `LOG_LEVEL` | Opcional; usa `info` por defecto. |
 
 Consulta la [guía de integración del logger](docs/winston-logger-integration.md)
 y la [validación de variables de ambiente](docs/validacion-variables-ambiente.md)
 antes de habilitar el envío en un ambiente compartido.
 
-## API de catálogos
+## API de Bitácora
 
-Todas las rutas de catálogo requieren los headers configurados para el proxy.
-Por defecto son:
+La ruta base de Bitácora se forma con `MICROSERVICE_PREFIX` y
+`MICROSERVICE_VERSION`. Con la configuración local actual es:
 
-```http
-token: <valor proporcionado por el proxy>
-x-id-acceso: <valor proporcionado por el proxy>
+```text
+/portal-divisas/configuraciones/bitacora/v1
 ```
 
-No se registran ni se incluyen tokens, credenciales o datos personales en
-fixtures y logs.
+Todos los endpoints requieren los headers del proxy configurados en el
+servicio. Además, el consumidor debe estar incluido en
+`LOGBOOK_ALLOWED_CONSUMERS`.
 
-| Método | Ruta |
-| --- | --- |
-| GET | `/api/catalogos/paises` |
-| GET | `/api/catalogos/estados` |
-| GET | `/api/catalogos/divisas` |
-| PUT | `/api/catalogos/divisas` |
-| POST | `/api/catalogos/divisas/registrar` |
-| GET | `/api/catalogos/identificaciones` |
-| GET | `/api/catalogos/estatus-cotizacion` |
-| GET | `/api/catalogos/TipoOperacion` |
-| GET | `/api/catalogos/TipoCliente` |
-| GET | `/api/catalogos/campanias/PerfilCliente` |
-| GET | `/api/catalogos/campanias/TipoLimite` |
-| GET | `/api/catalogos/campanias/TipoAcumulado` |
-| GET | `/api/catalogos/campanias/Estatus` |
-| GET | `/api/catalogos/campanias/RangoEdades` |
+| Método | Ruta                            | Descripción                                          |
+| ------ | ------------------------------- | ---------------------------------------------------- |
+| POST   | `/interno/eventos-de-auditoria` | Registra un evento de auditoría servicio-a-servicio. |
+| POST   | `/api/bitacora`                 | Consulta eventos por módulo, fechas y usuario.       |
+| GET    | `/api/bitacora/:idBitacora`     | Consulta un evento por identificador.                |
+
+### Registrar un evento
+
+`POST /interno/eventos-de-auditoria`
+
+```json
+{
+  "id": "audit-event-0001",
+  "moduleId": "TEF/DIVISAS",
+  "action": "REGISTRAR",
+  "description": "Registro de evento de auditoría",
+  "previousState": {},
+  "currentState": {},
+  "correlationId": "correlation-0001"
+}
+```
+
+`action` acepta `CONSULTAR`, `REGISTRAR`, `EDITAR` o `ELIMINAR`. Los campos
+`previousState` y `currentState` son opcionales. La respuesta exitosa contiene
+el identificador del evento registrado.
+
+### Consultar eventos
+
+`POST /api/bitacora`
+
+```json
+{
+  "idModulo": "TEF/DIVISAS",
+  "fechaInicio": "2024-01-01",
+  "fechaFin": "2024-01-31",
+  "idUsuario": "consumer-id"
+}
+```
+
+`idModulo` es obligatorio; `fechaInicio`, `fechaFin` e `idUsuario` son
+opcionales.
+
+### Consultar un evento por identificador
+
+`GET /api/bitacora/:idBitacora`
 
 Las respuestas conservan el envelope de `Portal-Divisas`:
-`codigo`, `mensaje`, `folio`, `info` y `detalles`. Una consulta sin resultados
-responde con `404` y código `SIN_RESULTADOS`; las divisas nuevas y sus límites
-comienzan inactivos.
-
-La especificación contractual completa está en
-[`docs/contract/catalogos-inventory.md`](docs/contract/catalogos-inventory.md).
+`codigo`, `mensaje`, `folio`, `info` y `detalles`.
 
 ## Arquitectura
 
@@ -272,14 +297,13 @@ pnpm build
 `dist-tools/` contiene JavaScript generado para ejecutar herramientas que no
 forman parte del arranque del microservicio:
 
-- `dist-tools/tests/contract/catalog-contract.js` valida las 14 operaciones de
-  catálogos de la colección Bruno y confirma que no se publiquen rutas TEF.
-- `dist-tools/tests/parity/compare-readings.js` compara una ruta entre Java y
-  NestJS usando `src/common/normalizer.ts` para ignorar campos no deterministas.
-- `dist-tools/src/common/normalizer.js` es la versión compilada del normalizador
-  usado por la prueba de paridad.
+| Archivo | Propósito |
+| ------- | --------- |
+| `dist-tools/tests/contract/catalog-contract.js` | Valida las 14 operaciones de catálogos de la colección Bruno y confirma que no se publiquen rutas TEF. |
+| `dist-tools/tests/parity/compare-readings.js` | Compara una ruta entre Java y NestJS usando `src/common/normalizer.ts` para ignorar campos no deterministas. |
+| `dist-tools/src/common/normalizer.js` | Versión compilada del normalizador usado por la prueba de paridad. |
 
-Se generan con:
+Se generan con el siguiente comando:
 
 ```bash
 pnpm build:tools
@@ -289,15 +313,15 @@ pnpm build:tools
 uses como fuente; realiza los cambios en `src/` o `tests/` y vuelve a ejecutar
 `pnpm build:tools` cuando necesites regenerarlos.
 
-Pruebas opcionales con dependencias externas:
+### Pruebas opcionales con dependencias externas
 
-```bash
-pnpm test:e2e       # requiere GATEWAY_BASE_URL
-pnpm test:contract  # requiere la colección Bruno de CATALOGOS
-pnpm test:parity    # requiere JAVA_BASE_URL y NEST_BASE_URL
-```
+| Comando | Requisito |
+| ------- | --------- |
+| `pnpm test:e2e` | Requiere `GATEWAY_BASE_URL`. |
+| `pnpm test:contract` | Requiere la colección Bruno de Bitácora. |
+| `pnpm test:parity` | Requiere `JAVA_BASE_URL` y `NEST_BASE_URL`. |
 
-Para un smoke test del endpoint de health:
+Para ejecutar un smoke test del endpoint de health:
 
 ```bash
 pnpm smoke
@@ -308,7 +332,7 @@ microservicio.
 
 ## Documentación adicional
 
-- [Inventario contractual](docs/contract/catalogos-inventory.md)
+- [Inventario contractual](docs/contract/logbook-inventory.md)
 - [Matriz negativa](docs/contract/negative-matrix.md)
 - [Handoff operativo](docs/operations/handoff.md)
 - [Validación de DocumentDB](docs/operations/documentdb-validation.md)

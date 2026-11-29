@@ -1,0 +1,113 @@
+import { AuditEvent } from '../src/modules/logbook/domain/audit-event';
+import type {
+  AuditEventFilter,
+  AuditEventLookupPort,
+  AuditEventQueryPort,
+  AuditEventRegistrationPort,
+  AuditIdentityResolverPort,
+  AuditPolicyDecision,
+  AuditPolicyPort
+} from '../src/modules/logbook/application/ports';
+import { GetAuditEventUseCase } from '../src/modules/logbook/application/use-cases/get-audit-event.use-case';
+import { QueryAuditEventsUseCase } from '../src/modules/logbook/application/use-cases/query-audit-events.use-case';
+import {
+  AuditRequiredFailureError,
+  InvalidAuditQueryError
+} from '../src/modules/logbook/application/use-cases/audit-use-case-errors';
+import {
+  RegisterAuditEventUseCase,
+  type RegisterAuditEventCommand
+} from '../src/modules/logbook/application/use-cases/register-audit-event.use-case';
+
+const event = AuditEvent.create({
+  id: 'audit-1',
+  moduleId: 'TEF/DIVISAS',
+  identity: { userId: 'synthetic-user' },
+  action: 'EDITAR',
+  description: 'Cambio sintético',
+  currentState: { active: true }
+});
+
+const command: RegisterAuditEventCommand = {
+  id: 'audit-2',
+  moduleId: 'TEF/DIVISAS',
+  identityContext: { userId: 'synthetic-user', moduleId: 'TEF/DIVISAS' },
+  action: 'REGISTRAR',
+  description: 'Alta sintética'
+};
+
+function policy(decision: Partial<AuditPolicyDecision> = {}): AuditPolicyPort {
+  return {
+    getDecision: async operation => ({
+      operation,
+      criticality: 'non-critical',
+      failureMode: 'degrade',
+      timeoutMs: 1000,
+      maxAttempts: 1,
+      ...decision
+    })
+  };
+}
+
+describe('logbook use cases', () => {
+  it('registers an event through separated ports', async () => {
+    const registration: AuditEventRegistrationPort = { register: async () => 'audit-2' };
+    const identity: AuditIdentityResolverPort = {
+      resolve: async () => ({ userId: 'synthetic-user' })
+    };
+    const useCase = new RegisterAuditEventUseCase(registration, identity, policy());
+
+    await expect(useCase.execute(command, 'synthetic-operation')).resolves.toEqual({
+      status: 'recorded',
+      auditId: 'audit-2'
+    });
+  });
+
+  it('degrades non-critical audit failures and blocks required audit failures', async () => {
+    const registration: AuditEventRegistrationPort = {
+      register: async () => { throw new Error('synthetic storage failure'); }
+    };
+    const identity: AuditIdentityResolverPort = {
+      resolve: async () => ({ userId: 'synthetic-user' })
+    };
+    const degraded = new RegisterAuditEventUseCase(registration, identity, policy());
+    await expect(degraded.execute(command, 'optional-operation')).resolves.toEqual({
+      status: 'degraded'
+    });
+
+    const required = new RegisterAuditEventUseCase(
+      registration,
+      identity,
+      policy({ criticality: 'audit-required', failureMode: 'block' })
+    );
+    await expect(required.execute(command, 'required-operation')).rejects.toBeInstanceOf(AuditRequiredFailureError);
+  });
+
+  it('returns 200 with summaries and 404 when no filtered events exist', async () => {
+    const query: AuditEventQueryPort = {
+      findByFilters: async (_filter: AuditEventFilter) => [event]
+    };
+    const useCase = new QueryAuditEventsUseCase(query);
+    await expect(useCase.execute({ moduleId: 'TEF/DIVISAS' })).resolves.toMatchObject({
+      status: 200,
+      result: [{ id: 'audit-1', hasDetails: true }]
+    });
+
+    const empty = new QueryAuditEventsUseCase({
+      findByFilters: async () => []
+    });
+    await expect(empty.execute({ moduleId: 'TEF/DIVISAS' })).resolves.toEqual({ status: 404 });
+  });
+
+  it('returns 200/404 for lookup and rejects query syntax', async () => {
+    const lookup: AuditEventLookupPort = {
+      findById: async id => id === 'audit-1' ? event : undefined
+    };
+    const useCase = new GetAuditEventUseCase(lookup);
+    await expect(useCase.execute('audit-1')).resolves.toEqual({ status: 200, result: event });
+    await expect(useCase.execute('missing')).resolves.toEqual({ status: 404 });
+
+    const query = new QueryAuditEventsUseCase({ findByFilters: async () => [] });
+    await expect(query.execute({ moduleId: 'TEF.$where' })).rejects.toBeInstanceOf(InvalidAuditQueryError);
+  });
+});

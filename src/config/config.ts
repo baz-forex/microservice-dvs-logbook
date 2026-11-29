@@ -18,6 +18,9 @@ export interface AppConfig {
   databaseEngine: DatabaseEngine;
   mongoUri?: string;
   catalogsDb?: string;
+  logbookDb?: string;
+  logbookCollection?: string;
+  auditAllowedConsumers: readonly string[];
   tokenHeader: string;
   accessHeader: string;
   proxyHeaderName: string;
@@ -52,20 +55,31 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
 
   const required = ['MICROSERVICE_PORT'];
+  if (nodeEnv !== 'test' && !useInMemory) {
+    required.push('LOGBOOK_ALLOWED_CONSUMERS');
+  }
   if (!useInMemory) {
     required.push(...(databaseEngine === 'mongodb'
-      ? ['MONGO_URI', 'CATALOGS_DB']
+      ? ['MONGO_URI', 'CATALOGS_DB', 'LOGBOOK_DB', 'LOGBOOK_COLLECTION']
       : [
         'DOCUMENT_DB_DATABASE',
         'DOCUMENT_DB_CONNECTION_ATTEMPTS',
         'DOCUMENT_DB_CONNECTION_TIMEOUT',
         'DOCUMENT_DB_CERTIFICATED_NAME',
         'DOCUMENT_DB_CREDENTIALS_SECRET',
-        'DOCUMENT_DB_URI'
+        'DOCUMENT_DB_URI',
+        'LOGBOOK_DB',
+        'LOGBOOK_COLLECTION'
       ]));
   }
   const missing = required.filter(key => !env[key]?.trim());
   if (missing.length > 0) throw new Error(`Missing required configuration: ${missing.join(', ')}`);
+
+  const auditAllowedConsumers = (env.LOGBOOK_ALLOWED_CONSUMERS?.trim()
+    || (nodeEnv === 'test' ? 'synthetic-logbook-consumer' : ''))
+    .split(',')
+    .map(value => value.trim())
+    .filter(Boolean);
 
   const collections = Object.fromEntries(
     COLLECTION_KEYS.map(key => [key, env[key]?.trim() || ''])
@@ -107,6 +121,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     databaseEngine,
     ...(env.MONGO_URI?.trim() ? { mongoUri: env.MONGO_URI.trim() } : {}),
     ...(env.CATALOGS_DB?.trim() ? { catalogsDb: env.CATALOGS_DB.trim() } : {}),
+    ...(env.LOGBOOK_DB?.trim() ? { logbookDb: env.LOGBOOK_DB.trim() } : {}),
+    ...(env.LOGBOOK_COLLECTION?.trim() ? { logbookCollection: env.LOGBOOK_COLLECTION.trim() } : {}),
+    auditAllowedConsumers,
     tokenHeader: proxyHeaderName,
     accessHeader: securityHeaderName,
     proxyHeaderName,
@@ -132,7 +149,9 @@ export function configuration(): Record<string, unknown> {
     database: {
       engine: config.databaseEngine,
       uri: config.mongoUri,
-      name: config.catalogsDb
+      name: config.catalogsDb,
+      logbookName: config.logbookDb,
+      logbookCollection: config.logbookCollection
     },
     headers: {
       token: config.tokenHeader,

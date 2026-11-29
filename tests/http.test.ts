@@ -168,4 +168,156 @@ describe('Catalogos HTTP smoke', () => {
     expect(catalog.body.resultado[0].id).not.toBe('HTTP-ENCRYPTED');
     await app.close();
   });
+
+  it('protects and registers the new internal audit endpoint with idempotency', async () => {
+    const { app, config } = await createApplication();
+    const expressApp = app.getHttpAdapter().getInstance() as {
+      use: (middleware: (request: { user?: unknown }, response: unknown, next: () => void) => void) => void;
+    };
+    expressApp.use((request, _response, next) => {
+      request.user = { consumerId: 'synthetic-logbook-consumer' };
+      next();
+    });
+    await app.init();
+
+    const payload = {
+      id: 'synthetic-audit-event-1',
+      moduleId: 'TEF/DIVISAS',
+      action: 'EDITAR',
+      description: 'Cambio sintético',
+      previousState: { active: false },
+      currentState: { active: true },
+      correlationId: 'synthetic-correlation-1'
+    };
+    const endpoint = `${config.microservicePath}/interno/eventos-de-auditoria`;
+
+    const created = await request(app.getHttpServer())
+      .post(endpoint)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .send(payload)
+      .expect(201);
+    expect(created.body).toMatchObject({
+      codigo: '200.Portal-Divisas.200',
+      resultado: { id: 'synthetic-audit-event-1' }
+    });
+
+    const listed = await request(app.getHttpServer())
+      .post(`${config.microservicePath}/api/bitacora`)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .send({ idModulo: 'TEF/DIVISAS' })
+      .expect(200);
+    expect(listed.body).toMatchObject({
+      codigo: '200.Portal-Divisas.200',
+      resultado: [
+        {
+          id: 'synthetic-audit-event-1',
+          idModulo: 'TEF/DIVISAS',
+          idUsuario: 'synthetic-logbook-consumer',
+          detalle: true
+        }
+      ]
+    });
+    expect(listed.body.resultado[0]).not.toHaveProperty('datosAnteriores');
+    expect(listed.body.resultado[0]).not.toHaveProperty('datosActuales');
+
+    const individual = await request(app.getHttpServer())
+      .get(`${config.microservicePath}/api/bitacora/synthetic-audit-event-1`)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .expect(200);
+    expect(individual.body).toMatchObject({
+      codigo: '200.Portal-Divisas.200',
+      resultado: {
+        id: 'synthetic-audit-event-1',
+        datosAnteriores: { active: false },
+        datosActuales: { active: true }
+      }
+    });
+
+    await request(app.getHttpServer())
+      .get(`${config.microservicePath}/api/bitacora/missing-audit-event`)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .post(`${config.microservicePath}/api/bitacora`)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .send({ idModulo: 'TEF/$where' })
+      .expect(400);
+
+    const duplicate = await request(app.getHttpServer())
+      .post(endpoint)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .send(payload)
+      .expect(409);
+    expect(duplicate.body).toMatchObject({
+      codigo: '409.Portal-Divisas.409',
+      mensaje: 'El evento ya fue registrado.'
+    });
+
+    const invalid = await request(app.getHttpServer())
+      .post(endpoint)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .send({ ...payload, id: 'synthetic-audit-event-2', unexpected: true })
+      .expect(400);
+    expect(invalid.body).toMatchObject({
+      codigo: '400.Portal-Divisas.400',
+      mensaje: 'Petición no válida.'
+    });
+    expect(invalid.body.detalles).toEqual(expect.arrayContaining([
+      expect.stringContaining('unexpected')
+    ]));
+
+    const malicious = await request(app.getHttpServer())
+      .post(endpoint)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .send({ ...payload, id: 'synthetic-audit-event-3', currentState: { $where: 'synthetic' } })
+      .expect(400);
+    expect(malicious.body).toMatchObject({
+      codigo: '400.Portal-Divisas.400',
+      mensaje: 'Petición no válida.'
+    });
+
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .send(payload)
+      .expect(401);
+
+    await app.close();
+  });
+
+  it('rejects an authenticated but unregistered internal consumer', async () => {
+    const { app, config } = await createApplication();
+    const expressApp = app.getHttpAdapter().getInstance() as {
+      use: (middleware: (request: { user?: unknown }, response: unknown, next: () => void) => void) => void;
+    };
+    expressApp.use((request, _response, next) => {
+      request.user = { consumerId: 'synthetic-unregistered-consumer' };
+      next();
+    });
+    await app.init();
+
+    const endpoint = `${config.microservicePath}/interno/eventos-de-auditoria`;
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .send({
+        id: 'synthetic-audit-event-unauthorized',
+        moduleId: 'TEF/DIVISAS',
+        action: 'REGISTRAR',
+        description: 'No debe persistir',
+        correlationId: 'synthetic-correlation-unauthorized'
+      })
+      .expect(403);
+
+    await app.close();
+  });
 });
