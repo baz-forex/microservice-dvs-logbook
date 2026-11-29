@@ -19,6 +19,9 @@ const productionEnvironment: Record<string, string> = {
   DATABASE_ENGINE: 'mongodb',
   MONGO_URI: 'mongodb://localhost:27017',
   CATALOGS_DB: 'catalogs',
+  LOGBOOK_DB: 'logbook',
+  LOGBOOK_COLLECTION: 'bitacoraPortalDivisas',
+  LOGBOOK_ALLOWED_CONSUMERS: 'synthetic-logbook-consumer',
   AWS_LOG_ENABLED: 'false',
   PROXY_SECRET_KEY: 'proxy-secret',
   SECURITY_ENCRYPTION_SYMMETRIC_KEY: 'symmetric-key',
@@ -55,6 +58,16 @@ describe('validateEnv', () => {
 
     expect(result.DATABASE_ENGINE).toBe('mongodb');
     expect(result.MICROSERVICE_PORT).toBe(5050);
+  });
+
+  it('requires explicit Logbook persistence settings in production', () => {
+    const missingDatabase = { ...productionEnvironment };
+    delete missingDatabase.LOGBOOK_DB;
+    expect(() => validateEnv(missingDatabase)).toThrowError(/LOGBOOK_DB/);
+
+    const missingCollection = { ...productionEnvironment };
+    delete missingCollection.LOGBOOK_COLLECTION;
+    expect(() => validateEnv(missingCollection)).toThrowError(/LOGBOOK_COLLECTION/);
   });
 
   it('requires only the active persistence engine', () => {

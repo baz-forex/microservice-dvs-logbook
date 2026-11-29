@@ -1,0 +1,147 @@
+# Spec Delta
+
+## Purpose
+
+La capability `logbook-audit` concentra el registro y la consulta de auditoría del Portal-Divisas sin apropiarse de las bitácoras que pertenecen a otros bounded contexts. Debe permitir una migración gradual y verificable, preservando el contrato legacy y evitando que la auditoría debilite las reglas de negocio o exponga PII.
+
+## ADDED Requirements
+
+### Requirement: Registrar eventos mediante endpoint interno
+
+El sistema SHALL exponer `POST /interno/eventos-de-auditoria` para microservicios registrados y autorizados, con escritura exclusiva en Logbook NestJS e idempotencia por identificador estable.
+
+#### Scenario: Registro servicio-a-servicio exitoso
+- **WHEN** un microservicio autorizado envía un payload válido con identificador, módulo, acción, descripción y correlación
+- **THEN** el sistema persiste un único evento y responde HTTP 201 con su identificador
+
+#### Scenario: Registro duplicado
+- **WHEN** se envía un identificador ya utilizado
+- **THEN** el sistema no crea otra escritura y responde HTTP 409 sin revelar datos sensibles
+
+#### Scenario: Consumidor no autorizado
+- **WHEN** la credencial está ausente, es inválida o el microservicio no pertenece a la allowlist aprobada
+- **THEN** el sistema responde HTTP 401 o 403 antes de resolver identidad o persistir datos
+
+#### Scenario: Payload o dependencia inválida
+- **WHEN** el payload excede límites, contiene contenido no permitido o la persistencia no está disponible
+- **THEN** el sistema responde HTTP 400, 500 o 503 según la causa pública y no registra el cuerpo completo
+
+### Requirement: Respetar los gates de coexistencia
+
+El sistema SHALL mantener la coexistencia con Java y el ownership legacy hasta que las pruebas, la seguridad, los datos y el rollback tengan aprobación explícita.
+
+#### Scenario: Assessment sin escrituras compartidas
+- **WHEN** se ejecutan actividades de assessment o shadow sin autorización de dual-write
+- **THEN** el sistema no escribe duplicados ni cambia ownership, esquema, índices o validadores de la persistencia legacy
+
+#### Scenario: Rollback aprobado
+- **WHEN** un gate de latencia, error, duplicidad, PII o disponibilidad no cumple el umbral aprobado
+- **THEN** el tráfico vuelve a Java mediante routing/configuración, sin borrar datos ni deshabilitar la correlación
+
+### Requirement: Registrar eventos de auditoría
+
+El sistema SHALL registrar un evento con identificador, módulo, usuario, acción, descripción y, cuando aplique, estado anterior y estado actual, conservando los valores como datos BSON y sin reinterpretar contenido de usuario como operadores de consulta.
+
+#### Scenario: Registro con detalle
+- **WHEN** un consumidor autorizado solicita registrar una acción con estado anterior y actual
+- **THEN** el sistema persiste un evento consultable y devuelve un identificador estable para que el consumidor lo relacione con su operación
+
+#### Scenario: Registro sin módulo válido
+- **WHEN** una solicitud de registro no contiene un módulo válido
+- **THEN** el sistema no crea un evento persistente ni permite usar el resultado como referencia de auditoría válida
+
+### Requirement: Consultar eventos por filtros legacy
+
+El sistema SHALL permitir consultar eventos por módulo, rango de fechas y usuario, ordenados del más reciente al más antiguo, conservando el envelope `Portal-Divisas`.
+
+#### Scenario: Consulta filtrada
+- **WHEN** un consumidor autorizado envía módulo y filtros de fecha o usuario válidos
+- **THEN** la respuesta contiene los eventos que cumplen los filtros en orden descendente y usa `codigo`, `mensaje`, `folio`, `info`, `detalles` y `resultado` conforme al contrato
+
+#### Scenario: Consulta sin resultados
+- **WHEN** los filtros válidos no encuentran eventos
+- **THEN** el sistema responde HTTP 404 con el código y mensaje de ausencia de información del contrato legacy
+
+### Requirement: Consultar un evento por identificador
+
+El sistema SHALL permitir recuperar un evento individual por su identificador y distinguir ausencia de información de un error interno.
+
+#### Scenario: Evento existente
+- **WHEN** un consumidor autorizado solicita un identificador existente
+- **THEN** el sistema responde HTTP 200 con el evento y su envelope compatible
+
+#### Scenario: Evento inexistente
+- **WHEN** un consumidor autorizado solicita un identificador que no existe
+- **THEN** el sistema responde HTTP 404 sin revelar detalles internos de persistencia
+
+### Requirement: Proteger las operaciones de auditoría
+
+El sistema SHALL aplicar autenticación y autorización corporativa equivalente a la ruta legacy, conservar la distinción 401/403 y no registrar valores de tokens, credenciales, llaves ni headers sensibles.
+
+#### Scenario: Credencial ausente o inválida
+- **WHEN** se solicita una operación protegida sin autenticación válida
+- **THEN** el sistema responde HTTP 401 con un detalle público compatible y no ejecuta la operación
+
+#### Scenario: Acceso insuficiente
+- **WHEN** una identidad autenticada no tiene autorización para la operación
+- **THEN** el sistema responde HTTP 403, no consulta ni modifica datos y no expone información del evento
+
+### Requirement: Redactar y limitar datos sensibles
+
+El sistema SHALL minimizar y proteger PII en eventos, respuestas, logs, métricas y fixtures, aplicando límites de tamaño y reglas de contenido antes de persistir datos de entrada.
+
+#### Scenario: Payload con contenido no permitido
+- **WHEN** un campo de texto o documento contiene contenido que puede alterar una consulta o excede las restricciones aprobadas
+- **THEN** el sistema rechaza o limita el valor según la política aprobada y no persiste una representación interpretable como operador
+
+#### Scenario: Registro operativo
+- **WHEN** se emite un log, métrica o traza de una operación de auditoría
+- **THEN** se conserva `traceId`/`requestId` sin incluir tokens, credenciales, PII no necesaria ni cuerpos sensibles completos
+
+### Requirement: Mantener límites de ownership
+
+El sistema SHALL tratar `MonitoreoClientes.bitacoraPortalDivisas` como la persistencia central de esta capability y SHALL acceder a bitácoras de `Middleware`, clientes, cuestionarios o beneficios únicamente mediante contratos o ACL aprobados.
+
+#### Scenario: Consulta de datos propios
+- **WHEN** una operación solicita eventos de la bitácora central
+- **THEN** el sistema usa el contrato y ownership de `logbook` sin leer colecciones de otro contexto directamente
+
+#### Scenario: Solicitud de bitácora ajena
+- **WHEN** una operación requiere una bitácora cuyo ownership no pertenece a `logbook`
+- **THEN** el sistema rechaza el acceso directo o lo deriva por el adaptador aprobado, dejando la dependencia explícita
+
+### Requirement: Tolerar fallas sin alterar la operación principal
+
+El sistema SHALL definir y aplicar una política aprobada para la falla, timeout o duplicación del registro de auditoría, de modo que una falla de bitácora no genere un bypass de autorización o de reglas de negocio.
+
+#### Scenario: Falla al auditar una operación no crítica
+- **WHEN** el registro de auditoría falla después de una operación cuyo contrato permite degradación
+- **THEN** el sistema aplica la política aprobada, conserva la trazabilidad del fallo y no expone datos sensibles
+
+#### Scenario: Auditoría requerida
+- **WHEN** una operación declarada audit-required no puede generar un evento válido
+- **THEN** el sistema impide completar la operación principal y devuelve un error compatible con el contrato aprobado
+
+### Requirement: Permitir migración y rollback verificables
+
+El sistema SHALL coexistir temporalmente con el servicio Java, permitir comparación de respuestas y efectos en modo controlado y conservar una ruta de rollback al owner legacy hasta cerrar el cutover.
+
+#### Scenario: Comparación durante shadow
+- **WHEN** una solicitud elegible se procesa en modo shadow
+- **THEN** se comparan status, envelope, resultado permitido, latencia, trazas y efectos de datos sin duplicar escrituras no aprobadas
+
+#### Scenario: Rollback
+- **WHEN** los criterios de cutover incumplen el umbral aprobado
+- **THEN** el tráfico vuelve al servicio Java sin perder la capacidad de diagnóstico ni cambiar ownership de datos de forma irreversible
+
+### Requirement: Aislar el módulo futuro de la referencia de catálogos
+
+La implementación de `logbook` SHALL conservar un límite de módulo independiente y no SHALL importar, reutilizar ni modificar modelos, repositorios o controladores internos de `catalogs`.
+
+#### Scenario: Composición independiente
+- **WHEN** se compone el módulo `logbook`
+- **THEN** sus capas pueden probarse y desplegarse sin depender de implementaciones internas de `catalogs`
+
+#### Scenario: Retiro de catalogs
+- **WHEN** el cutover de `logbook` está estable, el rollback fue probado y no existen consumidores ni referencias activas
+- **THEN** la eliminación completa de `catalogs` puede ejecutarse como actividad aprobada de cierre y no antes

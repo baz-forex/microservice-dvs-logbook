@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { CatalogsModule } from './modules/catalogs/catalogs.module';
+import { LogbookModule } from './modules/logbook/logbook.module';
 import { CommonModule } from './modules/common';
 import { MetricsInterceptor } from './common/metrics.interceptor';
 import { MetricsSink } from './common/metrics';
@@ -25,6 +26,7 @@ const config = loadConfig();
   imports: [
     CommonModule,
     CatalogsModule.register({ database: config.databaseEngine }),
+    LogbookModule,
     ...monitoringModules,
     ConfigModule.forRoot({
       isGlobal: true,

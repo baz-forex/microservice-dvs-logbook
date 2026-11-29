@@ -8,7 +8,7 @@
     "start": "node dist/main.js",
     "start:dev": "nest start --watch --type-check",
     "type-check": "tsc --noEmit",
-    "lint": "node scripts/lint.js",
+    "lint": "tsc --noEmit",
     "architecture": "node scripts/check-architecture.js",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -1,4 +1,11 @@
-export type ErrorCode = 'NO_AUTORIZADO' | 'NO_PERMITIDO' | 'PETICION_INCORRECTA' | 'SIN_RESULTADOS' | 'ERROR_INTERNO';
+export type ErrorCode =
+  | 'NO_AUTORIZADO'
+  | 'NO_PERMITIDO'
+  | 'PETICION_INCORRECTA'
+  | 'SIN_RESULTADOS'
+  | 'CONFLICTO'
+  | 'SERVICIO_NO_DISPONIBLE'
+  | 'ERROR_INTERNO';
 
 export class CatalogsError extends Error {
   public readonly status: number;

@@ -48,4 +48,42 @@ describe('HTTP logger sanitization', () => {
       }
     });
   });
+
+  it('redacts audit payload fields before structured logging', () => {
+    expect(sanitizeForLogging({
+      id: 'synthetic-audit-id',
+      description: 'synthetic description',
+      correlationId: 'synthetic-correlation',
+      previousState: { sensitive: true },
+      currentState: { sensitive: false }
+    })).toEqual({
+      id: '[REDACTED]',
+      description: '[REDACTED]',
+      correlationId: 'synthetic-correlation',
+      previousState: '[REDACTED]',
+      currentState: '[REDACTED]'
+    });
+  });
+
+  it('composes the corporate logger configuration with local request and response filters', () => {
+    const config = createLoggerHttpConfig({
+      requestFilter: () => ({ unsafe: true }),
+      responseFilter: () => ({ unsafe: true }),
+      headerBlacklist: ['x-corporate-header']
+    }) as {
+      requestFilter: (request: unknown, property: string) => unknown;
+      responseFilter: (response: unknown, property: string) => unknown;
+      headerBlacklist: string[];
+    };
+
+    expect(config.requestFilter({ body: { token: 'synthetic-token' } }, 'body'))
+      .toEqual({ token: '[REDACTED]' });
+    expect(config.responseFilter({ body: { description: 'synthetic' } }, 'body'))
+      .toEqual({ description: '[REDACTED]' });
+    expect(config.headerBlacklist).toEqual(expect.arrayContaining([
+      'authorization',
+      'token',
+      'x-id-acceso'
+    ]));
+  });
 });
