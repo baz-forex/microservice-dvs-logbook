@@ -2,6 +2,7 @@ import { AuditEvent } from '../src/modules/logbook/domain/audit-event';
 import type {
   AuditEventFilter,
   AuditEventLookupPort,
+  AuditLoggerPort,
   AuditEventQueryPort,
   AuditEventRegistrationPort,
   AuditIdentityResolverPort,
@@ -49,17 +50,37 @@ function policy(decision: Partial<AuditPolicyDecision> = {}): AuditPolicyPort {
   };
 }
 
+function auditLogger(): AuditLoggerPort {
+  return {
+    info: vi.fn(),
+    error: vi.fn()
+  };
+}
+
 describe('logbook use cases', () => {
   it('registers an event through separated ports', async () => {
     const registration: AuditEventRegistrationPort = { register: async () => 'audit-2' };
     const identity: AuditIdentityResolverPort = {
       resolve: async () => ({ userId: 'synthetic-user' })
     };
-    const useCase = new RegisterAuditEventUseCase(registration, identity, policy());
+    const logger = auditLogger();
+    const useCase = new RegisterAuditEventUseCase(registration, identity, policy(), logger);
 
     await expect(useCase.execute(command, 'synthetic-operation')).resolves.toEqual({
       status: 'recorded',
       auditId: 'audit-2'
+    });
+    expect(logger.info).toHaveBeenCalledWith('audit.registration.started', expect.objectContaining({
+      operation: 'synthetic-operation',
+      command: expect.objectContaining({
+        id: '[REDACTED]',
+        identityContext: '[REDACTED]',
+        description: '[REDACTED]'
+      })
+    }));
+    expect(logger.info).toHaveBeenCalledWith('audit.registration.persisted', {
+      operation: 'synthetic-operation',
+      auditId: '[REDACTED]'
     });
   });
 
@@ -70,7 +91,7 @@ describe('logbook use cases', () => {
     const identity: AuditIdentityResolverPort = {
       resolve: async () => ({ userId: 'synthetic-user' })
     };
-    const degraded = new RegisterAuditEventUseCase(registration, identity, policy());
+    const degraded = new RegisterAuditEventUseCase(registration, identity, policy(), auditLogger());
     await expect(degraded.execute(command, 'optional-operation')).resolves.toEqual({
       status: 'degraded'
     });
@@ -78,7 +99,8 @@ describe('logbook use cases', () => {
     const required = new RegisterAuditEventUseCase(
       registration,
       identity,
-      policy({ criticality: 'audit-required', failureMode: 'block' })
+      policy({ criticality: 'audit-required', failureMode: 'block' }),
+      auditLogger()
     );
     await expect(required.execute(command, 'required-operation')).rejects.toBeInstanceOf(AuditRequiredFailureError);
   });
