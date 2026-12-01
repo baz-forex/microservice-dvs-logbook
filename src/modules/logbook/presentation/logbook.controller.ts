@@ -13,7 +13,9 @@ import {
   ServiceUnavailableException,
   UseGuards
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { UseEncryptionV2 } from '@gs/crypto';
+import { ProxyAuthGuard } from '@gs/proxy';
+import { ApiHeader, ApiOperation, ApiResponse as ApiResponseDoc, ApiTags } from '@nestjs/swagger';
 import { RegisterAuditEventUseCase } from '../application/use-cases/register-audit-event.use-case';
 import { GetAuditEventUseCase } from '../application/use-cases/get-audit-event.use-case';
 import { QueryAuditEventsUseCase } from '../application/use-cases/query-audit-events.use-case';
@@ -27,6 +29,8 @@ import { CreateAuditEventDto } from './audit-event.dto';
 import { AuditQueryDto } from './audit-query.dto';
 import { toLegacyAuditEvent, toLegacyAuditSummary } from './audit-response.mapper';
 import { InvalidAuditQueryError } from '../application/use-cases/audit-use-case-errors';
+import { response, type ApiResponse } from '../../../common/response';
+import correlator from 'express-correlation-id';
 
 @ApiTags('Logbook')
 @ApiHeader({
@@ -34,9 +38,8 @@ import { InvalidAuditQueryError } from '../application/use-cases/audit-use-case-
   required: true,
   description: 'Identificador técnico del consumidor autenticado e inyectado por el proxy.'
 })
-@ApiResponse({ status: HttpStatus.UNAUTHORIZED, description: 'Credencial ausente o inválida.' })
-@ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'Consumidor no autorizado.' })
-@UseGuards(AuditConsumerGuard)
+@ApiResponseDoc({ status: HttpStatus.UNAUTHORIZED, description: 'Credencial ausente o inválida.' })
+@ApiResponseDoc({ status: HttpStatus.FORBIDDEN, description: 'Consumidor no autorizado.' })
 @Controller()
 export class LogbookController {
   constructor(
@@ -47,8 +50,10 @@ export class LogbookController {
 
   @Post('interno/eventos-de-auditoria')
   @HttpCode(HttpStatus.CREATED)
+  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Registra un evento de auditoría servicio-a-servicio' })
-  @ApiResponse({ status: HttpStatus.CREATED, schema: { example: { id: 'synthetic-audit-id' } } })
+  @ApiResponseDoc({ status: HttpStatus.CREATED, schema: { example: { id: 'synthetic-audit-id' } } })
   async registerAuditEvent(
     @Body() body: CreateAuditEventDto,
     @Req() request: AuditRequest
@@ -88,12 +93,14 @@ export class LogbookController {
 
   @Post('api/bitacora')
   @HttpCode(HttpStatus.OK)
+  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Devuelve los registros de la bitácora' })
-  @ApiResponse({ status: HttpStatus.OK })
-  @ApiResponse({ status: HttpStatus.NOT_FOUND })
+  @ApiResponseDoc({ status: HttpStatus.OK })
+  @ApiResponseDoc({ status: HttpStatus.NOT_FOUND })
   async queryAuditEvents(
     @Body() body: AuditQueryDto
-  ): Promise<ReturnType<typeof toLegacyAuditSummary>[]> {
+  ): Promise<ApiResponse<ReturnType<typeof toLegacyAuditSummary>[]>> {
     try {
       const result = await this.queryAuditEventsUseCase.execute({
         moduleId: body.idModulo,
@@ -104,7 +111,12 @@ export class LogbookController {
       if (result.status === 404 || result.result === undefined) {
         throw new NotFoundException('No existe informacion.');
       }
-      return result.result.map(toLegacyAuditSummary);
+      return response(
+        'OK',
+        result.result.map(toLegacyAuditSummary),
+        undefined,
+        correlator.getId() || undefined
+      );
     } catch (error) {
       if (error instanceof InvalidAuditQueryError) {
         throw new BadRequestException('Petición no válida.');
@@ -114,9 +126,11 @@ export class LogbookController {
   }
 
   @Get('api/bitacora/:idBitacora')
+  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Devuelve un registro de la bitácora por id' })
-  @ApiResponse({ status: HttpStatus.OK })
-  @ApiResponse({ status: HttpStatus.NOT_FOUND })
+  @ApiResponseDoc({ status: HttpStatus.OK })
+  @ApiResponseDoc({ status: HttpStatus.NOT_FOUND })
   async getAuditEvent(
     @Param('idBitacora') id: string
   ): Promise<ReturnType<typeof toLegacyAuditEvent>> {

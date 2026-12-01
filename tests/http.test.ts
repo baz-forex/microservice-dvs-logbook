@@ -1,8 +1,12 @@
 import request from 'supertest';
+import { generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { HMACService, SymmetricGCMcryptoService } from '@gs/crypto';
+import { KeysService } from '@gs/crypto';
+import { FailedProxyAuthException, ProxyAuthGuard } from '@gs/proxy';
+import { UnauthorizedCustomException } from '@gs/errors';
 import { createApplication } from '../src/main';
-import { CorporateKeysGuard } from '../src/modules/catalogs/infrastructure/keys.guard';
+import { KeysGuard } from '@gs/crypto';
 import { CacheService } from '../src/common/cache.service';
 import { MetricsSink } from '../src/common/metrics';
 import { sanitizeForLogging } from '../src/common/http-logger';
@@ -11,6 +15,60 @@ const syntheticKeys = {
   symmetricKey: Buffer.alloc(32, 7).toString('base64'),
   hmacKey: Buffer.alloc(32, 11).toString('base64')
 };
+
+const { publicKey } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: 'spki', format: 'pem' }
+} as any);
+const publicKeyValue = publicKey
+  .replace('-----BEGIN PUBLIC KEY-----', '')
+  .replace('-----END PUBLIC KEY-----', '')
+  .replace(/\n/g, '')
+  .trim();
+
+const testSecurityOverrides = [
+  {
+    provide: ProxyAuthGuard,
+    useValue: {
+      canActivate: vi.fn(async (context: any) => {
+        const request = context.switchToHttp().getRequest();
+        const token = request.header?.('token') ?? request.headers?.token;
+        if (token === 'synthetic-token') return true;
+        throw new FailedProxyAuthException();
+      })
+    }
+  },
+  {
+    provide: KeysService,
+    useValue: {
+      getKeys: vi.fn(async (request: any) => {
+        const access = request.header?.('x-id-acceso') ?? request.headers?.['x-id-acceso'];
+        if (access !== 'synthetic-access') {
+          throw new UnauthorizedCustomException(
+            'El x-id-acceso está expirado o no es válido, favor de solicitar uno nuevo'
+          );
+        }
+        return {
+          privateKey: 'synthetic-private-key',
+          publicKey: publicKeyValue,
+          symmetricKey: syntheticKeys.symmetricKey,
+          hmacKey: syntheticKeys.hmacKey,
+          accessId: 'synthetic-access'
+        };
+      })
+    }
+  }
+] as const;
+
+function createTestApplication() {
+  vi.spyOn(ProxyAuthGuard.prototype, 'canActivate').mockImplementation(
+    testSecurityOverrides[0].useValue.canActivate
+  );
+  vi.spyOn(KeysService.prototype, 'getKeys').mockImplementation(
+    testSecurityOverrides[1].useValue.getKeys
+  );
+  return createApplication({ securityOverrides: testSecurityOverrides });
+}
 
 function encrypt(value: string, field: string): string {
   const hmac = new HMACService(new ConfigService({
@@ -46,9 +104,9 @@ async function captureStdout<T>(action: () => Promise<T>): Promise<{
 
 describe('Catalogos HTTP smoke', () => {
   it('exposes versioned health/status and protects catalog routes', async () => {
-    const { app, config } = await createApplication();
+    const { app, config } = await createTestApplication();
     await app.init();
-    expect(app.get(CorporateKeysGuard)).toBeInstanceOf(CorporateKeysGuard);
+    expect(app.get(KeysGuard)).toBeInstanceOf(KeysGuard);
     expect(app.get(CacheService)).toBeInstanceOf(CacheService);
     const configService = app.get(ConfigService);
     expect(configService.get('server.port')).toBe(config.port);
@@ -127,7 +185,7 @@ describe('Catalogos HTTP smoke', () => {
       .put(`${basePath}/api/catalogos/divisas`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .send({ activo: 'yes', unexpected: true })
+      .send({ activo: encrypt('yes', 'activo'), unexpected: true })
       .expect(400);
     expect(invalid.body).toMatchObject({
       codigo: '400.Portal-Divisas.400',
@@ -161,7 +219,7 @@ describe('Catalogos HTTP smoke', () => {
   });
 
   it('decrypts an encrypted currency registration payload', async () => {
-    const { app, config } = await createApplication();
+    const { app, config } = await createTestApplication();
     await app.init();
 
     const result = await request(app.getHttpServer())
@@ -203,7 +261,7 @@ describe('Catalogos HTTP smoke', () => {
   });
 
   it('protects and registers the new internal audit endpoint with idempotency', async () => {
-    const { app, config } = await createApplication();
+    const { app, config } = await createTestApplication();
     await app.init();
 
     const consumerId = 'synthetic-logbook-consumer';
@@ -333,7 +391,7 @@ describe('Catalogos HTTP smoke', () => {
   });
 
   it('rejects an authenticated but unregistered internal consumer', async () => {
-    const { app, config } = await createApplication();
+    const { app, config } = await createTestApplication();
     await app.init();
 
     const endpoint = `${config.microservicePath}/interno/eventos-de-auditoria`;

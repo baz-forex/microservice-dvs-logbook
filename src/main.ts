@@ -4,23 +4,28 @@ import { Logger, ValidationPipe, VersioningType } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { WINSTON_MODULE_NEST_PROVIDER } from "nest-winston";
 import * as expressWinston from "express-winston";
-import { AppModule } from "./app.module";
+import { AppModule, createAppModule } from "./app.module";
+import type { AppModuleOptions } from "./app.module";
 import { loadConfig } from "./config/config";
 import { loadCorporateLogger } from "./common/corporate-logger";
 import { correlationMiddleware } from "./common/correlation";
 import { createLoggerHttpConfig } from "./common/http-logger";
 import { createValidationException } from "./common/validation";
+import { RedactingLogger } from "./common/redacting-logger";
 
 const { loggerHttpConfig } = loadCorporateLogger();
 
-export async function createApplication() {
+export async function createApplication(options: AppModuleOptions = {}) {
   const config = loadConfig();
   process.env.PROXY_HEADER_NAME ||= config.proxyHeaderName;
   process.env.SECURITY_HEADER_NAME ||= config.securityHeaderName;
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create(
+    options.securityOverrides?.length ? createAppModule(options) : AppModule,
+    {
     rawBody: true,
-  });
-  app.useLogger(app.get(WINSTON_MODULE_NEST_PROVIDER));
+    }
+  );
+  app.useLogger(new RedactingLogger(app.get(WINSTON_MODULE_NEST_PROVIDER)));
   app.use(correlationMiddleware);
   app.use(expressWinston.logger(createLoggerHttpConfig(loggerHttpConfig)));
   app.useGlobalPipes(

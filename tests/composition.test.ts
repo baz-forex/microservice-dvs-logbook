@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { DocumentDBModule } from '@gs/documentdb';
 import { CryptoModule } from '@gs/crypto';
+import { KeysService } from '@gs/crypto';
 import { HealthModule } from '@gs/health';
 import { ProxyModule } from '@gs/proxy';
 import { HttpModule } from '@nestjs/axios';
@@ -10,7 +11,6 @@ import { CommonModule } from '../src/modules/common';
 import { InMemoryCatalogRepository } from '../src/modules/catalogs/infrastructure/in-memory.repository';
 import { DocumentDbCatalogRepository } from '../src/modules/catalogs/infrastructure/documentdb.repository';
 import { MongoCatalogRepository } from '../src/modules/catalogs/infrastructure/mongo.repository';
-import { CorporateKeysGuard } from '../src/modules/catalogs/infrastructure/keys.guard';
 import { CATALOG_REPOSITORY } from '../src/modules/catalogs/tokens';
 import { CacheService } from '../src/common/cache.service';
 import { AppModule } from '../src/app.module';
@@ -20,6 +20,7 @@ import {
   SerializerInterceptorProvider
 } from '../src/common/providers';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { ProxyAuthGuard } from '@gs/proxy';
 
 const environmentKeys = [
   'NODE_ENV',
@@ -153,7 +154,8 @@ describe('catalog persistence composition', () => {
 
       expect(provider.useClass).toBe(InMemoryCatalogRepository);
       expect((dynamicModule.imports || []).some((item: any) => item?.module === DocumentDBModule)).toBe(false);
-      expect(dynamicModule.providers).toContain(CorporateKeysGuard);
+       expect(dynamicModule.providers).not.toContain(KeysService);
+       expect(dynamicModule.providers).not.toContain(ProxyAuthGuard);
     });
   });
 });

@@ -1,5 +1,4 @@
-import { CanActivate, ExecutionContext, Inject, Injectable, Module } from '@nestjs/common';
-import { FailedProxyAuthException, ProxyAuthGuard } from '@gs/proxy';
+import { Inject, Module } from '@nestjs/common';
 import { DocumentDBModule } from '@gs/documentdb';
 import { getConnectionToken } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
@@ -57,19 +56,6 @@ const logbookPortAliases = [
   { provide: AUDIT_EVENT_LOOKUP, useExisting: AUDIT_EVENT_PERSISTENCE }
 ];
 
-@Injectable()
-class SyntheticLogbookProxyAuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<{ header?: (name: string) => string | undefined }>();
-    if (request.header?.('token') === 'synthetic-token') return true;
-    throw new FailedProxyAuthException();
-  }
-}
-
-const proxyAuthProvider = loadConfig().nodeEnv === 'test'
-  ? { provide: ProxyAuthGuard, useClass: SyntheticLogbookProxyAuthGuard }
-  : ProxyAuthGuard;
-
 @Module({
   imports: logbookPersistenceModule,
   controllers: [LogbookController],
@@ -124,7 +110,6 @@ const proxyAuthProvider = loadConfig().nodeEnv === 'test'
       inject: [AUDIT_EVENT_LOOKUP]
     },
     AuditConsumerGuard,
-    proxyAuthProvider
   ],
   exports: [
     LOGBOOK_BOUNDARY_ADAPTER,

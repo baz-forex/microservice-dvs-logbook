@@ -4,12 +4,59 @@ import { ConfigService } from '@nestjs/config';
 import { HMACService, SymmetricGCMcryptoService } from '@gs/crypto';
 import { createApplication } from '../../src/main';
 import { equalForParity } from '../../src/common/normalizer';
+import { generateKeyPairSync } from 'node:crypto';
+import { KeysService } from '@gs/crypto';
+import { FailedProxyAuthException, ProxyAuthGuard } from '@gs/proxy';
+import { UnauthorizedCustomException } from '@gs/errors';
 const emptyFixture = require('../fixtures/java-responses.json') as { empty: unknown };
 
 const syntheticKeys = {
   symmetricKey: Buffer.alloc(32, 7).toString('base64'),
   hmacKey: Buffer.alloc(32, 11).toString('base64')
 };
+
+const { publicKey } = generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: 'spki', format: 'pem' }
+} as any);
+const publicKeyValue = publicKey
+  .replace('-----BEGIN PUBLIC KEY-----', '')
+  .replace('-----END PUBLIC KEY-----', '')
+  .replace(/\n/g, '')
+  .trim();
+
+const securityOverrides = [
+  {
+    provide: ProxyAuthGuard,
+    useValue: {
+      canActivate: async (context: any) => {
+        const request = context.switchToHttp().getRequest();
+        if ((request.header?.('token') ?? request.headers?.token) === 'synthetic-token') return true;
+        throw new FailedProxyAuthException();
+      }
+    }
+  },
+  {
+    provide: KeysService,
+    useValue: {
+      getKeys: async (request: any) => {
+        const access = request.header?.('x-id-acceso') ?? request.headers?.['x-id-acceso'];
+        if (access !== 'synthetic-access') {
+          throw new UnauthorizedCustomException(
+            'El x-id-acceso está expirado o no es válido, favor de solicitar uno nuevo'
+          );
+        }
+        return {
+          privateKey: 'synthetic-private-key',
+          publicKey: publicKeyValue,
+          symmetricKey: syntheticKeys.symmetricKey,
+          hmacKey: syntheticKeys.hmacKey,
+          accessId: 'synthetic-access'
+        };
+      }
+    }
+  }
+] as const;
 
 function encrypt(value: string, field: string): string {
   const hmac = new HMACService(new ConfigService({
@@ -19,11 +66,21 @@ function encrypt(value: string, field: string): string {
   return symmetricGCM.encrypt(syntheticKeys.symmetricKey, value, syntheticKeys.hmacKey, field, 'AES_GCM');
 }
 
+function installSecurityStubs(): void {
+  vi.spyOn(ProxyAuthGuard.prototype, 'canActivate').mockImplementation(
+    securityOverrides[0].useValue.canActivate
+  );
+  vi.spyOn(KeysService.prototype, 'getKeys').mockImplementation(
+    securityOverrides[1].useValue.getKeys
+  );
+}
+
 describe('Bruno Catalogos contract', () => {
   it('contains the 14 deduplicated legacy operations', () => verifyBrunoContract());
 
   it('checks method, exact casing, headers and normalized response shape', async () => {
-    const { app, config } = await createApplication();
+    installSecurityStubs();
+    const { app, config } = await createApplication({ securityOverrides });
     await app.init();
     const operations = [...(await import('./catalog-contract')).readBrunoOperations()];
     for (const operation of operations) {

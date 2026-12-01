@@ -1,5 +1,4 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import { ProxyAuthGuard } from '@gs/proxy';
 import type { Request } from 'express';
 import type {
   AuditAuthorizationContext,
@@ -15,15 +14,11 @@ export type AuditRequest = Request & {
 @Injectable()
 export class AuditConsumerGuard implements CanActivate {
   constructor(
-    @Inject(ProxyAuthGuard) private readonly proxyAuthGuard: ProxyAuthGuard,
     @Inject(AUDIT_CONSUMER_AUTHORIZATION)
     private readonly authorization: AuditConsumerAuthorizationPort
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const authenticated = await this.proxyAuthGuard.canActivate(context);
-    if (!authenticated) return false;
-
     const request = context.switchToHttp().getRequest<AuditRequest>();
     try {
       const principal = await this.authorization.authorize({
