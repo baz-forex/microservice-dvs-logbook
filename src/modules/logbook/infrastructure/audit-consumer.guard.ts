@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable }
 import { ProxyAuthGuard } from '@gs/proxy';
 import type { Request } from 'express';
 import type {
+  AuditAuthorizationContext,
   AuditConsumerAuthorizationPort,
   AuditConsumerPrincipal
 } from '../application/ports';
@@ -9,7 +10,6 @@ import { AUDIT_CONSUMER_AUTHORIZATION, AUDIT_PRINCIPAL_REQUEST_KEY } from '../to
 
 export type AuditRequest = Request & {
   auditPrincipal?: AuditConsumerPrincipal;
-  user?: unknown;
 };
 
 @Injectable()
@@ -27,7 +27,7 @@ export class AuditConsumerGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuditRequest>();
     try {
       const principal = await this.authorization.authorize({
-        authenticatedPrincipal: request.user
+        candidateConsumerId: request.header('consumerId')
       });
       request.auditPrincipal = principal;
       request[AUDIT_PRINCIPAL_REQUEST_KEY] = principal;
@@ -46,18 +46,9 @@ export class CorporateAuditConsumerAuthorization implements AuditConsumerAuthori
     this.allowedConsumers = new Set(allowedConsumers);
   }
 
-  async authorize(context: { readonly authenticatedPrincipal: unknown }): Promise<AuditConsumerPrincipal> {
-    const principal = context.authenticatedPrincipal;
-    if (
-      typeof principal === 'object' &&
-      principal !== null &&
-      'consumerId' in principal &&
-      typeof principal.consumerId === 'string' &&
-      principal.consumerId.trim().length > 0
-    ) {
-      const consumerId = principal.consumerId.trim();
-      if (this.allowedConsumers.has(consumerId)) return { consumerId };
-    }
+  async authorize(context: AuditAuthorizationContext): Promise<AuditConsumerPrincipal> {
+    const consumerId = context.candidateConsumerId;
+    if (consumerId && this.allowedConsumers.has(consumerId)) return { consumerId };
     throw new ForbiddenException('Acceso denegado.');
   }
 }

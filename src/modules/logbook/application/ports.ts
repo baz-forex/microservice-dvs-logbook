@@ -36,7 +36,7 @@ export interface AuditConsumerPrincipal {
 }
 
 export interface AuditAuthorizationContext {
-  readonly authenticatedPrincipal: unknown;
+  readonly candidateConsumerId: string | undefined;
 }
 
 export interface AuditConsumerAuthorizationPort {

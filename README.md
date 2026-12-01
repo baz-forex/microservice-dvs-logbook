@@ -120,8 +120,8 @@ DATABASE_ENGINE=mongodb
 MONGO_URI=mongodb://localhost:27019
 LOGBOOK_DB=MonitoreoClientes
 LOGBOOK_COLLECTION=bitacoraPortalDivisas
-# Solo desarrollo/pruebas; reemplazar por consumidores aprobados fuera de local.
-LOGBOOK_ALLOWED_CONSUMERS=microservice-catalogs,microservice-tef,microservice-clientes
+# Solo desarrollo/pruebas; usa identificadores sintéticos, no valores de ambientes reales.
+LOGBOOK_ALLOWED_CONSUMERS=<consumer-id-aprobado>
 ```
 
 ### DocumentDB
@@ -190,7 +190,7 @@ MongoDB, DocumentDB ni servicios externos.
 | Correlación | El middleware conserva o genera un identificador y lo propaga en `x-correlation-id` y `x-request-id`. |
 | Envelope de respuesta | El identificador se incluye como `folio` cuando corresponde. |
 | Redacción | Headers, cuerpos y respuestas pasan por un filtro de redacción. |
-| Datos excluidos | No se registran valores de `token`, `x-id-acceso`, credenciales, llaves, PII ni otros campos sensibles. |
+| Datos excluidos | No se registran valores de `token`, `x-id-acceso`, `consumerId`, credenciales, llaves, PII ni otros campos sensibles. |
 
 ### Monitoreo corporativo
 
@@ -214,9 +214,20 @@ La ruta base de Bitácora se forma con `MICROSERVICE_PREFIX` y
 /portal-divisas/configuraciones/bitacora/v1
 ```
 
-Todos los endpoints requieren los headers del proxy configurados en el
-servicio. Además, el consumidor debe estar incluido en
-`LOGBOOK_ALLOWED_CONSUMERS`.
+Todos los endpoints requieren los headers corporativos existentes y el header
+fijo `consumerId`. La secuencia de seguridad es:
+
+1. el servicio valida primero la credencial del proxy; una credencial ausente o
+   inválida responde `401` sin leer ni utilizar `consumerId`;
+2. después compara de forma exacta `consumerId` contra
+   `LOGBOOK_ALLOWED_CONSUMERS`;
+3. un header ausente o un consumidor no incluido responde `403`, sin ejecutar
+   consultas ni escrituras de Bitácora.
+
+La premisa aprobada es que el proxy elimina cualquier `consumerId` enviado por
+el cliente, autentica al consumidor y reinserta el header confiable. Este
+repositorio consume ese contrato; no configura ni verifica el comportamiento
+del proxy.
 
 | Método | Ruta                            | Descripción                                          |
 | ------ | ------------------------------- | ---------------------------------------------------- |
@@ -266,6 +277,28 @@ opcionales.
 
 Las respuestas conservan el envelope de `Portal-Divisas`:
 `codigo`, `mensaje`, `folio`, `info` y `detalles`.
+
+### Despliegue y rollback de `consumerId`
+
+El despliegue debe realizarse por versión y routing:
+
+1. inventariar consumidores y configurar únicamente identificadores canónicos
+   aprobados en `LOGBOOK_ALLOWED_CONSUMERS`;
+2. desplegar la versión nueva sin modificar datos ni configuración del proxy;
+3. dirigir tráfico de forma gradual y validar operaciones permitidas, rechazos
+   `401/403`, latencia y errores mediante `traceId`/`requestId`, sin registrar
+   identidades;
+4. completar el routing cuando los consumidores previstos usen el contrato.
+
+Se trata como premisa aprobada —no como gate adicional de este repositorio— que
+el proxy elimina cualquier `consumerId` entrante y lo reinserta después de
+autenticar. Un aumento inesperado de `401/403`, errores, latencia o pérdida de
+paridad es criterio para regresar el routing o la versión del servicio.
+
+El rollback no revierte datos: los eventos ya persistidos se conservan, no se
+ejecuta backfill y no se borra ni modifica
+`MonitoreoClientes.bitacoraPortalDivisas`. La versión anterior puede ignorar el
+header adicional.
 
 ## Arquitectura
 

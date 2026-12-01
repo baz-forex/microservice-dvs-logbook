@@ -1,0 +1,85 @@
+# Spec Delta
+
+## Purpose
+
+Define el contrato de seguridad previo a los controllers para autenticar el token corporativo, validar el acceso asociado y autorizar al consumidor técnico sin ejecutar lógica protegida después de un rechazo.
+
+## ADDED Requirements
+
+### Requirement: Autenticación corporativa obligatoria
+El sistema SHALL autenticar mediante la credencial recibida en el header de proxy configurado todas las operaciones protegidas de Catálogos y Bitácora antes de ejecutar el controller.
+
+#### Scenario: Token válido
+- **WHEN** una solicitud protegida contiene un token aceptado por el mecanismo corporativo configurado
+- **THEN** el sistema SHALL permitir que continúe con los controles de seguridad restantes
+
+#### Scenario: Token ausente
+- **WHEN** una solicitud protegida no contiene el header de proxy configurado
+- **THEN** el sistema SHALL responder `401`
+- **AND** SHALL NOT ejecutar el controller ni su caso de uso
+
+#### Scenario: Token inválido
+- **WHEN** una solicitud protegida contiene un token malformado, no verificable o firmado con una llave no autorizada
+- **THEN** el sistema SHALL responder `401`
+- **AND** SHALL NOT ejecutar el controller ni su caso de uso
+
+### Requirement: Validación corporativa de acceso
+El sistema SHALL validar `x-id-acceso` mediante el servicio corporativo de seguridad antes de ejecutar cualquier operación protegida de Catálogos o Bitácora.
+
+#### Scenario: Identificador de acceso válido
+- **WHEN** una solicitud autenticada contiene un `x-id-acceso` vigente y el servicio corporativo devuelve el material esperado
+- **THEN** el sistema SHALL permitir que continúen los controles restantes
+
+#### Scenario: Identificador de acceso ausente
+- **WHEN** una solicitud autenticada no contiene `x-id-acceso`
+- **THEN** el sistema SHALL responder `401`
+- **AND** SHALL NOT ejecutar el controller ni su caso de uso
+
+#### Scenario: Identificador de acceso rechazado
+- **WHEN** una solicitud autenticada contiene un `x-id-acceso` que el servicio corporativo rechaza
+- **THEN** el sistema SHALL responder `401`
+- **AND** SHALL NOT ejecutar el controller ni su caso de uso
+
+#### Scenario: Servicio de seguridad no disponible
+- **WHEN** la validación de `x-id-acceso` falla por timeout, conectividad o respuesta no exitosa del servicio corporativo
+- **THEN** el sistema SHALL rechazar la solicitud sin hacer bypass
+- **AND** SHALL NOT ejecutar el controller ni su caso de uso
+
+### Requirement: Autorización posterior del consumidor de Bitácora
+El sistema SHALL autorizar `consumerId` contra la allowlist de Bitácora únicamente dentro de una solicitud autenticada, sin duplicar la autenticación corporativa.
+
+#### Scenario: Consumidor permitido
+- **WHEN** una solicitud de Bitácora supera la autenticación corporativa y contiene un `consumerId` permitido
+- **THEN** el sistema SHALL construir el principal técnico y permitir que continúe la operación
+
+#### Scenario: Consumidor ausente o no permitido
+- **WHEN** una solicitud de Bitácora supera la autenticación corporativa pero no contiene un `consumerId` permitido
+- **THEN** el sistema SHALL responder `403`
+- **AND** SHALL NOT consultar ni persistir eventos de Bitácora
+
+#### Scenario: Token rechazado antes de confiar en consumerId
+- **WHEN** una solicitud de Bitácora contiene un token ausente o inválido y cualquier valor en `consumerId`
+- **THEN** el sistema SHALL responder `401`
+- **AND** SHALL NOT leer ni autorizar el valor de `consumerId`
+
+### Requirement: Compatibilidad del contrato Portal-Divisas
+El sistema MUST conservar las rutas, métodos, códigos corporativos, envelope y transformaciones de cifrado vigentes, salvo el nuevo rechazo de Bitácora cuando `x-id-acceso` no sea válido.
+
+#### Scenario: Solicitud válida de Catálogos
+- **WHEN** una operación de Catálogos supera ambos controles corporativos
+- **THEN** el sistema SHALL conservar el método, ruta, status y respuesta definidos por el contrato `Portal-Divisas`
+
+#### Scenario: Solicitud válida de Bitácora
+- **WHEN** una operación de Bitácora supera ambos controles corporativos y la autorización de consumidor
+- **THEN** el sistema SHALL conservar su payload y envelope HTTP existentes
+
+### Requirement: Confidencialidad de seguridad
+El sistema MUST NOT registrar valores de token, `x-id-acceso`, `consumerId`, credenciales, material criptográfico, cuerpos completos ni PII innecesaria durante la autenticación o el rechazo.
+
+#### Scenario: Solicitud autorizada
+- **WHEN** una solicitud protegida termina exitosamente
+- **THEN** la telemetría SHALL contener sólo correlación, operación, estado y latencia permitidos
+
+#### Scenario: Solicitud rechazada
+- **WHEN** una solicitud falla en autenticación, validación de acceso o autorización
+- **THEN** la respuesta y la telemetría SHALL omitir valores sensibles y causas internas
