@@ -1,9 +1,14 @@
 import { createLoggerHttpConfig, sanitizeForLogging } from '../src/common/http-logger';
+import { RedactingLogger } from '../src/common/redacting-logger';
 
 describe('HTTP logger sanitization', () => {
   it('redacts sensitive keys recursively without changing the source object', () => {
     const source = {
-      headers: { token: 'synthetic-token', 'x-id-acceso': 'synthetic-access' },
+      headers: {
+        token: 'synthetic-token',
+        'x-id-acceso': 'synthetic-access',
+        consumerId: 'synthetic-logbook-consumer'
+      },
       nested: { password: 'synthetic-password', safe: 'visible' },
       amount: 100
     };
@@ -11,7 +16,11 @@ describe('HTTP logger sanitization', () => {
     const sanitized = sanitizeForLogging(source);
 
     expect(sanitized).toEqual({
-      headers: { token: '[REDACTED]', 'x-id-acceso': '[REDACTED]' },
+      headers: {
+        token: '[REDACTED]',
+        'x-id-acceso': '[REDACTED]',
+        consumerId: '[REDACTED]'
+      },
       nested: { password: '[REDACTED]', safe: 'visible' },
       amount: '[REDACTED]'
     });
@@ -83,7 +92,25 @@ describe('HTTP logger sanitization', () => {
     expect(config.headerBlacklist).toEqual(expect.arrayContaining([
       'authorization',
       'token',
-      'x-id-acceso'
+      'x-id-acceso',
+      'consumerid'
     ]));
+  });
+
+  it('redacts sensitive messages emitted by the corporate key dependency', () => {
+    const delegate = {
+      log: vi.fn(),
+      error: vi.fn(),
+      warn: vi.fn()
+    };
+    const logger = new RedactingLogger(delegate);
+
+    logger.log('[SERVICE] Obteniendo llaves desde: https://synthetic-security.invalid/key/synthetic-access | Headers: {"token":"synthetic-token"}');
+    logger.log('[SERVICE] Llaves de seguridad obtenidas con cifrado: {"accesoPrivado":"synthetic-private-key"}');
+
+    expect(delegate.log).toHaveBeenNthCalledWith(1, '[REDACTED_SECURITY_EVENT]');
+    expect(delegate.log).toHaveBeenNthCalledWith(2, '[REDACTED_SECURITY_EVENT]');
+    expect(JSON.stringify(delegate.log.mock.calls)).not.toContain('synthetic-token');
+    expect(JSON.stringify(delegate.log.mock.calls)).not.toContain('synthetic-private-key');
   });
 });

@@ -34,7 +34,7 @@ describe('catalog DTO validation contract', () => {
 
   it('rejects invalid active values and unknown properties with actionable details', async () => {
     await expect(validationPipe().transform(
-      { id: 'USD', descripcion: 'Dólar', activo: 'true', extra: 'rejected' },
+      { id: 'USD', descripcion: 'Dólar', activo: 'invalid', extra: 'rejected' },
       bodyMetadata(CreateCurrencyDto)
     )).rejects.toSatisfy((error: unknown) => {
       expect(error).toBeInstanceOf(HttpCustomException);

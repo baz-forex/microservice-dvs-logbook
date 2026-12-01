@@ -1,5 +1,5 @@
 import './bootstrap-env';
-import { Module } from '@nestjs/common';
+import { DynamicModule, Module, Provider } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { WinstonModule } from 'nest-winston';
@@ -49,3 +49,35 @@ const config = loadConfig();
   ]
 })
 export class AppModule {}
+
+export interface AppModuleOptions {
+  securityOverrides?: readonly Provider[];
+}
+
+export function createAppModule(options: AppModuleOptions = {}): DynamicModule {
+  class ConfiguredAppModule {}
+
+  return {
+    module: ConfiguredAppModule,
+    imports: [
+      CommonModule.register(options.securityOverrides),
+      WinstonModule.forRoot(loggerConfig),
+      CatalogsModule.register({ database: config.databaseEngine }),
+      LogbookModule,
+      ...monitoringModules,
+      ConfigModule.forRoot({
+        isGlobal: true,
+        cache: true,
+        load: [configuration],
+        validate: validateEnv
+      })
+    ],
+    providers: [
+      AllExceptionsFilterProvider,
+      ResponseInterceptorProvider,
+      SerializerInterceptorProvider,
+      MetricsSink,
+      { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor }
+    ]
+  };
+}
