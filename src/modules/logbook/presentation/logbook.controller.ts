@@ -13,7 +13,7 @@ import {
   ServiceUnavailableException,
   UseGuards
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { RegisterAuditEventUseCase } from '../application/use-cases/register-audit-event.use-case';
 import { GetAuditEventUseCase } from '../application/use-cases/get-audit-event.use-case';
 import { QueryAuditEventsUseCase } from '../application/use-cases/query-audit-events.use-case';
@@ -29,6 +29,11 @@ import { toLegacyAuditEvent, toLegacyAuditSummary } from './audit-response.mappe
 import { InvalidAuditQueryError } from '../application/use-cases/audit-use-case-errors';
 
 @ApiTags('Logbook')
+@ApiHeader({
+  name: 'consumerId',
+  required: true,
+  description: 'Identificador técnico del consumidor autenticado e inyectado por el proxy.'
+})
 @ApiResponse({ status: HttpStatus.UNAUTHORIZED, description: 'Credencial ausente o inválida.' })
 @ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'Consumidor no autorizado.' })
 @UseGuards(AuditConsumerGuard)

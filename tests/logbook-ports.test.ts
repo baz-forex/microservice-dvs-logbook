@@ -3,6 +3,7 @@ import type {
   AuditEventLookupPort,
   AuditEventQueryPort,
   AuditEventRegistrationPort,
+  AuditConsumerAuthorizationPort,
   AuditIdentityResolverPort,
   AuditPolicyPort
 } from '../src/modules/logbook/application/ports';
@@ -24,6 +25,9 @@ describe('logbook application ports', () => {
     const identity: AuditIdentityResolverPort = {
       resolve: async (_context) => ({ userId: 'synthetic-user' })
     };
+    const authorization: AuditConsumerAuthorizationPort = {
+      authorize: async context => ({ consumerId: context.candidateConsumerId ?? 'synthetic-consumer' })
+    };
     const policy: AuditPolicyPort = {
       getDecision: async operation => ({
         operation,
@@ -38,6 +42,7 @@ describe('logbook application ports', () => {
     expect(query).toHaveProperty('findByFilters');
     expect(lookup).toHaveProperty('findById');
     expect(identity).toHaveProperty('resolve');
+    expect(authorization).toHaveProperty('authorize');
     expect(policy).toHaveProperty('getDecision');
   });
 

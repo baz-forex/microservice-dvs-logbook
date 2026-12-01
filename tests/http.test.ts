@@ -25,6 +25,25 @@ function encrypt(value: string, field: string): string {
   );
 }
 
+async function captureStdout<T>(action: () => Promise<T>): Promise<{
+  result: T;
+  output: string;
+}> {
+  const writes: string[] = [];
+  const write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: any) => {
+    writes.push(String(chunk));
+    return true;
+  });
+  try {
+    return {
+      result: await action(),
+      output: writes.join(' ')
+    };
+  } finally {
+    write.mockRestore();
+  }
+}
+
 describe('Catalogos HTTP smoke', () => {
   it('exposes versioned health/status and protects catalog routes', async () => {
     const { app, config } = await createApplication();
@@ -124,6 +143,20 @@ describe('Catalogos HTTP smoke', () => {
     expect(catalogPaths).toHaveLength(13);
     expect(catalogPaths.reduce((count: number, route: string) => count + Object.keys(docs.body.paths[route]).length, 0)).toBe(14);
     expect(Object.keys(docs.body.paths).some((route: string) => route.includes(`${basePath}/api/tef/`))).toBe(false);
+    const logbookOperations = [
+      docs.body.paths[`${basePath}/interno/eventos-de-auditoria`]?.post,
+      docs.body.paths[`${basePath}/api/bitacora`]?.post,
+      docs.body.paths[`${basePath}/api/bitacora/{idBitacora}`]?.get
+    ];
+    for (const operation of logbookOperations) {
+      expect(operation?.parameters).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          in: 'header',
+          name: 'consumerId',
+          required: true
+        })
+      ]));
+    }
     await app.close();
   });
 
@@ -171,15 +204,9 @@ describe('Catalogos HTTP smoke', () => {
 
   it('protects and registers the new internal audit endpoint with idempotency', async () => {
     const { app, config } = await createApplication();
-    const expressApp = app.getHttpAdapter().getInstance() as {
-      use: (middleware: (request: { user?: unknown }, response: unknown, next: () => void) => void) => void;
-    };
-    expressApp.use((request, _response, next) => {
-      request.user = { consumerId: 'synthetic-logbook-consumer' };
-      next();
-    });
     await app.init();
 
+    const consumerId = 'synthetic-logbook-consumer';
     const payload = {
       id: 'synthetic-audit-event-1',
       moduleId: 'TEF/DIVISAS',
@@ -191,12 +218,16 @@ describe('Catalogos HTTP smoke', () => {
     };
     const endpoint = `${config.microservicePath}/interno/eventos-de-auditoria`;
 
-    const created = await request(app.getHttpServer())
-      .post(endpoint)
-      .set('token', 'synthetic-token')
-      .set('x-id-acceso', 'synthetic-access')
-      .send(payload)
-      .expect(201);
+    const { result: created, output: authorizedOutput } = await captureStdout(() =>
+      request(app.getHttpServer())
+        .post(endpoint)
+        .set('token', 'synthetic-token')
+        .set('x-id-acceso', 'synthetic-access')
+        .set('consumerId', consumerId)
+        .send(payload)
+        .expect(201)
+    );
+    expect(authorizedOutput).not.toContain(consumerId);
     expect(created.body).toMatchObject({
       codigo: '200.Portal-Divisas.200',
       resultado: { id: 'synthetic-audit-event-1' }
@@ -206,6 +237,7 @@ describe('Catalogos HTTP smoke', () => {
       .post(`${config.microservicePath}/api/bitacora`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', consumerId)
       .send({ idModulo: 'TEF/DIVISAS' })
       .expect(200);
     expect(listed.body).toMatchObject({
@@ -226,6 +258,7 @@ describe('Catalogos HTTP smoke', () => {
       .get(`${config.microservicePath}/api/bitacora/synthetic-audit-event-1`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', consumerId)
       .expect(200);
     expect(individual.body).toMatchObject({
       codigo: '200.Portal-Divisas.200',
@@ -240,12 +273,14 @@ describe('Catalogos HTTP smoke', () => {
       .get(`${config.microservicePath}/api/bitacora/missing-audit-event`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', consumerId)
       .expect(404);
 
     await request(app.getHttpServer())
       .post(`${config.microservicePath}/api/bitacora`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', consumerId)
       .send({ idModulo: 'TEF/$where' })
       .expect(400);
 
@@ -253,6 +288,7 @@ describe('Catalogos HTTP smoke', () => {
       .post(endpoint)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', consumerId)
       .send(payload)
       .expect(409);
     expect(duplicate.body).toMatchObject({
@@ -264,6 +300,7 @@ describe('Catalogos HTTP smoke', () => {
       .post(endpoint)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', consumerId)
       .send({ ...payload, id: 'synthetic-audit-event-2', unexpected: true })
       .expect(400);
     expect(invalid.body).toMatchObject({
@@ -278,6 +315,7 @@ describe('Catalogos HTTP smoke', () => {
       .post(endpoint)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', consumerId)
       .send({ ...payload, id: 'synthetic-audit-event-3', currentState: { $where: 'synthetic' } })
       .expect(400);
     expect(malicious.body).toMatchObject({
@@ -287,6 +325,7 @@ describe('Catalogos HTTP smoke', () => {
 
     await request(app.getHttpServer())
       .post(endpoint)
+      .set('consumerId', consumerId)
       .send(payload)
       .expect(401);
 
@@ -295,28 +334,26 @@ describe('Catalogos HTTP smoke', () => {
 
   it('rejects an authenticated but unregistered internal consumer', async () => {
     const { app, config } = await createApplication();
-    const expressApp = app.getHttpAdapter().getInstance() as {
-      use: (middleware: (request: { user?: unknown }, response: unknown, next: () => void) => void) => void;
-    };
-    expressApp.use((request, _response, next) => {
-      request.user = { consumerId: 'synthetic-unregistered-consumer' };
-      next();
-    });
     await app.init();
 
     const endpoint = `${config.microservicePath}/interno/eventos-de-auditoria`;
-    await request(app.getHttpServer())
-      .post(endpoint)
-      .set('token', 'synthetic-token')
-      .set('x-id-acceso', 'synthetic-access')
-      .send({
-        id: 'synthetic-audit-event-unauthorized',
-        moduleId: 'TEF/DIVISAS',
-        action: 'REGISTRAR',
-        description: 'No debe persistir',
-        correlationId: 'synthetic-correlation-unauthorized'
-      })
-      .expect(403);
+    const rejectedConsumerId = 'synthetic-unregistered-consumer';
+    const { output: rejectedOutput } = await captureStdout(() =>
+      request(app.getHttpServer())
+        .post(endpoint)
+        .set('token', 'synthetic-token')
+        .set('x-id-acceso', 'synthetic-access')
+        .set('consumerId', rejectedConsumerId)
+        .send({
+          id: 'synthetic-audit-event-unauthorized',
+          moduleId: 'TEF/DIVISAS',
+          action: 'REGISTRAR',
+          description: 'No debe persistir',
+          correlationId: 'synthetic-correlation-unauthorized'
+        })
+        .expect(403)
+    );
+    expect(rejectedOutput).not.toContain(rejectedConsumerId);
 
     await app.close();
   });

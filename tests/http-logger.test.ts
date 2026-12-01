@@ -3,7 +3,11 @@ import { createLoggerHttpConfig, sanitizeForLogging } from '../src/common/http-l
 describe('HTTP logger sanitization', () => {
   it('redacts sensitive keys recursively without changing the source object', () => {
     const source = {
-      headers: { token: 'synthetic-token', 'x-id-acceso': 'synthetic-access' },
+      headers: {
+        token: 'synthetic-token',
+        'x-id-acceso': 'synthetic-access',
+        consumerId: 'synthetic-logbook-consumer'
+      },
       nested: { password: 'synthetic-password', safe: 'visible' },
       amount: 100
     };
@@ -11,7 +15,11 @@ describe('HTTP logger sanitization', () => {
     const sanitized = sanitizeForLogging(source);
 
     expect(sanitized).toEqual({
-      headers: { token: '[REDACTED]', 'x-id-acceso': '[REDACTED]' },
+      headers: {
+        token: '[REDACTED]',
+        'x-id-acceso': '[REDACTED]',
+        consumerId: '[REDACTED]'
+      },
       nested: { password: '[REDACTED]', safe: 'visible' },
       amount: '[REDACTED]'
     });
@@ -83,7 +91,8 @@ describe('HTTP logger sanitization', () => {
     expect(config.headerBlacklist).toEqual(expect.arrayContaining([
       'authorization',
       'token',
-      'x-id-acceso'
+      'x-id-acceso',
+      'consumerid'
     ]));
   });
 });

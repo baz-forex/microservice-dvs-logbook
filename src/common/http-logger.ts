@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import type { FilterRequest, FilterResponse } from 'express-winston';
 
 const REDACTED_VALUE = '[REDACTED]';
-const sensitiveKeyPattern = /authorization|token|password|secret|credential|private.?key|hmac|passphrase|x-id-acceso|api.?key|account|card|cvv|clabe|iban|balance|amount|monto|saldo|financial|email|phone|telephone|address|ssn|curp|rfc|^id$|codigoDivisa|idTipoOperacion|limites|resultado|detalles|descripcion|description|previous.?state|current.?state/i;
+const sensitiveKeyPattern = /authorization|token|password|secret|credential|private.?key|hmac|passphrase|x-id-acceso|consumer.?id|api.?key|account|card|cvv|clabe|iban|balance|amount|monto|saldo|financial|email|phone|telephone|address|ssn|curp|rfc|^id$|codigoDivisa|idTipoOperacion|limites|resultado|detalles|descripcion|description|previous.?state|current.?state/i;
 
 export function sanitizeForLogging(value: unknown, key?: string): unknown {
   if (key && sensitiveKeyPattern.test(key)) return REDACTED_VALUE;
@@ -42,6 +42,7 @@ export function createLoggerHttpConfig<T extends Record<string, unknown>>(
       'authorization',
       'token',
       'x-id-acceso',
+      'consumerid',
       'x-api-key',
       'cookie',
       'set-cookie'
