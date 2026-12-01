@@ -60,7 +60,7 @@ describe('HTTP logger sanitization', () => {
 
   it('redacts audit payload fields before structured logging', () => {
     expect(sanitizeForLogging({
-      id: 'synthetic-audit-id',
+      id: '65a160800000000000000005',
       description: 'synthetic description',
       correlationId: 'synthetic-correlation',
       previousState: { sensitive: true },

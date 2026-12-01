@@ -1,3 +1,4 @@
+import { ObjectId } from 'mongodb';
 import { AuditEvent } from '../src/modules/logbook/domain/audit-event';
 import {
   fromAuditEventDocument,
@@ -5,9 +6,9 @@ import {
 } from '../src/modules/logbook/infrastructure/audit-event.mapper';
 
 describe('logbook audit mapper', () => {
-  it('maps the domain event to the legacy BSON field names without leaking domain types', () => {
+  it('maps the domain event to native ObjectId and legacy BSON field names', () => {
     const event = AuditEvent.create({
-      id: 'audit-1',
+      id: '65a160800000000000000001',
       moduleId: 'TEF/DIVISAS',
       identity: {
         userId: 'synthetic-user',
@@ -25,7 +26,7 @@ describe('logbook audit mapper', () => {
     const document = toAuditEventDocument(event);
 
     expect(document).toEqual({
-      _id: 'audit-1',
+      _id: ObjectId.createFromHexString('65a160800000000000000001'),
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
       nombre: 'Synthetic',
@@ -41,9 +42,9 @@ describe('logbook audit mapper', () => {
     expect(document).not.toHaveProperty('previousState');
   });
 
-  it('round-trips legacy fields and preserves optional state values', () => {
+  it('round-trips native fields and preserves optional state values', () => {
     const source = {
-      _id: 'legacy-audit-1',
+      _id: ObjectId.createFromHexString('65a160800000000000000001'),
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
       tipoAccion: 'REGISTRAR',
@@ -53,7 +54,7 @@ describe('logbook audit mapper', () => {
 
     const event = fromAuditEventDocument(source);
     expect(event).toMatchObject({
-      id: 'legacy-audit-1',
+      id: '65a160800000000000000001',
       moduleId: 'TEF/DIVISAS',
       identity: { userId: 'synthetic-user' },
       action: 'REGISTRAR',
@@ -64,9 +65,19 @@ describe('logbook audit mapper', () => {
     expect(event.previousState).toBeUndefined();
   });
 
+  it('rejects legacy string identifiers instead of reconstructing them', () => {
+    expect(() => fromAuditEventDocument({
+      _id: 'legacy-audit-1',
+      idModulo: 'TEF/DIVISAS',
+      idUsuario: 'synthetic-user',
+      tipoAccion: 'REGISTRAR',
+      descripcionAccion: 'Registro sintético'
+    })).toThrow('Invalid persisted audit field: _id');
+  });
+
   it('rejects malformed persisted actions and document shapes', () => {
     expect(() => fromAuditEventDocument({
-      _id: 'legacy-audit-2',
+      _id: ObjectId.createFromHexString('65a160800000000000000002'),
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
       tipoAccion: 'UNKNOWN',
@@ -74,7 +85,7 @@ describe('logbook audit mapper', () => {
     })).toThrow('Invalid persisted audit action');
 
     expect(() => fromAuditEventDocument({
-      _id: 'legacy-audit-3',
+      _id: ObjectId.createFromHexString('65a160800000000000000003'),
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
       tipoAccion: 'REGISTRAR',
@@ -86,7 +97,7 @@ describe('logbook audit mapper', () => {
   it('copies state documents instead of sharing mutable infrastructure references', () => {
     const currentState = { active: true };
     const event = AuditEvent.create({
-      id: 'audit-2',
+      id: '65a160800000000000000002',
       moduleId: 'TEF/DIVISAS',
       identity: { userId: 'synthetic-user' },
       action: 'EDITAR',

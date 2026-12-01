@@ -1,3 +1,4 @@
+import { ObjectId } from 'mongodb';
 import {
   AuditEvent,
   AUDIT_ACTIONS,
@@ -7,13 +8,13 @@ import {
 } from '../domain/audit-event';
 
 /**
- * Infrastructure representation of the legacy bitácora document.
+ * Infrastructure representation of a native ObjectId bitácora document.
  *
  * This type deliberately does not leak into the domain or presentation layers.
- * `_id` remains a string because that is the observed legacy representation.
+ * Legacy documents with string `_id` values are intentionally not supported.
  */
 export interface AuditEventDocument {
-  readonly _id: string;
+  readonly _id: ObjectId;
   readonly idModulo: string;
   readonly idUsuario: string;
   readonly nombre?: string;
@@ -28,7 +29,7 @@ export interface AuditEventDocument {
 
 export function toAuditEventDocument(event: AuditEvent): AuditEventDocument {
   return {
-    _id: event.id,
+    _id: ObjectId.createFromHexString(event.id),
     idModulo: event.moduleId,
     idUsuario: event.identity.userId,
     ...(event.identity.firstName === undefined ? {} : { nombre: event.identity.firstName }),
@@ -62,7 +63,7 @@ export function fromAuditEventDocument(document: Readonly<Record<string, unknown
   const currentState = optionalDocument(document.datosActuales, 'datosActuales');
 
   return AuditEvent.create({
-    id: requiredString(document._id ?? document.id, '_id'),
+    id: requiredObjectId(document._id).toHexString(),
     moduleId: requiredString(document.idModulo, 'idModulo'),
     identity,
     action: action as AuditAction,
@@ -71,6 +72,13 @@ export function fromAuditEventDocument(document: Readonly<Record<string, unknown
     ...(previousState === undefined ? {} : { previousState }),
     ...(currentState === undefined ? {} : { currentState })
   });
+}
+
+function requiredObjectId(value: unknown): ObjectId {
+  if (!(value instanceof ObjectId)) {
+    throw new Error('Invalid persisted audit field: _id');
+  }
+  return value;
 }
 
 function requiredString(value: unknown, field: string): string {

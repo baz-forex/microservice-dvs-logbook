@@ -65,7 +65,7 @@ servicio legacy mientras existan estas referencias.
 | Método | Ruta legacy exacta | Operación | Request | Respuesta |
 |---|---|---|---|---|
 | `POST` | `/api/bitacora` | `getBitacoraPorFecha` | JSON `BitacoraRequest` | Envelope `ResponseApi` con lista de eventos sin documentos anterior/actual; `detalle=true` cuando existían. |
-| `GET` | `/api/bitacora/{idBitacora}` | `getBitacoraPorId` | `idBitacora` string de ruta | Envelope `ResponseApi` con el evento completo cuando existe. |
+| `GET` | `/api/bitacora/{idBitacora}` | `getBitacoraPorId` | `idBitacora` string hexadecimal de 24 caracteres en TO-BE | Envelope `ResponseApi` con el evento completo cuando existe. |
 
 El casing observado es `/api/bitacora` en minúsculas y `idBitacora` con `B`
 mayúscula. No se debe normalizar a otra variante.
@@ -101,11 +101,27 @@ pruebas contra Java antes de fijar validaciones nuevas.
 
 - Siempre se agrega igualdad por `idModulo`.
 - El rango se aplica sólo cuando ambas fechas no están vacías.
-- El rango se convierte a strings inclusivos `T00:00:00.000` y
-  `T23:59:59.999` sobre `_id`.
+- En TO-BE, el rango se convierte a límites `ObjectId` con inicio inclusivo
+  (`$gte`, medianoche UTC) y día siguiente exclusivo (`$lt`).
+- Las consultas agregan una condición BSON `_id` de tipo `objectId`; documentos
+  legacy cuyo `_id` es string quedan excluidos.
 - `idUsuario` se agrega sólo cuando no está vacío.
-- La consulta usa `aggregate(match(and(...)), sort(descending("_id")))`.
+- La consulta conserva el orden descendente por `_id`.
 - No hay paginación, límite explícito ni cursor documentado.
+
+#### Representación de identificadores AS-IS y TO-BE
+
+La evidencia AS-IS de Java y de la colección histórica describe
+`idBitacora`/`_id` como string; algunos documentos legacy pueden contener
+timestamps serializados. Esa representación se conserva sin modificar, pero no
+es compatible con la lectura del contrato TO-BE.
+
+En el microservicio NestJS, `id` del registro interno y `idBitacora` de consulta
+son strings de exactamente 24 caracteres hexadecimales (`0-9`, `a-f`, sin
+distinción de mayúsculas). La frontera HTTP conserva el string, mientras que
+la persistencia almacena `_id` como BSON `ObjectId`. Timestamps, strings de
+otros formatos y documentos `_id` string no se convierten ni se leen; se
+rechazan con `400` cuando se reciben como identificadores.
 
 ### 2.2 Envelope y estados
 
@@ -160,7 +176,7 @@ existente de Java**:
 
 ```json
 {
-  "id": "audit-event-2024-01-01-0001",
+  "id": "65a160800000000000000001",
   "moduleId": "TEF/DIVISAS",
   "action": "EDITAR",
   "description": "Cambio sintético de estado",
@@ -173,6 +189,8 @@ existente de Java**:
 Contrato de entrada:
 
 - `id` es obligatorio, estable y funciona como clave de idempotencia.
+- `id` debe ser un hexadecimal `ObjectId` válido de 24 caracteres. No se
+  aceptan timestamps ni otros formatos.
 - `moduleId` y `description` son obligatorios.
 - `action` se limita a `CONSULTAR`, `REGISTRAR`, `EDITAR` y `ELIMINAR`.
 - `previousState` y `currentState` son documentos opcionales; no se acepta

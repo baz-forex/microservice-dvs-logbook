@@ -266,7 +266,7 @@ describe('Catalogos HTTP smoke', () => {
 
     const consumerId = 'synthetic-logbook-consumer';
     const payload = {
-      id: 'synthetic-audit-event-1',
+      id: '65a160800000000000000001',
       moduleId: 'TEF/DIVISAS',
       action: 'EDITAR',
       description: 'Cambio sintético',
@@ -288,7 +288,7 @@ describe('Catalogos HTTP smoke', () => {
     expect(authorizedOutput).not.toContain(consumerId);
     expect(created.body).toMatchObject({
       codigo: '200.Portal-Divisas.200',
-      resultado: { id: 'synthetic-audit-event-1' }
+      resultado: { id: '65a160800000000000000001' }
     });
 
     const listed = await request(app.getHttpServer())
@@ -302,7 +302,7 @@ describe('Catalogos HTTP smoke', () => {
       codigo: '200.Portal-Divisas.200',
       resultado: [
         {
-          id: 'synthetic-audit-event-1',
+          id: '65a160800000000000000001',
           idModulo: 'TEF/DIVISAS',
           idUsuario: 'synthetic-logbook-consumer',
           detalle: true
@@ -313,7 +313,7 @@ describe('Catalogos HTTP smoke', () => {
     expect(listed.body.resultado[0]).not.toHaveProperty('datosActuales');
 
     const individual = await request(app.getHttpServer())
-      .get(`${config.microservicePath}/api/bitacora/synthetic-audit-event-1`)
+      .get(`${config.microservicePath}/api/bitacora/65a160800000000000000001`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
       .set('consumerId', consumerId)
@@ -321,18 +321,25 @@ describe('Catalogos HTTP smoke', () => {
     expect(individual.body).toMatchObject({
       codigo: '200.Portal-Divisas.200',
       resultado: {
-        id: 'synthetic-audit-event-1',
+        id: '65a160800000000000000001',
         datosAnteriores: { active: false },
         datosActuales: { active: true }
       }
     });
 
     await request(app.getHttpServer())
-      .get(`${config.microservicePath}/api/bitacora/missing-audit-event`)
+      .get(`${config.microservicePath}/api/bitacora/65a160800000000000000009`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
       .set('consumerId', consumerId)
       .expect(404);
+
+    await request(app.getHttpServer())
+      .get(`${config.microservicePath}/api/bitacora/2024-01-01T10:00:00.000`)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', consumerId)
+      .expect(400);
 
     await request(app.getHttpServer())
       .post(`${config.microservicePath}/api/bitacora`)
@@ -359,7 +366,7 @@ describe('Catalogos HTTP smoke', () => {
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
       .set('consumerId', consumerId)
-      .send({ ...payload, id: 'synthetic-audit-event-2', unexpected: true })
+      .send({ ...payload, id: '65a160800000000000000002', unexpected: true })
       .expect(400);
     expect(invalid.body).toMatchObject({
       codigo: '400.Portal-Divisas.400',
@@ -374,9 +381,21 @@ describe('Catalogos HTTP smoke', () => {
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
       .set('consumerId', consumerId)
-      .send({ ...payload, id: 'synthetic-audit-event-3', currentState: { $where: 'synthetic' } })
+      .send({ ...payload, id: '65a160800000000000000003', currentState: { $where: 'synthetic' } })
       .expect(400);
     expect(malicious.body).toMatchObject({
+      codigo: '400.Portal-Divisas.400',
+      mensaje: 'Petición no válida.'
+    });
+
+    const invalidIdentifier = await request(app.getHttpServer())
+      .post(endpoint)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', consumerId)
+      .send({ ...payload, id: '2024-01-01T10:00:00.000' })
+      .expect(400);
+    expect(invalidIdentifier.body).toMatchObject({
       codigo: '400.Portal-Divisas.400',
       mensaje: 'Petición no válida.'
     });
@@ -403,7 +422,7 @@ describe('Catalogos HTTP smoke', () => {
         .set('x-id-acceso', 'synthetic-access')
         .set('consumerId', rejectedConsumerId)
         .send({
-          id: 'synthetic-audit-event-unauthorized',
+          id: '65a160800000000000000004',
           moduleId: 'TEF/DIVISAS',
           action: 'REGISTRAR',
           description: 'No debe persistir',
