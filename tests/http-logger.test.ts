@@ -1,4 +1,5 @@
 import { createLoggerHttpConfig, sanitizeForLogging } from '../src/common/http-logger';
+import { RedactingLogger } from '../src/common/redacting-logger';
 
 describe('HTTP logger sanitization', () => {
   it('redacts sensitive keys recursively without changing the source object', () => {
@@ -94,5 +95,22 @@ describe('HTTP logger sanitization', () => {
       'x-id-acceso',
       'consumerid'
     ]));
+  });
+
+  it('redacts sensitive messages emitted by the corporate key dependency', () => {
+    const delegate = {
+      log: vi.fn(),
+      error: vi.fn(),
+      warn: vi.fn()
+    };
+    const logger = new RedactingLogger(delegate);
+
+    logger.log('[SERVICE] Obteniendo llaves desde: https://synthetic-security.invalid/key/synthetic-access | Headers: {"token":"synthetic-token"}');
+    logger.log('[SERVICE] Llaves de seguridad obtenidas con cifrado: {"accesoPrivado":"synthetic-private-key"}');
+
+    expect(delegate.log).toHaveBeenNthCalledWith(1, '[REDACTED_SECURITY_EVENT]');
+    expect(delegate.log).toHaveBeenNthCalledWith(2, '[REDACTED_SECURITY_EVENT]');
+    expect(JSON.stringify(delegate.log.mock.calls)).not.toContain('synthetic-token');
+    expect(JSON.stringify(delegate.log.mock.calls)).not.toContain('synthetic-private-key');
   });
 });

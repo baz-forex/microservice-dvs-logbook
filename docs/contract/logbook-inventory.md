@@ -70,9 +70,12 @@ servicio legacy mientras existan estas referencias.
 El casing observado es `/api/bitacora` en minúsculas y `idBitacora` con `B`
 mayúscula. No se debe normalizar a otra variante.
 
-En el microservicio NestJS, ambas consultas requieren `consumerId`, además de
-la credencial corporativa. La credencial se valida antes de leer el header. El
-valor debe coincidir exactamente con un identificador configurado en
+En el microservicio NestJS, ambas consultas requieren `token`, `x-id-acceso` y
+`consumerId`. `ProxyAuthGuard` autentica `token`; `UseEncryptionV2` ejecuta
+`KeysGuard` y valida `x-id-acceso` mediante el servicio corporativo antes de
+leer o autorizar `consumerId`. Una ausencia, rechazo, timeout o error de red
+en cualquiera de los dos controles corporativos responde `401` sin bypass. El
+valor de `consumerId` debe coincidir exactamente con un identificador configurado en
 `LOGBOOK_ALLOWED_CONSUMERS`; ausencia o falta de pertenencia responde `403` sin
 consultar Bitácora.
 
@@ -116,7 +119,8 @@ es interno y no se serializa. Los códigos se construyen con el patrón
 | Consulta con información | `200` | `OK`; `resultado` contiene lista o evento. |
 | Consulta sin información | `404` | `SIN_RESULTADOS`; detalle público equivalente a “No existe información.” |
 | Petición inválida | `400` | Declarado en OpenAPI; la validación efectiva del body requiere reconciliación. |
-| Credencial ausente o inválida | `401` | NestJS conserva el rechazo del guard corporativo antes de leer `consumerId`; el envelope público no revela causa interna. |
+| `token` ausente o inválido | `401` | `ProxyAuthGuard` rechaza antes de leer `consumerId`; el envelope público no revela causa interna. |
+| `x-id-acceso` ausente, inválido o servicio no disponible | `401` | `KeysGuard` rechaza sin bypass ni ejecución del caso de uso. |
 | `consumerId` ausente o no permitido | `403` | La allowlist local rechaza antes de ejecutar consultas o escrituras. |
 | Falla no controlada | `500` | Declarado en OpenAPI y sujeto al handler global. |
 
@@ -201,13 +205,17 @@ reconciliación deben quedar cubiertas por pruebas antes de habilitar
 consumidores.
 
 Sólo microservicios registrados y autorizados por el mecanismo corporativo
-pueden invocar la ruta. Las tres operaciones de Bitácora requieren el header
-fijo `consumerId`, cuyo valor se compara exactamente contra
+pueden invocar la ruta. Las tres operaciones de Bitácora requieren `token`,
+`x-id-acceso` y el header fijo `consumerId`. Los dos primeros controles son
+corporativos y el último es autorización local; su valor se compara exactamente contra
 `LOGBOOK_ALLOWED_CONSUMERS`. La lista concreta de consumidores no se documenta
 ni registra; no se inventan IdP, issuer, audience, JWKS, scopes o roles.
 
 Tokens, credenciales, llaves, headers reales, cuerpos completos y PII no
-necesaria están prohibidos en logs, métricas, fixtures y trazas. Se conserva
+necesaria están prohibidos en logs, métricas, fixtures y trazas. La frontera
+`RedactingLogger` descarta mensajes sensibles emitidos por `@gs/crypto@0.1.1`;
+si la redacción no puede verificarse después de una actualización, el flujo
+queda bloqueado como gate de seguridad. Se conserva
 `correlationId`/`requestId`/`traceId` conforme al adaptador corporativo.
 
 ## 3. Seguridad AS-IS y trazabilidad

@@ -219,15 +219,25 @@ fijo `consumerId`. La secuencia de seguridad es:
 
 1. el servicio valida primero la credencial del proxy; una credencial ausente o
    inválida responde `401` sin leer ni utilizar `consumerId`;
-2. después compara de forma exacta `consumerId` contra
+2. valida `x-id-acceso` con `UseEncryptionV2` y el servicio corporativo de
+   llaves; si falta, es inválido o la dependencia no está disponible responde
+   `401` sin bypass;
+3. después compara de forma exacta `consumerId` contra
    `LOGBOOK_ALLOWED_CONSUMERS`;
-3. un header ausente o un consumidor no incluido responde `403`, sin ejecutar
+4. un header ausente o un consumidor no incluido responde `403`, sin ejecutar
    consultas ni escrituras de Bitácora.
 
 La premisa aprobada es que el proxy elimina cualquier `consumerId` enviado por
 el cliente, autentica al consumidor y reinserta el header confiable. Este
 repositorio consume ese contrato; no configura ni verifica el comportamiento
 del proxy.
+
+Las 14 operaciones legacy de Catálogos usan directamente
+`@UseGuards(ProxyAuthGuard)` y `UseEncryptionV2`: `token` se autentica con
+`@gs/proxy` y `x-id-acceso` se valida con `@gs/crypto`. Los módulos no
+seleccionan dobles sintéticos por `NODE_ENV`; las pruebas aisladas instalan
+stubs explícitos y las pruebas de seguridad ejercitan RSA efímero y clientes
+controlados.
 
 | Método | Ruta                            | Descripción                                          |
 | ------ | ------------------------------- | ---------------------------------------------------- |
@@ -325,6 +335,18 @@ pnpm test
 pnpm build
 ```
 
+Las pruebas unitarias y HTTP que no deben llamar servicios corporativos usan
+overrides explícitos o espías locales con valores sintéticos. La suite
+`tests/corporate-security.test.ts` cubre el `ProxyAuthGuard` real con pares RSA
+efímeros y `KeysService` con respuestas controladas de éxito, rechazo, timeout
+y red. Ninguna suite requiere credenciales reales.
+
+`@gs/crypto@0.1.1` puede emitir mensajes sensibles desde `KeysService`; la
+aplicación los redirige por `RedactingLogger`. Si una actualización de la
+dependencia modifica esos mensajes y la redacción no puede comprobarse,
+el gate de seguridad impide habilitar el flujo hasta corregir la dependencia
+o la frontera de logging. No se modifican archivos de `node_modules`.
+
 ### Herramientas de contrato y paridad
 
 `dist-tools/` contiene JavaScript generado para ejecutar herramientas que no
@@ -353,6 +375,12 @@ uses como fuente; realiza los cambios en `src/` o `tests/` y vuelve a ejecutar
 | `pnpm test:e2e` | Requiere `GATEWAY_BASE_URL`. |
 | `pnpm test:contract` | Requiere la colección Bruno de Bitácora. |
 | `pnpm test:parity` | Requiere `JAVA_BASE_URL` y `NEST_BASE_URL`. |
+
+En la verificación local de este cambio, `pnpm test:contract` pasó las 14
+operaciones y `pnpm test:e2e` quedó omitido por no existir `GATEWAY_BASE_URL`;
+`pnpm test:parity` conservó el gate y no se ejecutó por faltar
+`JAVA_BASE_URL` y `NEST_BASE_URL`. Antes del despliegue deben proporcionarse
+esas dependencias externas.
 
 Para ejecutar un smoke test del endpoint de health:
 
