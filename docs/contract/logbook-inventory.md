@@ -70,6 +70,15 @@ servicio legacy mientras existan estas referencias.
 El casing observado es `/api/bitacora` en minúsculas y `idBitacora` con `B`
 mayúscula. No se debe normalizar a otra variante.
 
+En el microservicio NestJS, ambas consultas requieren `token`, `x-id-acceso` y
+`consumerId`. `ProxyAuthGuard` autentica `token`; `UseEncryptionV2` ejecuta
+`KeysGuard` y valida `x-id-acceso` mediante el servicio corporativo antes de
+leer o autorizar `consumerId`. Una ausencia, rechazo, timeout o error de red
+en cualquiera de los dos controles corporativos responde `401` sin bypass. El
+valor de `consumerId` debe coincidir exactamente con un identificador configurado en
+`LOGBOOK_ALLOWED_CONSUMERS`; ausencia o falta de pertenencia responde `403` sin
+consultar Bitácora.
+
 #### `BitacoraRequest`
 
 ```json
@@ -110,8 +119,9 @@ es interno y no se serializa. Los códigos se construyen con el patrón
 | Consulta con información | `200` | `OK`; `resultado` contiene lista o evento. |
 | Consulta sin información | `404` | `SIN_RESULTADOS`; detalle público equivalente a “No existe información.” |
 | Petición inválida | `400` | Declarado en OpenAPI; la validación efectiva del body requiere reconciliación. |
-| Credencial ausente o inválida | `401` | Producido por Spring Security; el envelope público no debe revelar causa interna. |
-| Autorización insuficiente | `403` | Producido por el access denied handler; no debe consultar datos. |
+| `token` ausente o inválido | `401` | `ProxyAuthGuard` rechaza antes de leer `consumerId`; el envelope público no revela causa interna. |
+| `x-id-acceso` ausente, inválido o servicio no disponible | `401` | `KeysGuard` rechaza sin bypass ni ejecución del caso de uso. |
+| `consumerId` ausente o no permitido | `403` | La allowlist local rechaza antes de ejecutar consultas o escrituras. |
 | Falla no controlada | `500` | Declarado en OpenAPI y sujeto al handler global. |
 
 ### 2.3 Bruno versus Java versus OpenAPI
@@ -170,7 +180,8 @@ Contrato de entrada:
 - `correlationId` es obligatorio para correlacionar la llamada con la operación
   del consumidor.
 - La identidad del actor se resuelve desde la autenticación servicio-a-
-  servicio; el body no puede suplantar el principal autorizado.
+  servicio y el `consumerId` autorizado; el body no puede suplantar el
+  principal.
 - Límites iniciales: textos hasta 4,000 caracteres, documentos hasta 65,536
   caracteres serializados, profundidad máxima 8 y hasta 1,000 campos/items.
 
@@ -180,8 +191,8 @@ Contrato de entrada:
 |---|---:|---|
 | Evento persistido | `201` | Devuelve `{ "id": "<identificador>" }`; no expone documentos sensibles. |
 | Payload inválido | `400` | No persiste ni registra el body completo. |
-| Credencial ausente o inválida | `401` | El guard corporativo rechaza antes del caso de uso. |
-| Microservicio no autorizado | `403` | La allowlist corporativa rechaza sin consultar ni modificar datos. |
+| Credencial ausente o inválida | `401` | El guard corporativo rechaza antes de leer `consumerId` y antes del caso de uso. |
+| `consumerId` ausente o no autorizado | `403` | La allowlist local rechaza sin consultar ni modificar datos. |
 | `id` ya utilizado | `409` | No crea una segunda escritura; conserva trazabilidad del conflicto. |
 | Falla de persistencia | `500` | Error interno compatible sin detalles de infraestructura. |
 | Servicio no disponible/timeout | `503` | Respuesta operativa compatible; no habilita bypass del consumidor. |
@@ -194,12 +205,17 @@ reconciliación deben quedar cubiertas por pruebas antes de habilitar
 consumidores.
 
 Sólo microservicios registrados y autorizados por el mecanismo corporativo
-pueden invocar la ruta. La matriz concreta de consumidores se mantiene en
-`docs/security/logbook-security-matrix.md`; no se inventan IdP, issuer,
-audience, JWKS, scopes o roles.
+pueden invocar la ruta. Las tres operaciones de Bitácora requieren `token`,
+`x-id-acceso` y el header fijo `consumerId`. Los dos primeros controles son
+corporativos y el último es autorización local; su valor se compara exactamente contra
+`LOGBOOK_ALLOWED_CONSUMERS`. La lista concreta de consumidores no se documenta
+ni registra; no se inventan IdP, issuer, audience, JWKS, scopes o roles.
 
 Tokens, credenciales, llaves, headers reales, cuerpos completos y PII no
-necesaria están prohibidos en logs, métricas, fixtures y trazas. Se conserva
+necesaria están prohibidos en logs, métricas, fixtures y trazas. La frontera
+`RedactingLogger` descarta mensajes sensibles emitidos por `@gs/crypto@0.1.1`;
+si la redacción no puede verificarse después de una actualización, el flujo
+queda bloqueado como gate de seguridad. Se conserva
 `correlationId`/`requestId`/`traceId` conforme al adaptador corporativo.
 
 ## 3. Seguridad AS-IS y trazabilidad
@@ -214,10 +230,12 @@ necesaria están prohibidos en logs, métricas, fixtures y trazas. Se conserva
 | CORS/CSRF/sesión | CORS wildcard con credenciales, CSRF deshabilitado, sesión stateless. | Es evidencia AS-IS, no una decisión TO-BE. Cualquier endurecimiento requiere aprobación. |
 | Headers/logs | `LogApp` limpia caracteres de control, pero el flujo legacy debe revisarse para evitar cuerpos, PII o credenciales. | No copiar logs reales; conservar sólo `traceId`/`requestId` y metadatos mínimos. |
 
-El destino documenta headers configurables `token` y `x-id-acceso`, pero éstos
-no sustituyen la evidencia de identidad del mecanismo servicio-a-servicio. La
-matriz definitiva de autorización debe aprobarse antes de habilitar la ruta
-interna.
+El destino conserva los headers corporativos configurables `token` y
+`x-id-acceso`, y agrega el contrato fijo de `consumerId`. Se acepta como premisa
+aprobada que el proxy elimina cualquier valor entrante de ese header, autentica
+al consumidor y lo reinserta posteriormente. El repositorio no configura ni
+verifica esa conducta. `AuditConsumerGuard` autentica primero y sólo después
+autoriza el valor contra la allowlist.
 
 ## 4. Ownership y límites de datos
 
@@ -324,7 +342,8 @@ backfills ni datos de producción.
 ### Gaps abiertos
 
 1. Owner formal y ACL de `MonitoreoClientes.bitacoraPortalDivisas`.
-2. Ruta y contrato del endpoint HTTP protegido de registro.
+2. Inventario operativo y transición coordinada de consumidores hacia el
+   header `consumerId`.
 3. Requisitos efectivos de `BitacoraRequest` y divergencia del body `{}` de Bruno.
 4. Clasificación de operaciones audit-required/no críticas, timeout y retry.
 5. Política aprobada de PII, retención, detalle individual y purga.
@@ -339,7 +358,20 @@ aprobación funcional, arquitectura, seguridad y datos.
 
 ### Rollback
 
-El rollback aprobado para fases futuras es de routing/configuración hacia Java
-legacy, sin borrar datos. Debe conservar correlación, evidencia de fallas y
-ownership original. No existe evidencia en este assessment que autorice
-cutover o retiro de consumidores.
+El despliegue del contrato `consumerId` se realiza por versión y routing. Antes
+de dirigir tráfico se inventariarán los consumidores y se cargarán únicamente
+sus identificadores canónicos aprobados en `LOGBOOK_ALLOWED_CONSUMERS`. Durante
+la transición se observan tasas de éxito, `401/403`, errores y latencia con
+`traceId`/`requestId`, sin registrar identidades ni la allowlist.
+
+El comportamiento confirmado del proxy —eliminar cualquier `consumerId`
+entrante, autenticar y reinsertar el header confiable— es una premisa aprobada,
+no un gate adicional ni una configuración gestionada por este repositorio.
+
+Ante un aumento inesperado de `401/403`, errores, latencia o pérdida de paridad,
+el rollback consiste en regresar el routing o la versión del servicio. La
+versión anterior puede ignorar el header adicional. No se eliminan eventos, no
+se ejecuta backfill y no se modifica
+`MonitoreoClientes.bitacoraPortalDivisas`; se conservan correlación, evidencia
+de fallas y ownership original. Este procedimiento no autoriza por sí mismo el
+cutover ni el retiro de consumidores.
