@@ -14,6 +14,10 @@ export const AUDIT_LIMITS = {
   documentCharacters: 65536
 } as const;
 
+export function isObjectIdHex(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{24}$/iu.test(value);
+}
+
 export type AuditValue =
   | string
   | number
@@ -60,7 +64,11 @@ export class AuditEvent {
   readonly currentState: AuditDocument | undefined;
 
   private constructor(properties: AuditEventProperties) {
-    this.id = validateText(properties.id, 'id', AUDIT_LIMITS.identifier, false);
+    const id = validateText(properties.id, 'id', AUDIT_LIMITS.identifier, false);
+    if (!isObjectIdHex(id)) {
+      throw new InvalidAuditEventError('id must be a valid ObjectId hexadecimal string');
+    }
+    this.id = id;
     this.moduleId = validateModule(properties.moduleId);
     this.identity = validateIdentity(properties.identity);
     this.action = validateAction(properties.action);

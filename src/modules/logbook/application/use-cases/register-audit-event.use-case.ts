@@ -1,5 +1,7 @@
 import {
   AuditEvent,
+  isObjectIdHex,
+  InvalidAuditEventError,
   type AuditAction,
   type AuditDocument
 } from '../../domain/audit-event';
@@ -33,6 +35,10 @@ export class RegisterAuditEventUseCase {
   ) {}
 
   async execute(command: RegisterAuditEventCommand, operation: string): Promise<AuditRegistrationResult> {
+    if (!isObjectIdHex(command.id)) {
+      throw new InvalidAuditEventError('id must be a valid ObjectId hexadecimal string');
+    }
+
     this.logger.info('audit.registration.started', {
       operation,
       command: {

@@ -21,7 +21,7 @@ import {
 } from '../src/modules/logbook/application/use-cases/register-audit-event.use-case';
 
 const event = AuditEvent.create({
-  id: 'audit-1',
+  id: '65a160800000000000000001',
   moduleId: 'TEF/DIVISAS',
   identity: { userId: 'synthetic-user' },
   action: 'EDITAR',
@@ -30,7 +30,7 @@ const event = AuditEvent.create({
 });
 
 const command: RegisterAuditEventCommand = {
-  id: 'audit-2',
+  id: '65a160800000000000000002',
   moduleId: 'TEF/DIVISAS',
   identityContext: { userId: 'synthetic-user', moduleId: 'TEF/DIVISAS' },
   action: 'REGISTRAR',
@@ -59,7 +59,7 @@ function auditLogger(): AuditLoggerPort {
 
 describe('logbook use cases', () => {
   it('registers an event through separated ports', async () => {
-    const registration: AuditEventRegistrationPort = { register: async () => 'audit-2' };
+    const registration: AuditEventRegistrationPort = { register: async () => '65a160800000000000000002' };
     const identity: AuditIdentityResolverPort = {
       resolve: async () => ({ userId: 'synthetic-user' })
     };
@@ -68,7 +68,7 @@ describe('logbook use cases', () => {
 
     await expect(useCase.execute(command, 'synthetic-operation')).resolves.toEqual({
       status: 'recorded',
-      auditId: 'audit-2'
+      auditId: '65a160800000000000000002'
     });
     expect(logger.info).toHaveBeenCalledWith('audit.registration.started', expect.objectContaining({
       operation: 'synthetic-operation',
@@ -82,6 +82,23 @@ describe('logbook use cases', () => {
       operation: 'synthetic-operation',
       auditId: '[REDACTED]'
     });
+  });
+
+  it('rejects a timestamp before resolving policy or persistence', async () => {
+    const registration: AuditEventRegistrationPort = { register: vi.fn(async () => command.id) };
+    const identity: AuditIdentityResolverPort = {
+      resolve: vi.fn(async () => ({ userId: 'synthetic-user' }))
+    };
+    const useCase = new RegisterAuditEventUseCase(registration, identity, policy(), auditLogger());
+
+    await expect(useCase.execute({
+      ...command,
+      id: '2024-01-01T10:00:00.000'
+    }, 'synthetic-operation')).rejects.toMatchObject({
+      name: 'InvalidAuditEventError'
+    });
+    expect(identity.resolve).not.toHaveBeenCalled();
+    expect(registration.register).not.toHaveBeenCalled();
   });
 
   it('degrades non-critical audit failures and blocks required audit failures', async () => {
@@ -112,7 +129,7 @@ describe('logbook use cases', () => {
     const useCase = new QueryAuditEventsUseCase(query);
     await expect(useCase.execute({ moduleId: 'TEF/DIVISAS' })).resolves.toMatchObject({
       status: 200,
-      result: [{ id: 'audit-1', hasDetails: true }]
+      result: [{ id: '65a160800000000000000001', hasDetails: true }]
     });
 
     const empty = new QueryAuditEventsUseCase({
@@ -123,11 +140,12 @@ describe('logbook use cases', () => {
 
   it('returns 200/404 for lookup and rejects query syntax', async () => {
     const lookup: AuditEventLookupPort = {
-      findById: async id => id === 'audit-1' ? event : undefined
+      findById: async id => id === '65a160800000000000000001' ? event : undefined
     };
     const useCase = new GetAuditEventUseCase(lookup);
-    await expect(useCase.execute('audit-1')).resolves.toEqual({ status: 200, result: event });
-    await expect(useCase.execute('missing')).resolves.toEqual({ status: 404 });
+    await expect(useCase.execute('65a160800000000000000001')).resolves.toEqual({ status: 200, result: event });
+    await expect(useCase.execute('65a160800000000000000009')).resolves.toEqual({ status: 404 });
+    await expect(useCase.execute('2024-01-01T10:00:00.000')).rejects.toBeInstanceOf(InvalidAuditQueryError);
 
     const query = new QueryAuditEventsUseCase({ findByFilters: async () => [] });
     await expect(query.execute({ moduleId: 'TEF.$where' })).rejects.toBeInstanceOf(InvalidAuditQueryError);

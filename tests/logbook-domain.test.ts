@@ -12,7 +12,7 @@ const identity = {
 describe('logbook domain', () => {
   it('creates a valid audit event and reports details', () => {
     const event = AuditEvent.create({
-      id: '2024-01-01T10:00:00.000',
+      id: '65a160800000000000000001',
       moduleId: 'TEF/DIVISAS/CONFIGSPOTS',
       identity,
       action: 'EDITAR',
@@ -22,7 +22,7 @@ describe('logbook domain', () => {
     });
 
     expect(event).toMatchObject({
-      id: '2024-01-01T10:00:00.000',
+      id: '65a160800000000000000001',
       moduleId: 'TEF/DIVISAS/CONFIGSPOTS',
       action: 'EDITAR',
       hasDetails: true
@@ -88,7 +88,7 @@ describe('logbook domain', () => {
   it('does not expose mutable document references', () => {
     const currentState = { active: true };
     const event = AuditEvent.create({
-      id: 'audit-7',
+      id: '65a160800000000000000007',
       moduleId: 'TEF/DIVISAS',
       identity,
       action: 'EDITAR',

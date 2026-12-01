@@ -6,7 +6,7 @@ import {
 
 describe('logbook response mapper', () => {
   const event = AuditEvent.create({
-    id: '2024-01-01T10:00:00.000',
+    id: '65a160800000000000000001',
     moduleId: 'TEF/DIVISAS',
     identity: {
       userId: 'synthetic-user',

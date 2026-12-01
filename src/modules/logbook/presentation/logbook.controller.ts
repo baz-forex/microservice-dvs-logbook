@@ -53,7 +53,7 @@ export class LogbookController {
   @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Registra un evento de auditoría servicio-a-servicio' })
-  @ApiResponseDoc({ status: HttpStatus.CREATED, schema: { example: { id: 'synthetic-audit-id' } } })
+  @ApiResponseDoc({ status: HttpStatus.CREATED, schema: { example: { id: '65a160800000000000000001' } } })
   async registerAuditEvent(
     @Body() body: CreateAuditEventDto,
     @Req() request: AuditRequest

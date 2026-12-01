@@ -1,4 +1,4 @@
-import type { Collection, Document, Filter } from 'mongodb';
+import { ObjectId, type Collection, type Document, type Filter } from 'mongodb';
 import type {
   AuditEventFilter,
   AuditEventPersistencePort
@@ -15,17 +15,23 @@ export type AuditCollection = Collection<AuditEventDocument & Document>;
 export type AuditFilter = Filter<AuditEventDocument & Document>;
 
 export function buildAuditFilter(filter: AuditEventFilter): AuditFilter {
+  const idFilter: {
+    $type: 'objectId';
+    $gte?: ObjectId;
+    $lt?: ObjectId;
+  } = { $type: 'objectId' };
+
+  if (filter.startDate !== undefined) {
+    idFilter.$gte = objectIdAtUtcStartOfDay(filter.startDate);
+  }
+  if (filter.endDate !== undefined) {
+    idFilter.$lt = objectIdAtUtcStartOfDay(addUtcDay(filter.endDate));
+  }
+
   return {
     idModulo: filter.moduleId,
     ...(filter.userId === undefined ? {} : { idUsuario: filter.userId }),
-    ...((filter.startDate === undefined && filter.endDate === undefined)
-      ? {}
-      : {
-        _id: {
-          ...(filter.startDate === undefined ? {} : { $gte: filter.startDate }),
-          ...(filter.endDate === undefined ? {} : { $lte: filter.endDate })
-        }
-      })
+    _id: idFilter
   };
 }
 
@@ -54,9 +60,22 @@ export class AuditPersistenceOperations
   }
 
   async findById(id: string): Promise<AuditEvent | undefined> {
-    const document = await this.collection.findOne({ _id: id });
+    if (!/^[0-9a-f]{24}$/iu.test(id)) return undefined;
+    const document = await this.collection.findOne({
+      _id: ObjectId.createFromHexString(id)
+    });
     return document === null ? undefined : fromAuditEventDocument(document);
   }
+}
+
+function objectIdAtUtcStartOfDay(date: string): ObjectId {
+  return ObjectId.createFromTime(Math.floor(Date.parse(`${date}T00:00:00.000Z`) / 1000));
+}
+
+function addUtcDay(date: string): string {
+  const nextDay = new Date(`${date}T00:00:00.000Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  return nextDay.toISOString().slice(0, 10);
 }
 
 function isDuplicateKeyError(error: unknown): boolean {

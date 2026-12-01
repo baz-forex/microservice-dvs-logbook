@@ -1,12 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { AUDIT_ACTIONS, AUDIT_LIMITS, type AuditAction, type AuditDocument } from '../domain/audit-event';
 
 export class CreateAuditEventDto {
-  @ApiProperty({ maxLength: AUDIT_LIMITS.identifier })
+  @ApiProperty({ maxLength: 24, minLength: 24, pattern: '^[0-9a-fA-F]{24}$' })
   @IsString()
   @IsNotEmpty()
-  @MaxLength(AUDIT_LIMITS.identifier)
+  @Matches(/^[0-9a-f]{24}$/iu)
   id!: string;
 
   @ApiProperty({ maxLength: AUDIT_LIMITS.module })

@@ -1,9 +1,10 @@
 import { HttpCustomException } from '@gs/errors';
 import { ValidationPipe } from '@nestjs/common';
 import { CreateCurrencyDto, UpdateCurrencyDto } from '../src/modules/catalogs/presentation/catalog.dto';
+import { CreateAuditEventDto } from '../src/modules/logbook/presentation/audit-event.dto';
 import { createValidationException } from '../src/common/validation';
 
-const bodyMetadata = (metatype: typeof CreateCurrencyDto | typeof UpdateCurrencyDto) => ({
+const bodyMetadata = (metatype: typeof CreateCurrencyDto | typeof UpdateCurrencyDto | typeof CreateAuditEventDto) => ({
   type: 'body' as const,
   metatype,
   data: ''
@@ -56,6 +57,42 @@ describe('catalog DTO validation contract', () => {
         expect.stringContaining('id'),
         expect.stringContaining('_id'),
         expect.stringContaining('activo')
+      ]));
+      return true;
+    });
+  });
+});
+
+describe('logbook DTO validation contract', () => {
+  it('accepts a 24-character hexadecimal ObjectId', async () => {
+    const value = await validationPipe().transform(
+      {
+        id: '65a160800000000000000001',
+        moduleId: 'TEF/DIVISAS',
+        action: 'REGISTRAR',
+        description: 'Registro sintético',
+        correlationId: 'synthetic-correlation'
+      },
+      bodyMetadata(CreateAuditEventDto)
+    );
+
+    expect(value).toBeInstanceOf(CreateAuditEventDto);
+  });
+
+  it('rejects timestamps and malformed ObjectId values', async () => {
+    await expect(validationPipe().transform(
+      {
+        id: '2024-01-01T10:00:00.000',
+        moduleId: 'TEF/DIVISAS',
+        action: 'REGISTRAR',
+        description: 'Registro sintético',
+        correlationId: 'synthetic-correlation'
+      },
+      bodyMetadata(CreateAuditEventDto)
+    )).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(HttpCustomException);
+      expect((error as HttpCustomException).details).toEqual(expect.arrayContaining([
+        expect.stringContaining('id')
       ]));
       return true;
     });
