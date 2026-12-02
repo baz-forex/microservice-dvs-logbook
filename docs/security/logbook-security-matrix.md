@@ -26,20 +26,22 @@ verifica esa conducta.
 | `x-id-acceso` ausente, inválido o dependencia no disponible | `401` | No hacer bypass; no ejecutar caso de uso; detalle público sin causa interna. |
 | `consumerId` ausente o no incluido en la allowlist | `403` | No consultar ni modificar datos; no revelar existencia de eventos. |
 | Request inválido o límite excedido | `400` | Rechazar antes de persistencia; no registrar body completo. |
-| Identificador ya persistido | `409` | No duplicar escritura; emitir sólo metadatos correlacionables. |
+| `consumerId + claveIdempotencia` ya persistidos | `409` | No duplicar escritura; emitir sólo metadatos correlacionables. |
 | Falla interna de persistencia | `500` | Redactar causa; aplicar política `audit-required`/`non-critical`. |
 | Timeout o dependencia no disponible | `503` | No hacer bypass de autorización; conservar evidencia correlacionable. |
 
 ## Datos y observabilidad
 
-- La identidad técnica se obtiene del `consumerId` inyectado por el proxy y
-  autorizado localmente; el consumidor no puede suplantarla mediante el
-  payload.
+- La autorización técnica y el límite de idempotencia se obtienen del
+  `consumerId` inyectado por el proxy y autorizado localmente. La identidad
+  funcional `idUsuario` y los nombres permitidos provienen del payload validado;
+  el consumidor no puede cambiar el principal técnico mediante el payload.
 - `AuditConsumerGuard` sólo autoriza `consumerId`; no inyecta ni invoca
   `ProxyAuthGuard`. La autenticación y el acceso corporativo se declaran
   directamente en cada handler.
-- `id`, `moduleId`, `action`, `description`, estados anterior/actual y
-  `correlationId` siguen los límites de `AuditEvent`.
+- `claveIdempotencia`, `idUsuario`, `idModulo`, `tipoAccion`, `descripcion`,
+  nombres opcionales y `datosAnteriores`/`datosActuales` siguen los límites de
+  entrada. `id` y `correlationId` no son propiedades aceptadas del payload.
 - No se registran valores de `token`, `x-id-acceso`, `consumerId`, la allowlist,
   credenciales, llaves, PII no necesaria ni cuerpos completos.
 - Logs y métricas conservan únicamente `traceId`, `requestId` o

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import type { Connection } from 'mongoose';
 import type {
   AuditEventFilter,
@@ -11,7 +11,7 @@ import { AuditPersistenceOperations, type AuditCollection } from './audit.persis
 
 @Injectable()
 export class DocumentDbAuditRepository
-  implements AuditEventPersistencePort {
+  implements AuditEventPersistencePort, OnModuleInit {
   private readonly persistence: AuditPersistenceOperations;
 
   constructor(
@@ -28,8 +28,12 @@ export class DocumentDbAuditRepository
     );
   }
 
-  register(event: AuditEvent): Promise<string> {
-    return this.persistence.register(event);
+  register(event: AuditEvent, context: { readonly consumerId: string }): Promise<string> {
+    return this.persistence.register(event, context);
+  }
+
+  async onModuleInit(): Promise<void> {
+    await this.persistence.ensureIdempotencyIndex();
   }
 
   findByFilters(filter: AuditEventFilter): Promise<readonly AuditEvent[]> {
