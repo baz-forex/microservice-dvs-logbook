@@ -2,9 +2,9 @@
 
 ## Context
 
-El monolito Java expone `/api/bitacora` para consultar `MonitoreoClientes.bitacoraPortalDivisas` y usa `BitacoraServiceImpl` como servicio síncrono de auditoría desde varios módulos. El repositorio destino actualmente compone `CatalogsModule`, tiene capacidades transversales de envelope, correlación, métricas, proxy, cifrado y persistencia MongoDB/DocumentDB, pero todavía no contiene `src/modules/logbook` ni un contrato específico de Bitácora.
+El monolito Java expone `/api/bitacora` para consultar `MonitoreoClientes.bitacoraPortalDivisas` y usa `BitacoraServiceImpl` como servicio síncrono de auditoría desde varios módulos. El repositorio destino compuso inicialmente una copia local de `CatalogsModule` como referencia, pero esa copia no pertenece funcionalmente al microservicio. El destino conserva capacidades transversales de envelope, correlación, métricas, proxy, cifrado y persistencia MongoDB/DocumentDB, además del contrato específico de Bitácora.
 
-La propuesta y `specs/logbook-audit/spec.md` definen el comportamiento a preservar. Este diseño divide el trabajo en un baseline documental y una implementación aislada posterior; ninguna fase cambia `catalogs`, el Java legacy, los datos compartidos o la seguridad existente fuera de `logbook` sin aprobación.
+La propuesta y `specs/logbook-audit/spec.md` definen el comportamiento a preservar. Este diseño divide el trabajo en un baseline documental y una implementación aislada posterior; la copia local de `catalogs` se desacopla y elimina después de verificar la composición independiente de `logbook`. El Java legacy, los datos compartidos y la seguridad existente fuera de `logbook` no se modifican.
 
 ## Goals / Non-Goals
 
@@ -15,7 +15,7 @@ La propuesta y `specs/logbook-audit/spec.md` definen el comportamiento a preserv
 - Encapsular MongoDB/DocumentDB mediante puertos y mappers, con configuración `LOGBOOK_DB` y colección central explícita.
 - Preservar el envelope, casing, filtros, ordenamiento, estados HTTP y headers corporativos demostrados por Java/Bruno.
 - Habilitar pruebas de paridad, shadow, observabilidad y rollback antes de cualquier cutover.
-- Usar `catalogs` solo como patrón de referencia y eliminarlo únicamente como actividad final aprobada.
+- Usar la copia local de `catalogs` solo como patrón de referencia y eliminarla como limpieza local, sin representar el retiro del microservicio propietario.
 - Implementar `logbook` en fases posteriores al baseline, con pruebas aisladas y puertos propios.
 
 **Non-Goals:**
@@ -24,17 +24,20 @@ La propuesta y `specs/logbook-audit/spec.md` definen el comportamiento a preserv
 - No decidir ni cambiar el proveedor de identidad, issuer, audience, JWKS, scopes, roles o algoritmo de firma. La seguridad de `logbook` sólo puede usar adaptadores corporativos demostrados.
 - No leer directamente colecciones de `Middleware`, `Core`, `TEF`, `Digital`, `SIEX` o `Autenticacion` sin ownership y ACL aprobados.
 - No ejecutar migración/backfill de datos, dual-write no aprobado, cambios de esquema, creación de índices/validadores/TTL ni cambios de permisos fuera del módulo `logbook`.
-- No modificar, mover, renombrar ni eliminar `src/modules/catalogs`.
+- No modificar ni eliminar el microservicio propietario externo de Catálogos; la copia local puede eliminarse después de verificar que no tenga dependencias runtime necesarias.
 
 ## Decisions
 
 ### 1. Boundary independiente para `logbook`
 
-`logbook` tendrá su propio módulo y modelos de dominio. La referencia a `catalogs` será documental y de lectura; no se compartirán entidades, DTOs, repositorios, guards ni controladores internos.
+`logbook` tiene su propio módulo y modelos de dominio. La copia local de
+`catalogs` no se compone en `AppModule` ni se importa desde `logbook`; no se
+comparten entidades, DTOs, repositorios, guards ni controladores internos.
 
 **Alternativas consideradas:**
 
-- Extender `CatalogsModule`: descartado porque mezcla bounded contexts y haría que el retiro de `catalogs` fuera riesgoso.
+- Mantener `CatalogsModule` compuesto localmente: descartado porque publicaría
+  una capability fuera de alcance y mantendría una dependencia artificial.
 - Crear un servicio transversal sin bounded context: descartado porque Bitácora tiene persistencia, contrato y ownership propios.
 
 ### 2. Separar endpoint protegido, puertos de aplicación y ACL
@@ -43,7 +46,8 @@ La capability expondrá el endpoint nuevo TO-BE `POST /interno/eventos-de-audito
 
 **Alternativas consideradas:**
 
-- Reutilizar `AUDIT_PORT` de catálogos: descartado por acoplamiento al módulo de referencia y porque no representa el contrato HTTP servicio-a-servicio requerido.
+- Reutilizar puertos de la copia de Catálogos: descartado por acoplamiento al
+  módulo de referencia y porque no representa el contrato HTTP servicio-a-servicio requerido.
 - Hacer que cada consumidor escriba directamente MongoDB: descartado por pérdida de ownership, validación y trazabilidad.
 
 ### 3. Persistencia central configurable y compatible
@@ -83,7 +87,10 @@ Cada operación emitirá métricas y logs estructurados con `traceId`/`requestId
 
 La migración se dividirá en baseline y contrato, implementación aislada, pruebas, shadow de lecturas, cutover gradual, reconciliación y retiro. Las escrituras de auditoría y referencias `idBitacora*` permanecerán bajo ownership Java hasta aprobar consistencia e idempotencia. Las métricas de latencia, error, duplicidad y cobertura serán evidencia de apoyo; la decisión final de cutover y rollback corresponderá explícitamente a los equipos humanos responsables.
 
-El rollback será de routing y configuración, no de borrado de datos. `catalogs` solo podrá eliminarse después de demostrar que `logbook` no depende de él, que el tráfico fue cortado con estabilidad y que existe rollback probado.
+El rollback será de routing y configuración, no de borrado de datos. La
+limpieza de la copia local de `catalogs` solo podrá ejecutarse después de
+demostrar que `logbook` no depende de ella; no requiere cutover ni rollback del
+microservicio propietario externo de Catálogos.
 
 **Alternativas consideradas:**
 
@@ -104,13 +111,13 @@ El rollback será de routing y configuración, no de borrado de datos. `catalogs
 ## Migration Plan
 
 1. Completar el assessment AS-IS, contrato `logbook-inventory.md`, ownership, seguridad, retención, PII y criterios de rollback.
-2. Aprobar el bounded context y crear `src/modules/logbook` sin modificar `src/modules/catalogs`.
+2. Aprobar el bounded context y crear `src/modules/logbook` usando la copia local de Catálogos solo como referencia.
 3. Implementar puertos, dominio, mappers, adaptadores de persistencia, presentación y observabilidad con pruebas aisladas; sin escribir datos compartidos durante el assessment.
 4. Ejecutar pruebas unitarias, arquitectura, contrato, seguridad negativa, integración MongoDB/DocumentDB y paridad contra Java.
 5. Desplegar en modo controlado; ejecutar shadow únicamente cuando la política evite escrituras duplicadas y se correlacionen resultados.
 6. Hacer cutover gradual de lecturas y después de los flujos de registro aprobados, vigilando errores, latencia, duplicados, PII y métricas.
 7. Mantener rollback al Java legacy hasta cumplir estabilidad, reconciliación de datos y aprobación funcional/arquitectónica.
-8. Buscar consumidores, imports, providers, rutas, tests y documentación de `catalogs`; solo con cero dependencias activas y rollback probado, eliminarlo por completo en una actividad separada y aprobada.
+8. Buscar imports, providers, rutas, tests, configuración y documentación de la copia local de `catalogs`; con cero dependencias runtime, eliminarla como limpieza de este repositorio. Los gates de cutover productivo aplican únicamente a `logbook`.
 
 ## Open Questions
 

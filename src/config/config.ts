@@ -1,7 +1,6 @@
 import dotenv from 'dotenv';
 import type { ClassTransformOptions } from 'class-transformer';
 import { validateEnv } from '../validate-env';
-import { COLLECTION_KEYS } from './collection-keys';
 
 dotenv.config();
 
@@ -17,7 +16,6 @@ export interface AppConfig {
   useInMemory: boolean;
   databaseEngine: DatabaseEngine;
   mongoUri?: string;
-  catalogsDb?: string;
   logbookDb?: string;
   logbookCollection?: string;
   auditAllowedConsumers: readonly string[];
@@ -28,7 +26,6 @@ export interface AppConfig {
   verificationHeader?: string;
   logLevel: string;
   monitoringEnabled: boolean;
-  collections: Record<string, string>;
   serializer: ClassTransformOptions;
 }
 
@@ -60,7 +57,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   if (!useInMemory) {
     required.push(...(databaseEngine === 'mongodb'
-      ? ['MONGO_URI', 'CATALOGS_DB', 'LOGBOOK_DB', 'LOGBOOK_COLLECTION']
+      ? ['MONGO_URI', 'LOGBOOK_DB', 'LOGBOOK_COLLECTION']
       : [
         'DOCUMENT_DB_DATABASE',
         'DOCUMENT_DB_CONNECTION_ATTEMPTS',
@@ -81,9 +78,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     .map(value => value.trim())
     .filter(Boolean);
 
-  const collections = Object.fromEntries(
-    COLLECTION_KEYS.map(key => [key, env[key]?.trim() || ''])
-  );
   const port = Number(env.MICROSERVICE_PORT);
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
     throw new Error('MICROSERVICE_PORT must be a valid TCP port');
@@ -120,7 +114,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     useInMemory,
     databaseEngine,
     ...(env.MONGO_URI?.trim() ? { mongoUri: env.MONGO_URI.trim() } : {}),
-    ...(env.CATALOGS_DB?.trim() ? { catalogsDb: env.CATALOGS_DB.trim() } : {}),
     ...(env.LOGBOOK_DB?.trim() ? { logbookDb: env.LOGBOOK_DB.trim() } : {}),
     ...(env.LOGBOOK_COLLECTION?.trim() ? { logbookCollection: env.LOGBOOK_COLLECTION.trim() } : {}),
     auditAllowedConsumers,
@@ -131,7 +124,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...(env.PROXY_VERIFICATION_HEADER?.trim() ? { verificationHeader: env.PROXY_VERIFICATION_HEADER.trim() } : {}),
     logLevel: env.LOG_LEVEL || 'info',
     monitoringEnabled: env.AWS_LOG_ENABLED !== 'false',
-    collections,
     serializer
   };
 }
@@ -149,7 +141,6 @@ export function configuration(): Record<string, unknown> {
     database: {
       engine: config.databaseEngine,
       uri: config.mongoUri,
-      name: config.catalogsDb,
       logbookName: config.logbookDb,
       logbookCollection: config.logbookCollection
     },
@@ -159,7 +150,6 @@ export function configuration(): Record<string, unknown> {
       verification: config.verificationHeader
     },
     serializer: config.serializer,
-    collections: config.collections
   };
 }
 

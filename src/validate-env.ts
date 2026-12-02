@@ -1,6 +1,5 @@
 import { bool, cleanEnv, num, port, str, url } from "envalid";
 import { accessSync, constants as fsConstants, mkdirSync, statSync } from "node:fs";
-import { COLLECTION_KEYS } from "./config/collection-keys";
 
 const ENVIRONMENTS = ["development", "test", "production", "staging"] as const;
 const DATABASE_ENGINES = ["mongodb", "documentdb"] as const;
@@ -14,7 +13,6 @@ const knownEnvironmentKeys = [
   "USE_IN_MEMORY",
   "DATABASE_ENGINE",
   "MONGO_URI",
-  "CATALOGS_DB",
   "LOGBOOK_DB",
   "LOGBOOK_COLLECTION",
   "LOGBOOK_ALLOWED_CONSUMERS",
@@ -57,7 +55,6 @@ const knownEnvironmentKeys = [
   "AWS_LOG_UPLOAD_INTERVAL",
   "AWS_LOG_REGION",
   "LOG_LEVEL",
-  ...COLLECTION_KEYS,
 ];
 
 const requiredWhen = (
@@ -157,7 +154,6 @@ export function validateEnv(
       DATABASE_ENGINE: str({ choices: DATABASE_ENGINES, default: "mongodb" }),
 
       MONGO_URI: str(requiredWhen(isMongoEnvironment)),
-      CATALOGS_DB: str(requiredWhen(isMongoEnvironment)),
       LOGBOOK_DB: str(requiredWhen(isExternalEnvironment)),
       LOGBOOK_COLLECTION: str(requiredWhen(isExternalEnvironment)),
       LOGBOOK_ALLOWED_CONSUMERS: str(requiredWhen(isExternalEnvironment)),
@@ -174,8 +170,6 @@ export function validateEnv(
       ),
       DOCUMENT_DB_URI: str(requiredWhen(isDocumentDbEnvironment)),
       TEMP_FILES_PATH: str(requiredWhen(isMonitoringEnabled)),
-
-      ...Object.fromEntries(COLLECTION_KEYS.map(name => [name, str()])),
 
       PROXY_HEADER_NAME: str({ default: "token" }),
       PROXY_TOKEN_HEADER: str({ default: undefined }),

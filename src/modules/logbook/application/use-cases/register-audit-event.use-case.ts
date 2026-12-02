@@ -12,7 +12,11 @@ import type {
   AuditPolicyPort
 } from '../ports';
 import type { AuditRegistrationResult } from '../results';
-import { AuditRequiredFailureError, DuplicateAuditEventError } from './audit-use-case-errors';
+import {
+  AuditRegistrationTimeoutError,
+  AuditRequiredFailureError,
+  DuplicateAuditEventError
+} from './audit-use-case-errors';
 
 export interface RegisterAuditEventCommand {
   readonly idempotencyKey: string;
@@ -93,7 +97,13 @@ export class RegisterAuditEventUseCase {
     });
 
     try {
-      const auditId = await this.registration.register(event, { consumerId });
+      const auditId = await this.registerWithPolicy(
+        event,
+        consumerId,
+        operation,
+        decision.timeoutMs,
+        decision.maxAttempts
+      );
       this.logger.info('audit.registration.persisted', { operation, auditId: '[REDACTED]' });
       return { status: 'recorded', auditId };
     } catch (error) {
@@ -109,5 +119,60 @@ export class RegisterAuditEventUseCase {
       }
       return { status: 'degraded' };
     }
+  }
+
+  private async registerWithPolicy(
+    event: AuditEvent,
+    consumerId: string,
+    operation: string,
+    timeoutMs: number,
+    maxAttempts: number
+  ): Promise<string> {
+    if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
+      throw new Error('Audit timeout must be a positive integer');
+    }
+    if (!Number.isInteger(maxAttempts) || maxAttempts <= 0) {
+      throw new Error('Audit maxAttempts must be a positive integer');
+    }
+
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await withTimeout(
+          () => this.registration.register(event, { consumerId }),
+          timeoutMs
+        );
+      } catch (error) {
+        if (error instanceof DuplicateAuditEventError) throw error;
+        lastError = error;
+        if (attempt < maxAttempts) {
+          this.logger.info('audit.registration.retry-scheduled', {
+            operation,
+            attempt,
+            maxAttempts,
+            errorType: error instanceof Error ? error.name : 'UnknownError'
+          });
+        }
+      }
+    }
+
+    throw lastError ?? new Error('Audit registration failed');
+  }
+}
+
+async function withTimeout<T>(
+  operation: () => Promise<T>,
+  timeoutMs: number
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation(),
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new AuditRegistrationTimeoutError(timeoutMs)), timeoutMs);
+      })
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }

@@ -44,8 +44,8 @@ export async function createApplication(options: AppModuleOptions = {}) {
     defaultVersion: config.microserviceVersion,
   });
   const document = new DocumentBuilder()
-    .setTitle("Catalogos Divisas")
-    .setDescription("Legacy-compatible reference catalogs API")
+    .setTitle("Logbook Divisas")
+    .setDescription("Portal-Divisas audit and logbook API")
     .addServer(`${config.microserviceUrl}${config.microservicePath}`)
     .setVersion("1.0")
     .addApiKey(

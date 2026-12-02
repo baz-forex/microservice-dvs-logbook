@@ -127,6 +127,74 @@ describe('logbook use cases', () => {
     await expect(required.execute(command, 'required-operation')).rejects.toBeInstanceOf(AuditRequiredFailureError);
   });
 
+  it('retries transient registration failures within the policy limit', async () => {
+    let attempts = 0;
+    const registration: AuditEventRegistrationPort = {
+      register: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('synthetic transient failure');
+        return '65a160800000000000000004';
+      }
+    };
+    const logger = auditLogger();
+    const useCase = new RegisterAuditEventUseCase(
+      registration,
+      { resolve: async () => ({ userId: 'synthetic-user' }) },
+      policy({ maxAttempts: 2 }),
+      logger
+    );
+
+    await expect(useCase.execute(command, 'retryable-operation')).resolves.toEqual({
+      status: 'recorded',
+      auditId: '65a160800000000000000004'
+    });
+    expect(attempts).toBe(2);
+    expect(logger.info).toHaveBeenCalledWith('audit.registration.retry-scheduled', {
+      operation: 'retryable-operation',
+      attempt: 1,
+      maxAttempts: 2,
+      errorType: 'Error'
+    });
+  });
+
+  it('degrades or blocks when registration exceeds the timeout', async () => {
+    const registration: AuditEventRegistrationPort = {
+      register: () => new Promise<string>(() => undefined)
+    };
+    const identity: AuditIdentityResolverPort = {
+      resolve: async () => ({ userId: 'synthetic-user' })
+    };
+    const degradedLogger = auditLogger();
+
+    const degraded = new RegisterAuditEventUseCase(
+      registration,
+      identity,
+      policy({ timeoutMs: 5, maxAttempts: 1 }),
+      degradedLogger
+    );
+    await expect(degraded.execute(command, 'timeout-optional-operation')).resolves.toEqual({
+      status: 'degraded'
+    });
+    expect(degradedLogger.error).toHaveBeenCalledWith('audit.registration.persistence-failed', expect.objectContaining({
+      operation: 'timeout-optional-operation',
+      errorType: 'AuditRegistrationTimeoutError'
+    }));
+
+    const required = new RegisterAuditEventUseCase(
+      registration,
+      identity,
+      policy({
+        criticality: 'audit-required',
+        failureMode: 'block',
+        timeoutMs: 5,
+        maxAttempts: 1
+      }),
+      auditLogger()
+    );
+    await expect(required.execute(command, 'timeout-required-operation'))
+      .rejects.toBeInstanceOf(AuditRequiredFailureError);
+  });
+
   it('returns 200 with summaries and 404 when no filtered events exist', async () => {
     const query: AuditEventQueryPort = {
       findByFilters: async (_filter: AuditEventFilter) => [event]

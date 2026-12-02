@@ -71,9 +71,9 @@ describe('Portal-Divisas exception boundary', () => {
 
     expect(response.status).toHaveBeenCalledWith(401);
     expect(body).toMatchObject({
-      codigo: '401.Portal-Divisas-Configuraciones-Catalogos.401401',
+      codigo: '401.Portal-Divisas.401',
       mensaje: 'No estás autorizado, favor de validar.',
-      info: 'https://baz-developer.bancoazteca.com.mx/info#401.Portal-Divisas-Configuraciones-Catalogos.401401',
+      info: 'https://baz-developer.bancoazteca.com.mx/info#401.Portal-Divisas.401',
       detalle: ['Ocurrió un error al consultar las llaves.']
     });
     expect(body.folio).toMatch(/^[a-f0-9]{24}$/);
@@ -110,7 +110,7 @@ describe('Portal-Divisas exception boundary', () => {
 
     expect(response.status).toHaveBeenCalledWith(401);
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
-      codigo: '401.Portal-Divisas-Configuraciones-Catalogos.401401',
+      codigo: '401.Portal-Divisas.401',
       detalle: [detail]
     }));
     expect(response.setHeader).toHaveBeenCalledWith('x-detalle', detail);
