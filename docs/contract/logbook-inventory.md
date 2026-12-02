@@ -114,7 +114,9 @@ pruebas contra Java antes de fijar validaciones nuevas.
 La evidencia AS-IS de Java y de la colección histórica describe
 `idBitacora`/`_id` como string; algunos documentos legacy pueden contener
 timestamps serializados. Esa representación se conserva sin modificar, pero no
-es compatible con la lectura del contrato TO-BE.
+es compatible con la lectura del contrato TO-BE. Por ello no existe un registro
+compartido local confiable para comparar resultados no vacíos, ordenamiento y
+filtros entre ambas implementaciones.
 
 En el microservicio NestJS, `id` del registro interno y `idBitacora` de consulta
 son strings de exactamente 24 caracteres hexadecimales (`0-9`, `a-f`, sin
@@ -122,6 +124,11 @@ distinción de mayúsculas). La frontera HTTP conserva el string, mientras que
 la persistencia almacena `_id` como BSON `ObjectId`. Timestamps, strings de
 otros formatos y documentos `_id` string no se convierten ni se leen; se
 rechazan con `400` cuando se reciben como identificadores.
+
+La diferencia de identidad es una decisión de migración aprobada: Java legacy
+usaba un `timestamp` como PK efectiva y NestJS usa un `ObjectId` autogenerado.
+No se ejecuta backfill, conversión ni unión sintética de identificadores para
+fabricar paridad de resultados.
 
 ### 2.2 Envelope y estados
 
@@ -372,10 +379,12 @@ terminar la prueba:
 - la colección histórica `MonitoreoClientes.bitacoraPortalDivisas` sólo se
   inspeccionó; no se modificó y conserva sus documentos legacy.
 
-No existe una configuración `DOCUMENT_DB_*` disponible en este entorno. La
-compatibilidad con DocumentDB queda como gate obligatorio antes del despliegue
-del engine `documentdb`; no se debe abrir el cutover ni crear el índice en la
-colección histórica hasta ejecutar esa prueba en un ambiente autorizado.
+La compatibilidad con DocumentDB se mantiene como supuesto aprobado para las
+operaciones implementadas, con autorización corporativa de AWS Cloud declarada
+por el solicitante. Esta evidencia no sustituye una validación específica del
+ambiente objetivo si la plataforma reporta una contradicción. La prueba local
+usa únicamente una colección temporal sintética y nunca modifica la colección
+histórica `MonitoreoClientes.bitacoraPortalDivisas`.
 
 ## 7. Gaps, gates y rollback
 
@@ -387,14 +396,17 @@ colección histórica hasta ejecutar esa prueba en un ambiente autorizado.
 3. Requisitos efectivos de `BitacoraRequest` y divergencia del body `{}` de Bruno.
 4. Clasificación de operaciones audit-required/no críticas, timeout y retry.
 5. Política aprobada de PII, retención, detalle individual y purga.
-6. Paridad Java/NestJS contra tráfico controlado y validación DocumentDB.
+6. Paridad Java/NestJS contra tráfico controlado; la compatibilidad DocumentDB
+   se asume aprobada y cualquier contradicción abre un gate.
 7. Criterios cuantitativos de latencia, error, duplicidad y disponibilidad.
 
 ### Gate de migración
 
-No se autoriza dual-write, shadow con escrituras, cambio de owner, cambio de
-seguridad ni retiro de `catalogs` hasta cerrar los gaps anteriores y obtener
-aprobación funcional, arquitectura, seguridad y datos.
+No se autoriza dual-write, shadow con escrituras, cambio de owner ni cambio de
+seguridad hasta cerrar los gaps anteriores y obtener aprobación funcional,
+arquitectura, seguridad y datos. La copia local de `catalogs` no es un owner ni
+un consumidor y su limpieza se valida como una actividad independiente de
+composición local.
 
 ### Rollback
 

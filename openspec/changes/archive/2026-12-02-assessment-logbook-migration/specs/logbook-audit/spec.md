@@ -134,14 +134,14 @@ El sistema SHALL coexistir temporalmente con el servicio Java, permitir comparac
 - **WHEN** los criterios de cutover incumplen el umbral aprobado
 - **THEN** el tráfico vuelve al servicio Java sin perder la capacidad de diagnóstico ni cambiar ownership de datos de forma irreversible
 
-### Requirement: Aislar el módulo futuro de la referencia de catálogos
+### Requirement: Aislar el módulo de la copia de referencia de catálogos
 
-La implementación de `logbook` SHALL conservar un límite de módulo independiente y no SHALL importar, reutilizar ni modificar modelos, repositorios o controladores internos de `catalogs`.
+La implementación de `logbook` SHALL conservar un límite de módulo independiente y no SHALL importar, reutilizar ni componer modelos, repositorios, controladores o configuración de la copia local de `catalogs`.
 
 #### Scenario: Composición independiente
 - **WHEN** se compone el módulo `logbook`
 - **THEN** sus capas pueden probarse y desplegarse sin depender de implementaciones internas de `catalogs`
 
-#### Scenario: Retiro de catalogs
-- **WHEN** el cutover de `logbook` está estable, el rollback fue probado y no existen consumidores ni referencias activas
-- **THEN** la eliminación completa de `catalogs` puede ejecutarse como actividad aprobada de cierre y no antes
+#### Scenario: Limpieza de la copia local
+- **WHEN** se confirma que `logbook` compila y funciona sin imports, providers, rutas, configuración ni pruebas de la copia local
+- **THEN** la copia local de `catalogs` puede eliminarse de este repositorio sin representar el retiro del microservicio propietario ni un cutover de Catálogos

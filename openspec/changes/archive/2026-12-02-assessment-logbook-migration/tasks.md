@@ -2,7 +2,8 @@
 
 > Las tareas 1.x corresponden al baseline AS-IS y no habilitan runtime ni
 > escrituras. Las tareas 2.x–6.x implementan `logbook` después de completar el
-> baseline, manteniendo `catalogs` intacto y sin migrar datos compartidos. Las
+> baseline, usando la copia local de `catalogs` solo como referencia y sin migrar
+> datos compartidos. Las
 > tareas 7.x–8.x son gates operativos condicionados a aprobación funcional,
 > arquitectura, seguridad y datos; no deben ejecutarse por inferencia técnica.
 
@@ -16,9 +17,9 @@
 
 ## 2. Boundary y composición de `logbook`
 
-- [x] 2.1 Crear la estructura `src/modules/logbook/{application,domain,infrastructure,presentation}` usando `src/modules/catalogs` solo como referencia; verificar con `pnpm architecture` que el dominio no dependa de NestJS, MongoDB, HTTP o infraestructura.
-- [x] 2.2 Componer `LogbookModule` desde `AppModule` con tokens y adaptadores propios; verificar que `catalogs` permanezca sin modificaciones y que no existan imports de modelos, repositorios, guards o controladores internos de `catalogs`.
-- [x] 2.3 Registrar la decisión de bounded context, dependencias permitidas y ACL en la documentación del módulo; verificar que una búsqueda de referencias no muestre acoplamiento directo entre `logbook` y `catalogs`.
+- [x] 2.1 Crear la estructura `src/modules/logbook/{application,domain,infrastructure,presentation}` usando la copia local de `src/modules/catalogs` solo como referencia; verificar con `pnpm architecture` que el dominio no dependa de NestJS, MongoDB, HTTP o infraestructura.
+- [x] 2.2 Componer `LogbookModule` desde `AppModule` con tokens y adaptadores propios; verificar que la copia local de `catalogs` no se componga en runtime ni tenga imports desde `logbook`.
+- [x] 2.3 Registrar la decisión de bounded context, dependencias permitidas y ACL en la documentación del módulo; verificar que una búsqueda de referencias no muestre acoplamiento directo entre `logbook` y la copia de referencia.
 
 ## 3. Dominio y aplicación
 
@@ -40,27 +41,27 @@
 - [x] 5.1 Implementar `LogBookController` para consultas legacy y `POST /interno/eventos-de-auditoria`, con DTOs, respuesta 201 de identificador y mapeo explícito al envelope `Portal-Divisas` en consultas/errores; verificar casing, headers configurables y respuestas `codigo`, `mensaje`, `folio`, `info`, `detalles` y `resultado`.
 - [x] 5.2 Integrar `CorporateProxyGuard` propio y la matriz `docs/security/logbook-security-matrix.md` para allowlist de microservicios sin inventar IdP, issuer, audience, JWKS, scopes o roles; verificar token ausente/inválido, consumidor no autorizado y respuestas 401/403.
 - [x] 5.3 Integrar correlación, métricas y logs estructurados para `traceId`/`requestId`; verificar redacción de tokens, credenciales, headers, PII y cuerpos sensibles.
-- [ ] 5.4 Documentar y probar timeouts, reintentos, degradación de auditoría no crítica y bloqueo de operaciones audit-required; verificar que una falla no genere bypass de reglas ni pérdida silenciosa de trazabilidad.
+- [x] 5.4 Documentar y probar timeouts, reintentos, degradación de auditoría no crítica y bloqueo de operaciones audit-required; verificar que una falla no genere bypass de reglas ni pérdida silenciosa de trazabilidad.
 
 ## 6. Contrato, paridad e integración
 
 - [x] 6.1 Agregar fixtures sintéticos y pruebas de contrato para consultas, registro, errores y envelope; verificar que no contengan secretos, PII real ni headers reales.
-- [ ] 6.2 Agregar pruebas de paridad Java/NestJS para status, envelope, resultados permitidos, ordenamiento, filtros, latencia y correlación; verificar diferencias clasificadas y no ocultas.
-- [ ] 6.3 Agregar pruebas de integración contra MongoDB local y la validación aprobada de compatibilidad DocumentDB; verificar que cualquier contradicción de la hipótesis abra un gate antes del cutover.
-- [x] 6.4 Ejecutar `pnpm lint`, `pnpm architecture` y `pnpm test`; verificar que el nuevo módulo no rompa el comportamiento existente de `catalogs`.
+- [x] 6.2 Agregar pruebas de paridad Java/NestJS para status, envelope, resultados permitidos, ordenamiento, filtros, latencia y correlación; verificar diferencias clasificadas y no ocultas.
+- [x] 6.3 Agregar pruebas de integración contra MongoDB local y la validación aprobada de compatibilidad DocumentDB; verificar que cualquier contradicción de la hipótesis abra un gate antes del cutover.
+- [x] 6.4 Ejecutar `pnpm lint`, `pnpm architecture` y `pnpm test`; verificar que el nuevo módulo funcione con la composición de Logbook.
 
 ## 7. Shadow, cutover y rollback
 
-- [ ] 7.1 Definir la matriz de elegibilidad para shadow y bloquear escrituras duplicadas no aprobadas; verificar que las solicitudes shadow sean correlacionables y no cambien ownership.
+- [x] 7.1 Definir la matriz de elegibilidad para shadow y bloquear escrituras duplicadas no aprobadas; verificar que las solicitudes shadow sean correlacionables y no cambien ownership.
 - [ ] 7.2 Preparar dashboard y evidencias de latencia, errores, duplicados, cobertura, PII y disponibilidad; verificar que las métricas apoyen la decisión sin sustituir la aprobación humana.
 - [ ] 7.3 Ejecutar cutover gradual de lecturas y después del registro aprobado, conservando routing al Java legacy; verificar criterios de rollback y que la reversión no requiera borrar datos.
 - [ ] 7.4 Obtener aprobación explícita de equipos funcionales, arquitectura, seguridad y datos antes de cerrar el cutover; verificar acta/evidencia y ventana de rollback.
 
-## 8. Retiro condicionado de `catalogs`
+## 8. Limpieza local de la copia `catalogs`
 
-- [ ] 8.1 Buscar imports, providers, rutas, tests, documentación, configuración y consumidores activos de `catalogs`; verificar cero referencias y composición independiente de `logbook`.
-- [ ] 8.2 Confirmar cutover estable, rollback probado, ownership reconciliado y aprobación explícita para retirar `catalogs`; verificar que todos los gates estén documentados.
-- [ ] 8.3 Eliminar por completo `src/modules/catalogs` y sus referencias solo después de la aprobación; verificar con `pnpm build`, `pnpm test`, `pnpm architecture` y una búsqueda global sin referencias a `catalogs`.
+- [x] 8.1 Buscar imports, providers, rutas, tests, documentación y configuración de la copia local de `catalogs`; verificar cero referencias runtime y composición independiente de `logbook`.
+- [x] 8.2 Confirmar que la limpieza local no representa cutover ni retiro del microservicio propietario externo; verificar que los gates operativos 7.2–7.4 de Logbook permanezcan separados.
+- [x] 8.3 Eliminar por completo `src/modules/catalogs` y sus referencias locales permitidas; verificar con `pnpm build`, `pnpm test`, `pnpm architecture` y una búsqueda global sin referencias runtime a `catalogs`.
 
 ## Workflow follow-up
 

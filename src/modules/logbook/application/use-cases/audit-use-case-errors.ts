@@ -12,6 +12,13 @@ export class AuditRequiredFailureError extends Error {
   }
 }
 
+export class AuditRegistrationTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`Audit registration exceeded the ${timeoutMs}ms timeout`);
+    this.name = 'AuditRegistrationTimeoutError';
+  }
+}
+
 export class DuplicateAuditEventError extends Error {
   constructor() {
     super('The audit event identifier has already been used');

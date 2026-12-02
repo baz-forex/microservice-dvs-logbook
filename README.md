@@ -132,7 +132,7 @@ Selecciona el motor `documentdb` y configura las siguientes variables:
 | --------------------------------- | ------------------------------------------------------------------------ |
 | `DATABASE_ENGINE`                 | Debe tener el valor `documentdb`.                                        |
 | `DOCUMENT_DB_URI`                 | URI de conexión al clúster DocumentDB.                                   |
-| `DOCUMENT_DB_DATABASE`            | Nombre de la base de datos de catálogos.                                 |
+| `DOCUMENT_DB_DATABASE`            | Nombre de la base de datos de Bitácora.                                  |
 | `DOCUMENT_DB_CREDENTIALS_SECRET`  | Referencia al secreto de credenciales que resolverá el rol AWS asignado. |
 | `DOCUMENT_DB_CERTIFICATED_NAME`   | Nombre del certificado utilizado por la conexión.                        |
 | `DOCUMENT_DB_CONNECTION_ATTEMPTS` | Número de intentos de conexión.                                          |
@@ -232,13 +232,6 @@ el cliente, autentica al consumidor y reinserta el header confiable. Este
 repositorio consume ese contrato; no configura ni verifica el comportamiento
 del proxy.
 
-Las 14 operaciones legacy de Catálogos usan directamente
-`@UseGuards(ProxyAuthGuard)` y `UseEncryptionV2`: `token` se autentica con
-`@gs/proxy` y `x-id-acceso` se valida con `@gs/crypto`. Los módulos no
-seleccionan dobles sintéticos por `NODE_ENV`; las pruebas aisladas instalan
-stubs explícitos y las pruebas de seguridad ejercitan RSA efímero y clientes
-controlados.
-
 | Método | Ruta                            | Descripción                                          |
 | ------ | ------------------------------- | ---------------------------------------------------- |
 | POST   | `/interno/eventos-de-auditoria` | Registra un evento de auditoría servicio-a-servicio. |
@@ -312,7 +305,7 @@ header adicional.
 
 ## Arquitectura
 
-El módulo de catálogos sigue arquitectura hexagonal y DDD estricto:
+El módulo de Bitácora sigue arquitectura hexagonal y DDD estricto:
 
 ```text
 presentation -> application -> domain <- infrastructure
@@ -354,8 +347,7 @@ forman parte del arranque del microservicio:
 
 | Archivo | Propósito |
 | ------- | --------- |
-| `dist-tools/tests/contract/catalog-contract.js` | Valida las 14 operaciones de catálogos de la colección Bruno y confirma que no se publiquen rutas TEF. |
-| `dist-tools/tests/parity/compare-readings.js` | Compara una ruta entre Java y NestJS usando `src/common/normalizer.ts` para ignorar campos no deterministas. |
+| `dist-tools/tests/parity/compare-logbook.js` | Compara `POST /api/bitacora` entre Java y NestJS, clasificando status, envelope/resultado, orden, correlación y umbral de latencia. |
 | `dist-tools/src/common/normalizer.js` | Versión compilada del normalizador usado por la prueba de paridad. |
 
 Se generan con el siguiente comando:
@@ -373,8 +365,9 @@ uses como fuente; realiza los cambios en `src/` o `tests/` y vuelve a ejecutar
 | Comando | Requisito |
 | ------- | --------- |
 | `pnpm test:e2e` | Requiere `GATEWAY_BASE_URL`. |
-| `pnpm test:contract` | Requiere la colección Bruno de Bitácora. |
 | `pnpm test:parity` | Requiere `JAVA_BASE_URL` y `NEST_BASE_URL`. |
+| `pnpm test:parity:logbook` | Requiere `JAVA_BASE_URL` y `NEST_BASE_URL`; acepta `PARITY_LOGBOOK_*` y `PARITY_MAX_LATENCY_DELTA_MS`. |
+| `pnpm test:integration:mongo` | Usa una base/colección temporal sintética; permite `LOGBOOK_MONGO_TEST_URI` y `LOGBOOK_MONGO_TEST_DB`. |
 
 En la verificación local de este cambio, `pnpm test:contract` pasó las 14
 operaciones y `pnpm test:e2e` quedó omitido por no existir `GATEWAY_BASE_URL`;

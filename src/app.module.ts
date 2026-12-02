@@ -3,7 +3,6 @@ import { DynamicModule, Module, Provider } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { WinstonModule } from 'nest-winston';
-import { CatalogsModule } from './modules/catalogs/catalogs.module';
 import { LogbookModule } from './modules/logbook/logbook.module';
 import { CommonModule } from './modules/common';
 import { MetricsInterceptor } from './common/metrics.interceptor';
@@ -30,7 +29,6 @@ const config = loadConfig();
   imports: [
     CommonModule,
     WinstonModule.forRoot(loggerConfig),
-    CatalogsModule.register({ database: config.databaseEngine }),
     LogbookModule,
     ...monitoringModules,
     ConfigModule.forRoot({
@@ -62,7 +60,6 @@ export function createAppModule(options: AppModuleOptions = {}): DynamicModule {
     imports: [
       CommonModule.register(options.securityOverrides),
       WinstonModule.forRoot(loggerConfig),
-      CatalogsModule.register({ database: config.databaseEngine }),
       LogbookModule,
       ...monitoringModules,
       ConfigModule.forRoot({

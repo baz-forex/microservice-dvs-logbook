@@ -1,7 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import { HttpCustomException } from '@gs/errors';
 import type { Request, Response } from 'express';
-import { CatalogsError } from './errors';
 import { response } from './response';
 import { parseCorporateUnauthorizedError, sanitizePublicDetails } from './corporate-error';
 
@@ -26,14 +25,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const body = response(this.codeForStatus(status), undefined, details, folio);
       this.setErrorHeaders(res, body.codigo, body.mensaje, body.folio, body.info, details);
       res.status(status).json(body);
-      return;
-    }
-
-    if (exception instanceof CatalogsError) {
-      const details = this.safeDetails(exception.details, this.defaultDetails(exception.status));
-      const body = response(exception.code, undefined, details, folio);
-      this.setErrorHeaders(res, body.codigo, body.mensaje, body.folio, body.info, details);
-      res.status(exception.status).json(body);
       return;
     }
 

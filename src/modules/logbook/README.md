@@ -1,7 +1,7 @@
 # Logbook module
 
 This bounded context owns the Portal-Divisas audit capability. Its layers are
-kept independent from `catalogs`:
+kept independent from any reference-only modules:
 
 ```text
 presentation -> application -> domain <- infrastructure
@@ -32,7 +32,7 @@ infrastructure -> application/domain
 - `infrastructure` implements ports and contains database, proxy, and mapper
   concerns.
 - No layer imports internal models, repositories, guards, controllers,
-  providers, or tokens from `catalogs`.
+  providers, or tokens from another bounded context.
 
 ## Ownership and ACL
 
@@ -77,3 +77,21 @@ the generic JSON, size, depth and NoSQL-safety validations.
 
 Examples use synthetic values and must not include credentials, tokens, headers,
 or real personal data.
+
+## Audit failure policy
+
+Registration is bounded by the operation policy's positive `timeoutMs` and
+`maxAttempts` values. Retries are only safe because persistence uses the
+consumer plus idempotency key as a unique boundary; duplicate detection is
+never retried as a successful write.
+
+An `audit-required` operation, or any operation whose failure mode is `block`,
+fails closed with a public service-unavailable error after its attempts are
+exhausted. A `non-critical` operation with `degrade` returns a degraded result
+and emits only redacted, correlatable failure metadata. Neither path bypasses
+the caller's authorization or business rules.
+
+The timeout bounds the request waiting time but cannot cancel a database
+operation that has already been sent to an adapter. Adapters must therefore
+remain idempotent, and late completion must not be treated as evidence that
+the original request succeeded.

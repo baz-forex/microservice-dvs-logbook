@@ -1,8 +1,8 @@
 {
-  "name": "microservice-dvs-catalogs",
+  "name": "microservice-dvs-logbook",
   "version": "0.1.0",
   "private": true,
-  "description": "Catalogos reference service for the Divisas strangler migration",
+  "description": "Logbook audit service for the Divisas strangler migration",
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
@@ -13,9 +13,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build:tools": "rm -rf dist-tools && tsc -p tsconfig.tools.json",
-    "test:contract": "pnpm build:tools && node dist-tools/tests/contract/catalog-contract.js",
     "test:e2e": "vitest run tests/e2e",
-    "test:parity": "pnpm build:tools && node dist-tools/tests/parity/compare-readings.js",
+    "test:parity:logbook": "pnpm build:tools && node dist-tools/tests/parity/compare-logbook.js",
+    "test:integration:mongo": "LOGBOOK_MONGO_TEST_RUN=true LOGBOOK_MONGO_TEST_URI=${LOGBOOK_MONGO_TEST_URI:-mongodb://127.0.0.1:27017} vitest run tests/logbook-mongo.integration.test.ts",
     "smoke": "node scripts/smoke.js"
   },
   "dependencies": {

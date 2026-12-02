@@ -1,7 +1,6 @@
 import { Types } from 'mongoose';
 
-export const CORPORATE_CATALOG_PREFIX = 'Portal-Divisas-Configuraciones-Catalogos';
-export const CORPORATE_UNAUTHORIZED_CODE = `401.${CORPORATE_CATALOG_PREFIX}.401401`;
+export const CORPORATE_UNAUTHORIZED_CODE = '401.Portal-Divisas.401';
 export const CORPORATE_UNAUTHORIZED_MESSAGE = 'No estás autorizado, favor de validar.';
 export const CORPORATE_UNAUTHORIZED_INFO =
   `https://baz-developer.bancoazteca.com.mx/info#${CORPORATE_UNAUTHORIZED_CODE}`;
