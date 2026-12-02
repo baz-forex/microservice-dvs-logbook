@@ -65,7 +65,7 @@ servicio legacy mientras existan estas referencias.
 | Método | Ruta legacy exacta | Operación | Request | Respuesta |
 |---|---|---|---|---|
 | `POST` | `/api/bitacora` | `getBitacoraPorFecha` | JSON `BitacoraRequest` | Envelope `ResponseApi` con lista de eventos sin documentos anterior/actual; `detalle=true` cuando existían. |
-| `GET` | `/api/bitacora/{idBitacora}` | `getBitacoraPorId` | `idBitacora` string de ruta | Envelope `ResponseApi` con el evento completo cuando existe. |
+| `GET` | `/api/bitacora/{idBitacora}` | `getBitacoraPorId` | `idBitacora` string hexadecimal de 24 caracteres en TO-BE | Envelope `ResponseApi` con el evento completo cuando existe. |
 
 El casing observado es `/api/bitacora` en minúsculas y `idBitacora` con `B`
 mayúscula. No se debe normalizar a otra variante.
@@ -101,11 +101,27 @@ pruebas contra Java antes de fijar validaciones nuevas.
 
 - Siempre se agrega igualdad por `idModulo`.
 - El rango se aplica sólo cuando ambas fechas no están vacías.
-- El rango se convierte a strings inclusivos `T00:00:00.000` y
-  `T23:59:59.999` sobre `_id`.
+- En TO-BE, el rango se convierte a límites `ObjectId` con inicio inclusivo
+  (`$gte`, medianoche UTC) y día siguiente exclusivo (`$lt`).
+- Las consultas agregan una condición BSON `_id` de tipo `objectId`; documentos
+  legacy cuyo `_id` es string quedan excluidos.
 - `idUsuario` se agrega sólo cuando no está vacío.
-- La consulta usa `aggregate(match(and(...)), sort(descending("_id")))`.
+- La consulta conserva el orden descendente por `_id`.
 - No hay paginación, límite explícito ni cursor documentado.
+
+#### Representación de identificadores AS-IS y TO-BE
+
+La evidencia AS-IS de Java y de la colección histórica describe
+`idBitacora`/`_id` como string; algunos documentos legacy pueden contener
+timestamps serializados. Esa representación se conserva sin modificar, pero no
+es compatible con la lectura del contrato TO-BE.
+
+En el microservicio NestJS, `id` del registro interno y `idBitacora` de consulta
+son strings de exactamente 24 caracteres hexadecimales (`0-9`, `a-f`, sin
+distinción de mayúsculas). La frontera HTTP conserva el string, mientras que
+la persistencia almacena `_id` como BSON `ObjectId`. Timestamps, strings de
+otros formatos y documentos `_id` string no se convierten ni se leen; se
+rechazan con `400` cuando se reciben como identificadores.
 
 ### 2.2 Envelope y estados
 
@@ -160,28 +176,34 @@ existente de Java**:
 
 ```json
 {
-  "id": "audit-event-2024-01-01-0001",
-  "moduleId": "TEF/DIVISAS",
-  "action": "EDITAR",
-  "description": "Cambio sintético de estado",
-  "previousState": { "active": false },
-  "currentState": { "active": true },
-  "correlationId": "synthetic-correlation-id"
+  "claveIdempotencia": "synthetic-operation-001",
+  "idUsuario": "synthetic-user",
+  "idModulo": "TEF/DIVISAS",
+  "tipoAccion": "EDITAR",
+  "descripcion": "Cambio sintético de estado",
+  "nombre": "Synthetic",
+  "apellidoPaterno": "Tester",
+  "datosAnteriores": { "active": false },
+  "datosActuales": { "active": true }
 }
 ```
 
 Contrato de entrada:
 
-- `id` es obligatorio, estable y funciona como clave de idempotencia.
-- `moduleId` y `description` son obligatorios.
-- `action` se limita a `CONSULTAR`, `REGISTRAR`, `EDITAR` y `ELIMINAR`.
-- `previousState` y `currentState` son documentos opcionales; no se acepta
-  contenido interpretable como operador NoSQL.
-- `correlationId` es obligatorio para correlacionar la llamada con la operación
-  del consumidor.
-- La identidad del actor se resuelve desde la autenticación servicio-a-
-  servicio y el `consumerId` autorizado; el body no puede suplantar el
-  principal.
+- `claveIdempotencia`, `idUsuario`, `idModulo`, `tipoAccion` y `descripcion`
+  son obligatorios.
+- `tipoAccion` se limita a `CONSULTAR`, `REGISTRAR`, `EDITAR` y `ELIMINAR`.
+- `datosAnteriores` y `datosActuales` son documentos opcionales y no tienen un
+  esquema de negocio global: pueden contener las propiedades que requiera cada
+  módulo. Sólo se aplican las validaciones estructurales y de seguridad; no se
+  acepta contenido interpretable como operador NoSQL.
+- `nombre`, `apellidoPaterno` y `apellidoMaterno` son opcionales.
+- `correlationId` se obtiene automáticamente del contexto de la solicitud y
+  enviarlo en el body responde `400`.
+- La identidad funcional se toma de `idUsuario` y nombres validados. El
+  `consumerId` autorizado sólo autentica, autoriza y delimita la idempotencia.
+- `id` no se recibe: MongoDB/DocumentDB genera `_id` y el servicio devuelve su
+  representación hexadecimal.
 - Límites iniciales: textos hasta 4,000 caracteres, documentos hasta 65,536
   caracteres serializados, profundidad máxima 8 y hasta 1,000 campos/items.
 
@@ -193,16 +215,15 @@ Contrato de entrada:
 | Payload inválido | `400` | No persiste ni registra el body completo. |
 | Credencial ausente o inválida | `401` | El guard corporativo rechaza antes de leer `consumerId` y antes del caso de uso. |
 | `consumerId` ausente o no autorizado | `403` | La allowlist local rechaza sin consultar ni modificar datos. |
-| `id` ya utilizado | `409` | No crea una segunda escritura; conserva trazabilidad del conflicto. |
+| `consumerId + claveIdempotencia` ya utilizados | `409` | No crea una segunda escritura; conserva trazabilidad del conflicto. |
 | Falla de persistencia | `500` | Error interno compatible sin detalles de infraestructura. |
 | Servicio no disponible/timeout | `503` | Respuesta operativa compatible; no habilita bypass del consumidor. |
 
 #### Idempotencia, PII y seguridad
 
-El primer uso de un `id` crea el evento. Un `id` repetido no genera una segunda
-escritura y se responde `409`; la comparación de payload y la estrategia de
-reconciliación deben quedar cubiertas por pruebas antes de habilitar
-consumidores.
+El primer uso de `consumerId + claveIdempotencia` crea el evento. La misma
+combinación no genera una segunda escritura y responde `409`; la misma clave
+puede usarse por consumidores autorizados distintos.
 
 Sólo microservicios registrados y autorizados por el mecanismo corporativo
 pueden invocar la ruta. Las tres operaciones de Bitácora requieren `token`,
@@ -336,6 +357,25 @@ abrirse un gate si las pruebas de plataforma contradicen:
 Durante este assessment no se crearon ni eliminaron colecciones, índices,
 validadores o documentos. Tampoco se modificaron permisos, esquema, TTL,
 backfills ni datos de producción.
+
+### 6.4 Evidencia de compatibilidad del cambio de payload
+
+El 2026-12-01 se validó contra el MongoDB local configurado para desarrollo,
+usando únicamente una colección temporal en la base `test` que fue eliminada al
+terminar la prueba:
+
+- la inserción sin `_id` generó `ObjectId` y valores hexadecimales de 24
+  caracteres;
+- el índice único compuesto `consumerId + claveIdempotencia` permitió la misma
+  clave para consumidores distintos;
+- el mismo consumidor y clave produjo el error de clave duplicada;
+- la colección histórica `MonitoreoClientes.bitacoraPortalDivisas` sólo se
+  inspeccionó; no se modificó y conserva sus documentos legacy.
+
+No existe una configuración `DOCUMENT_DB_*` disponible en este entorno. La
+compatibilidad con DocumentDB queda como gate obligatorio antes del despliegue
+del engine `documentdb`; no se debe abrir el cutover ni crear el índice en la
+colección histórica hasta ejecutar esa prueba en un ambiente autorizado.
 
 ## 7. Gaps, gates y rollback
 

@@ -45,3 +45,35 @@ changes, or ownership changes.
 The Java legacy service remains the routing and write owner until the migration
 gates are approved. Rollback is a routing/configuration operation and must not
 require deleting data.
+
+## Internal audit registration
+
+`POST /interno/eventos-de-auditoria` accepts only the functional payload below:
+
+```json
+{
+  "claveIdempotencia": "synthetic-operation-001",
+  "idUsuario": "synthetic-user",
+  "idModulo": "TEF/DIVISAS",
+  "tipoAccion": "EDITAR",
+  "descripcion": "Cambio sintético",
+  "nombre": "Synthetic",
+  "apellidoPaterno": "Tester",
+  "datosAnteriores": { "activo": false },
+  "datosActuales": { "activo": true }
+}
+```
+
+`consumerId` is obtained only from the authorized principal. It authorizes the
+request and scopes idempotency; it never replaces `idUsuario` and is not
+returned. `correlationId` is obtained from the request context, so a body value
+is rejected. Persistence generates `_id`; a successful response is `201` with
+the generated hexadecimal `id`. Reusing `claveIdempotencia` for the same
+consumer returns `409`; another authorized consumer may reuse the key.
+
+`datosAnteriores` and `datosActuales` are intentionally untyped business
+documents. Each module may send its own properties; the service applies only
+the generic JSON, size, depth and NoSQL-safety validations.
+
+Examples use synthetic values and must not include credentials, tokens, headers,
+or real personal data.

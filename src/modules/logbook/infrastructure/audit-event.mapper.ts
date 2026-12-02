@@ -1,3 +1,4 @@
+import { ObjectId } from 'mongodb';
 import {
   AuditEvent,
   AUDIT_ACTIONS,
@@ -7,13 +8,13 @@ import {
 } from '../domain/audit-event';
 
 /**
- * Infrastructure representation of the legacy bitácora document.
+ * Infrastructure representation of a native ObjectId bitácora document.
  *
  * This type deliberately does not leak into the domain or presentation layers.
- * `_id` remains a string because that is the observed legacy representation.
+ * Legacy documents with string `_id` values are intentionally not supported.
  */
 export interface AuditEventDocument {
-  readonly _id: string;
+  readonly _id: ObjectId;
   readonly idModulo: string;
   readonly idUsuario: string;
   readonly nombre?: string;
@@ -21,14 +22,24 @@ export interface AuditEventDocument {
   readonly apellidoMaterno?: string;
   readonly tipoAccion: AuditAction;
   readonly descripcionAccion: string;
+  readonly consumerId?: string;
+  readonly claveIdempotencia?: string;
   readonly correlationId?: string;
   readonly datosAnteriores?: AuditDocument;
   readonly datosActuales?: AuditDocument;
 }
 
-export function toAuditEventDocument(event: AuditEvent): AuditEventDocument {
+export type AuditEventInsertDocument = Omit<AuditEventDocument, '_id'> & {
+  readonly consumerId: string;
+  readonly claveIdempotencia: string;
+};
+
+export function toAuditEventDocument(
+  event: AuditEvent,
+  context: { readonly consumerId: string }
+): AuditEventInsertDocument {
+  if (!event.idempotencyKey) throw new Error('Audit event idempotency key is required');
   return {
-    _id: event.id,
     idModulo: event.moduleId,
     idUsuario: event.identity.userId,
     ...(event.identity.firstName === undefined ? {} : { nombre: event.identity.firstName }),
@@ -36,6 +47,8 @@ export function toAuditEventDocument(event: AuditEvent): AuditEventDocument {
     ...(event.identity.maternalSurname === undefined ? {} : { apellidoMaterno: event.identity.maternalSurname }),
     tipoAccion: event.action,
     descripcionAccion: event.description,
+    consumerId: context.consumerId,
+    claveIdempotencia: event.idempotencyKey,
     ...(event.correlationId === undefined ? {} : { correlationId: event.correlationId }),
     ...(event.previousState === undefined ? {} : { datosAnteriores: copyDocument(event.previousState) }),
     ...(event.currentState === undefined ? {} : { datosActuales: copyDocument(event.currentState) })
@@ -62,15 +75,25 @@ export function fromAuditEventDocument(document: Readonly<Record<string, unknown
   const currentState = optionalDocument(document.datosActuales, 'datosActuales');
 
   return AuditEvent.create({
-    id: requiredString(document._id ?? document.id, '_id'),
+    id: requiredObjectId(document._id).toHexString(),
     moduleId: requiredString(document.idModulo, 'idModulo'),
     identity,
     action: action as AuditAction,
     description: requiredString(document.descripcionAccion, 'descripcionAccion'),
+    ...(typeof document.claveIdempotencia === 'string'
+      ? { idempotencyKey: document.claveIdempotencia }
+      : {}),
     ...(correlationId === undefined ? {} : { correlationId }),
     ...(previousState === undefined ? {} : { previousState }),
     ...(currentState === undefined ? {} : { currentState })
   });
+}
+
+function requiredObjectId(value: unknown): ObjectId {
+  if (!(value instanceof ObjectId)) {
+    throw new Error('Invalid persisted audit field: _id');
+  }
+  return value;
 }
 
 function requiredString(value: unknown, field: string): string {
