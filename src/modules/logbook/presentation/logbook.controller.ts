@@ -52,25 +52,38 @@ export class LogbookController {
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
   @UseEncryptionV2(null, null)
-  @ApiOperation({ summary: 'Registra un evento de auditoría servicio-a-servicio' })
+  @ApiOperation({
+    summary: 'Registra un evento de auditoría servicio-a-servicio',
+    description: 'La correlación y el identificador se generan en el contexto del servicio.'
+  })
   @ApiResponseDoc({ status: HttpStatus.CREATED, schema: { example: { id: '65a160800000000000000001' } } })
+  @ApiResponseDoc({ status: HttpStatus.BAD_REQUEST, description: 'Payload inválido o propiedad no permitida.' })
+  @ApiResponseDoc({ status: HttpStatus.CONFLICT, description: 'La clave ya fue registrada por el consumidor.' })
   async registerAuditEvent(
     @Body() body: CreateAuditEventDto,
     @Req() request: AuditRequest
   ): Promise<{ id: string }> {
     const consumerId = request.auditPrincipal?.consumerId;
-    if (!consumerId) throw new ServiceUnavailableException('Servicio no disponible.');
+    const correlationId = correlator.getId();
+    if (!consumerId || !correlationId) throw new ServiceUnavailableException('Servicio no disponible.');
 
     try {
       const result = await this.registerAuditEventUseCase.execute({
-        id: body.id,
-        moduleId: body.moduleId,
-        identityContext: { userId: consumerId, moduleId: body.moduleId },
-        action: body.action,
-        description: body.description,
-        correlationId: body.correlationId,
-        ...(body.previousState === undefined ? {} : { previousState: body.previousState }),
-        ...(body.currentState === undefined ? {} : { currentState: body.currentState })
+        idempotencyKey: body.claveIdempotencia,
+        consumerId,
+        moduleId: body.idModulo,
+        identityContext: {
+          userId: body.idUsuario,
+          moduleId: body.idModulo,
+          ...(body.nombre === undefined ? {} : { firstName: body.nombre }),
+          ...(body.apellidoPaterno === undefined ? {} : { paternalSurname: body.apellidoPaterno }),
+          ...(body.apellidoMaterno === undefined ? {} : { maternalSurname: body.apellidoMaterno })
+        },
+        action: body.tipoAccion,
+        description: body.descripcion,
+        correlationId,
+        ...(body.datosAnteriores === undefined ? {} : { previousState: body.datosAnteriores }),
+        ...(body.datosActuales === undefined ? {} : { currentState: body.datosActuales })
       }, 'internal-audit-event');
 
       if (result.status !== 'recorded' || !result.auditId) {

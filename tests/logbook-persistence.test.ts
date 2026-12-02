@@ -14,7 +14,8 @@ const event = AuditEvent.create({
   moduleId: 'TEF/DIVISAS',
   identity: { userId: 'synthetic-user' },
   action: 'REGISTRAR',
-  description: 'Registro sintético'
+  description: 'Registro sintético',
+  idempotencyKey: 'synthetic-idempotency-key'
 });
 
 describe('logbook persistence adapters', () => {
@@ -40,8 +41,9 @@ describe('logbook persistence adapters', () => {
     const documents: AuditEventDocument[] = [];
     const collection = {
       insertOne: vi.fn(async (document: AuditEventDocument) => {
-        documents.push(document);
-        return { acknowledged: true, insertedId: document._id };
+        const insertedDocument = { ...document, _id: ObjectId.createFromHexString('65a160800000000000000010') };
+        documents.push(insertedDocument);
+        return { acknowledged: true, insertedId: insertedDocument._id };
       }),
       find: vi.fn(() => ({
         sort: vi.fn(() => ({
@@ -53,15 +55,17 @@ describe('logbook persistence adapters', () => {
     } as any;
     const persistence = new AuditPersistenceOperations(collection);
 
-    await expect(persistence.register(event)).resolves.toBe(event.id);
+    await expect(persistence.register(event, { consumerId: 'synthetic-consumer' }))
+      .resolves.toBe('65a160800000000000000010');
     await expect(persistence.findByFilters({ moduleId: 'TEF/DIVISAS' })).resolves.toHaveLength(1);
-    await expect(persistence.findById(event.id)).resolves.toMatchObject({ id: event.id });
+    await expect(persistence.findById('65a160800000000000000010'))
+      .resolves.toMatchObject({ id: '65a160800000000000000010' });
     expect(collection.insertOne).toHaveBeenCalledWith(expect.objectContaining({
-      _id: ObjectId.createFromHexString(event.id),
       idModulo: 'TEF/DIVISAS'
     }));
+    expect(collection.insertOne.mock.calls[0][0]).not.toHaveProperty('_id');
     expect(collection.findOne).toHaveBeenCalledWith({
-      _id: ObjectId.createFromHexString(event.id)
+      _id: ObjectId.createFromHexString('65a160800000000000000010')
     });
     await expect(persistence.findById('2024-01-01T10:00:00.000')).resolves.toBeUndefined();
     expect(collection.findOne).toHaveBeenCalledTimes(1);
@@ -69,26 +73,62 @@ describe('logbook persistence adapters', () => {
 
   it('maps duplicate key errors to an idempotency domain error', async () => {
     const collection = {
-      insertOne: vi.fn(async () => { throw Object.assign(new Error('duplicate'), { code: 11000 }); })
+      insertOne: vi.fn(async () => {
+        throw Object.assign(new Error('duplicate'), {
+          code: 11000,
+          keyPattern: { consumerId: 1, claveIdempotencia: 1 }
+        });
+      })
     } as any;
     const persistence = new AuditPersistenceOperations(collection);
 
-    await expect(persistence.register(event)).rejects.toMatchObject({
+    await expect(persistence.register(event, { consumerId: 'synthetic-consumer' })).rejects.toMatchObject({
       name: 'DuplicateAuditEventError'
     });
+  });
+
+  it('creates the consumer-scoped idempotency index', async () => {
+    const createIndex = vi.fn(async () => 'ux_bitacora_consumer_idempotency');
+    const persistence = new AuditPersistenceOperations({ createIndex } as any);
+
+    await persistence.ensureIdempotencyIndex();
+
+    expect(createIndex).toHaveBeenCalledWith(
+      { consumerId: 1, claveIdempotencia: 1 },
+      expect.objectContaining({
+        unique: true,
+        name: 'ux_bitacora_consumer_idempotency'
+      })
+    );
   });
 
   it('provides the three persistence ports from one in-memory adapter', async () => {
     const persistence = new InMemoryAuditEventPersistenceAdapter();
 
-    await persistence.register(event);
-    await expect(persistence.findByFilters({ moduleId: 'TEF/DIVISAS' })).resolves.toEqual([event]);
-    await expect(persistence.findById(event.id)).resolves.toBe(event);
+    const id = await persistence.register(event, { consumerId: 'synthetic-consumer' });
+    await expect(persistence.findByFilters({ moduleId: 'TEF/DIVISAS' }))
+      .resolves.toMatchObject([{ id, idempotencyKey: 'synthetic-idempotency-key' }]);
+    await expect(persistence.findById(id)).resolves.toMatchObject({ id });
     await expect(persistence.findById('missing')).resolves.toBeUndefined();
   });
 
+  it('allows the same idempotency key for different consumers', async () => {
+    const persistence = new InMemoryAuditEventPersistenceAdapter();
+    const otherEvent = event.withId('65a160800000000000000002');
+
+    const firstId = await persistence.register(event, { consumerId: 'synthetic-consumer-a' });
+    const secondId = await persistence.register(otherEvent, { consumerId: 'synthetic-consumer-b' });
+
+    expect(secondId).not.toBe(firstId);
+    await expect(persistence.register(event, { consumerId: 'synthetic-consumer-a' }))
+      .rejects.toMatchObject({ name: 'DuplicateAuditEventError' });
+  });
+
   it('returns only native ObjectId documents when legacy strings coexist', async () => {
-    const nativeDocument = toAuditEventDocument(event);
+    const nativeDocument = {
+      ...toAuditEventDocument(event, { consumerId: 'synthetic-consumer' }),
+      _id: ObjectId.createFromHexString('65a160800000000000000001')
+    };
     const legacyDocument = { ...nativeDocument, _id: 'legacy-audit-1' } as unknown as AuditEventDocument;
     const collection = {
       find: vi.fn(() => ({

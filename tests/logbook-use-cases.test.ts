@@ -30,11 +30,13 @@ const event = AuditEvent.create({
 });
 
 const command: RegisterAuditEventCommand = {
-  id: '65a160800000000000000002',
+  idempotencyKey: 'synthetic-idempotency-key',
+  consumerId: 'synthetic-consumer',
   moduleId: 'TEF/DIVISAS',
   identityContext: { userId: 'synthetic-user', moduleId: 'TEF/DIVISAS' },
   action: 'REGISTRAR',
-  description: 'Alta sintética'
+  description: 'Alta sintética',
+  correlationId: 'synthetic-correlation'
 };
 
 function policy(decision: Partial<AuditPolicyDecision> = {}): AuditPolicyPort {
@@ -59,7 +61,12 @@ function auditLogger(): AuditLoggerPort {
 
 describe('logbook use cases', () => {
   it('registers an event through separated ports', async () => {
-    const registration: AuditEventRegistrationPort = { register: async () => '65a160800000000000000002' };
+    const registration: AuditEventRegistrationPort = {
+      register: async (_event, context) => {
+        expect(context).toEqual({ consumerId: 'synthetic-consumer' });
+        return '65a160800000000000000002';
+      }
+    };
     const identity: AuditIdentityResolverPort = {
       resolve: async () => ({ userId: 'synthetic-user' })
     };
@@ -73,7 +80,7 @@ describe('logbook use cases', () => {
     expect(logger.info).toHaveBeenCalledWith('audit.registration.started', expect.objectContaining({
       operation: 'synthetic-operation',
       command: expect.objectContaining({
-        id: '[REDACTED]',
+        idempotencyKey: '[REDACTED]',
         identityContext: '[REDACTED]',
         description: '[REDACTED]'
       })
@@ -84,21 +91,19 @@ describe('logbook use cases', () => {
     });
   });
 
-  it('rejects a timestamp before resolving policy or persistence', async () => {
-    const registration: AuditEventRegistrationPort = { register: vi.fn(async () => command.id) };
+  it('accepts a valid command without an input identifier', async () => {
+    const registration: AuditEventRegistrationPort = { register: vi.fn(async () => '65a160800000000000000003') };
     const identity: AuditIdentityResolverPort = {
       resolve: vi.fn(async () => ({ userId: 'synthetic-user' }))
     };
     const useCase = new RegisterAuditEventUseCase(registration, identity, policy(), auditLogger());
 
-    await expect(useCase.execute({
-      ...command,
-      id: '2024-01-01T10:00:00.000'
-    }, 'synthetic-operation')).rejects.toMatchObject({
-      name: 'InvalidAuditEventError'
+    await expect(useCase.execute(command, 'synthetic-operation')).resolves.toEqual({
+      status: 'recorded',
+      auditId: '65a160800000000000000003'
     });
-    expect(identity.resolve).not.toHaveBeenCalled();
-    expect(registration.register).not.toHaveBeenCalled();
+    expect(identity.resolve).toHaveBeenCalled();
+    expect(registration.register).toHaveBeenCalled();
   });
 
   it('degrades non-critical audit failures and blocks required audit failures', async () => {

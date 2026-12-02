@@ -21,7 +21,7 @@ describe('logbook response mapper', () => {
 
   it('minimizes list responses and sets detalle when state documents exist', () => {
     const summary = toLegacyAuditSummary({
-      id: event.id,
+      id: event.id!,
       moduleId: event.moduleId,
       identity: event.identity,
       action: event.action,
@@ -30,7 +30,7 @@ describe('logbook response mapper', () => {
     });
 
     expect(summary).toEqual({
-      id: event.id,
+      id: event.id!,
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
       nombre: 'Synthetic',

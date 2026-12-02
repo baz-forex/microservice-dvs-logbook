@@ -18,15 +18,15 @@ describe('logbook audit mapper', () => {
       },
       action: 'EDITAR',
       description: 'Cambio sintético',
+      idempotencyKey: 'synthetic-idempotency-key',
       correlationId: 'synthetic-correlation',
       previousState: { active: false, limits: [0, 1] },
       currentState: { active: true, limits: [1, 2] }
     });
 
-    const document = toAuditEventDocument(event);
+    const document = toAuditEventDocument(event, { consumerId: 'synthetic-consumer' });
 
     expect(document).toEqual({
-      _id: ObjectId.createFromHexString('65a160800000000000000001'),
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
       nombre: 'Synthetic',
@@ -34,11 +34,14 @@ describe('logbook audit mapper', () => {
       apellidoMaterno: 'Example',
       tipoAccion: 'EDITAR',
       descripcionAccion: 'Cambio sintético',
+      consumerId: 'synthetic-consumer',
+      claveIdempotencia: 'synthetic-idempotency-key',
       correlationId: 'synthetic-correlation',
       datosAnteriores: { active: false, limits: [0, 1] },
       datosActuales: { active: true, limits: [1, 2] }
     });
     expect(document).not.toHaveProperty('identity');
+    expect(document).not.toHaveProperty('_id');
     expect(document).not.toHaveProperty('previousState');
   });
 
@@ -47,6 +50,8 @@ describe('logbook audit mapper', () => {
       _id: ObjectId.createFromHexString('65a160800000000000000001'),
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
+      consumerId: 'synthetic-consumer',
+      claveIdempotencia: 'synthetic-idempotency-key',
       tipoAccion: 'REGISTRAR',
       descripcionAccion: 'Alta sintética',
       datosActuales: { active: false, amount: 0 }
@@ -102,10 +107,11 @@ describe('logbook audit mapper', () => {
       identity: { userId: 'synthetic-user' },
       action: 'EDITAR',
       description: 'Cambio sintético',
+      idempotencyKey: 'synthetic-idempotency-key',
       currentState
     });
 
-    const document = toAuditEventDocument(event);
+    const document = toAuditEventDocument(event, { consumerId: 'synthetic-consumer' });
     currentState.active = false;
     (document.datosActuales as { active: boolean }).active = false;
 

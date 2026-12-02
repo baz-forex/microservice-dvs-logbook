@@ -27,6 +27,7 @@ export function toLegacyAuditSummary(summary: AuditEventSummary): LegacyAuditEve
 }
 
 export function toLegacyAuditEvent(event: AuditEvent): LegacyAuditEventResponse {
+  if (!event.id) throw new Error('Persisted audit event identifier is required');
   return {
     ...identityFields(event.identity),
     id: event.id,

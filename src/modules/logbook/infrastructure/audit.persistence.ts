@@ -8,10 +8,11 @@ import type { AuditEvent } from '../domain/audit-event';
 import {
   fromAuditEventDocument,
   toAuditEventDocument,
+  type AuditEventInsertDocument,
   type AuditEventDocument
 } from './audit-event.mapper';
 
-export type AuditCollection = Collection<AuditEventDocument & Document>;
+export type AuditCollection = Collection<(AuditEventDocument | AuditEventInsertDocument) & Document>;
 export type AuditFilter = Filter<AuditEventDocument & Document>;
 
 export function buildAuditFilter(filter: AuditEventFilter): AuditFilter {
@@ -41,10 +42,26 @@ export class AuditPersistenceOperations
   implements AuditEventPersistencePort {
   constructor(private readonly collection: AuditCollection) {}
 
-  async register(event: AuditEvent): Promise<string> {
+  async ensureIdempotencyIndex(): Promise<void> {
+    await this.collection.createIndex(
+      { consumerId: 1, claveIdempotencia: 1 },
+      {
+        unique: true,
+        name: 'ux_bitacora_consumer_idempotency',
+        partialFilterExpression: {
+          consumerId: { $exists: true },
+          claveIdempotencia: { $exists: true }
+        }
+      }
+    );
+  }
+
+  async register(event: AuditEvent, context: { readonly consumerId: string }): Promise<string> {
     try {
-      await this.collection.insertOne(toAuditEventDocument(event) as AuditEventDocument & Document);
-      return event.id;
+      const result = await this.collection.insertOne(
+        toAuditEventDocument(event, context) as AuditEventInsertDocument & Document
+      );
+      return result.insertedId.toHexString();
     } catch (error) {
       if (isDuplicateKeyError(error)) throw new DuplicateAuditEventError();
       throw error;
@@ -79,8 +96,14 @@ function addUtcDay(date: string): string {
 }
 
 function isDuplicateKeyError(error: unknown): boolean {
-  return typeof error === 'object'
-    && error !== null
-    && 'code' in error
-    && error.code === 11000;
+  if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 11000) {
+    return false;
+  }
+  if ('keyPattern' in error && typeof error.keyPattern === 'object' && error.keyPattern !== null) {
+    return 'consumerId' in error.keyPattern && 'claveIdempotencia' in error.keyPattern;
+  }
+  if ('indexName' in error && typeof error.indexName === 'string') {
+    return error.indexName === 'ux_bitacora_consumer_idempotency';
+  }
+  return false;
 }

@@ -5,7 +5,11 @@ import type {
 } from '../domain/audit-event';
 
 export interface AuditEventRegistrationPort {
-  register(event: AuditEvent): Promise<string>;
+  register(event: AuditEvent, context: AuditRegistrationContext): Promise<string>;
+}
+
+export interface AuditRegistrationContext {
+  readonly consumerId: string;
 }
 
 export interface AuditEventFilter {
@@ -28,6 +32,9 @@ export interface AuditEventPersistencePort
 
 export interface AuditIdentityContext {
   readonly userId?: string;
+  readonly firstName?: string;
+  readonly paternalSurname?: string;
+  readonly maternalSurname?: string;
   readonly moduleId?: string;
 }
 
@@ -68,11 +75,12 @@ export interface AuditLoggerPort {
 }
 
 export interface AuditEventInput {
-  readonly id: string;
+  readonly id?: string;
   readonly moduleId: string;
   readonly identity: AuditIdentity;
   readonly action: AuditEvent['action'];
   readonly description: string;
+  readonly idempotencyKey?: string;
   readonly previousState?: AuditDocument;
   readonly currentState?: AuditDocument;
 }

@@ -22,14 +22,24 @@ export interface AuditEventDocument {
   readonly apellidoMaterno?: string;
   readonly tipoAccion: AuditAction;
   readonly descripcionAccion: string;
+  readonly consumerId?: string;
+  readonly claveIdempotencia?: string;
   readonly correlationId?: string;
   readonly datosAnteriores?: AuditDocument;
   readonly datosActuales?: AuditDocument;
 }
 
-export function toAuditEventDocument(event: AuditEvent): AuditEventDocument {
+export type AuditEventInsertDocument = Omit<AuditEventDocument, '_id'> & {
+  readonly consumerId: string;
+  readonly claveIdempotencia: string;
+};
+
+export function toAuditEventDocument(
+  event: AuditEvent,
+  context: { readonly consumerId: string }
+): AuditEventInsertDocument {
+  if (!event.idempotencyKey) throw new Error('Audit event idempotency key is required');
   return {
-    _id: ObjectId.createFromHexString(event.id),
     idModulo: event.moduleId,
     idUsuario: event.identity.userId,
     ...(event.identity.firstName === undefined ? {} : { nombre: event.identity.firstName }),
@@ -37,6 +47,8 @@ export function toAuditEventDocument(event: AuditEvent): AuditEventDocument {
     ...(event.identity.maternalSurname === undefined ? {} : { apellidoMaterno: event.identity.maternalSurname }),
     tipoAccion: event.action,
     descripcionAccion: event.description,
+    consumerId: context.consumerId,
+    claveIdempotencia: event.idempotencyKey,
     ...(event.correlationId === undefined ? {} : { correlationId: event.correlationId }),
     ...(event.previousState === undefined ? {} : { datosAnteriores: copyDocument(event.previousState) }),
     ...(event.currentState === undefined ? {} : { datosActuales: copyDocument(event.currentState) })
@@ -68,6 +80,9 @@ export function fromAuditEventDocument(document: Readonly<Record<string, unknown
     identity,
     action: action as AuditAction,
     description: requiredString(document.descripcionAccion, 'descripcionAccion'),
+    ...(typeof document.claveIdempotencia === 'string'
+      ? { idempotencyKey: document.claveIdempotencia }
+      : {}),
     ...(correlationId === undefined ? {} : { correlationId }),
     ...(previousState === undefined ? {} : { previousState }),
     ...(currentState === undefined ? {} : { currentState })

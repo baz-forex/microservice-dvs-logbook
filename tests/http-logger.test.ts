@@ -74,6 +74,24 @@ describe('HTTP logger sanitization', () => {
     });
   });
 
+  it('redacts the functional internal audit payload and technical idempotency metadata', () => {
+    expect(sanitizeForLogging({
+      claveIdempotencia: 'synthetic-key',
+      idUsuario: 'synthetic-user',
+      nombre: 'Synthetic',
+      apellidoPaterno: 'Tester',
+      datosAnteriores: { active: false },
+      datosActuales: { active: true }
+    })).toEqual({
+      claveIdempotencia: '[REDACTED]',
+      idUsuario: '[REDACTED]',
+      nombre: '[REDACTED]',
+      apellidoPaterno: '[REDACTED]',
+      datosAnteriores: '[REDACTED]',
+      datosActuales: '[REDACTED]'
+    });
+  });
+
   it('composes the corporate logger configuration with local request and response filters', () => {
     const config = createLoggerHttpConfig({
       requestFilter: () => ({ unsafe: true }),

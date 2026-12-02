@@ -53,6 +53,7 @@ function isDateFilter(value: string): boolean {
 }
 
 function toSummary(event: AuditEvent): AuditEventSummary {
+  if (!event.id) throw new Error('Persisted audit event identifier is required');
   return {
     id: event.id,
     moduleId: event.moduleId,
