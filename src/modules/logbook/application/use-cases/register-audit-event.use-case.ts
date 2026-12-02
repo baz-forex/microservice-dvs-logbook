@@ -1,5 +1,6 @@
 import {
   AuditEvent,
+  InvalidAuditEventError,
   type AuditAction,
   type AuditDocument
 } from '../../domain/audit-event';
@@ -14,12 +15,13 @@ import type { AuditRegistrationResult } from '../results';
 import { AuditRequiredFailureError, DuplicateAuditEventError } from './audit-use-case-errors';
 
 export interface RegisterAuditEventCommand {
-  readonly id: string;
+  readonly idempotencyKey: string;
+  readonly consumerId: string;
   readonly moduleId: string;
   readonly identityContext: AuditIdentityContext;
   readonly action: AuditAction;
   readonly description: string;
-  readonly correlationId?: string;
+  readonly correlationId: string;
   readonly previousState?: AuditDocument;
   readonly currentState?: AuditDocument;
 }
@@ -33,15 +35,19 @@ export class RegisterAuditEventUseCase {
   ) {}
 
   async execute(command: RegisterAuditEventCommand, operation: string): Promise<AuditRegistrationResult> {
+    const consumerId = command.consumerId;
+    if (!consumerId) throw new InvalidAuditEventError('consumerId is required');
+
     this.logger.info('audit.registration.started', {
       operation,
       command: {
-        id: '[REDACTED]',
+        idempotencyKey: '[REDACTED]',
+        consumerId: '[REDACTED]',
         moduleId: command.moduleId,
         identityContext: '[REDACTED]',
         action: command.action,
         description: '[REDACTED]',
-        correlationId: command.correlationId === undefined ? undefined : '[REDACTED]',
+        correlationId: '[REDACTED]',
         previousStatePresent: command.previousState !== undefined,
         currentStatePresent: command.currentState !== undefined
       }
@@ -63,12 +69,12 @@ export class RegisterAuditEventUseCase {
     });
 
     const event = AuditEvent.create({
-      id: command.id,
       moduleId: command.moduleId,
       identity,
       action: command.action,
       description: command.description,
-      ...(command.correlationId === undefined ? {} : { correlationId: command.correlationId }),
+      idempotencyKey: command.idempotencyKey,
+      correlationId: command.correlationId,
       ...(command.previousState === undefined ? {} : { previousState: command.previousState }),
       ...(command.currentState === undefined ? {} : { currentState: command.currentState })
     });
@@ -87,7 +93,7 @@ export class RegisterAuditEventUseCase {
     });
 
     try {
-      const auditId = await this.registration.register(event);
+      const auditId = await this.registration.register(event, { consumerId });
       this.logger.info('audit.registration.persisted', { operation, auditId: '[REDACTED]' });
       return { status: 'recorded', auditId };
     } catch (error) {

@@ -7,37 +7,55 @@ export class CreateAuditEventDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(AUDIT_LIMITS.identifier)
-  id!: string;
+  claveIdempotencia!: string;
+
+  @ApiProperty({ maxLength: AUDIT_LIMITS.userIdentifier })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(AUDIT_LIMITS.userIdentifier)
+  idUsuario!: string;
 
   @ApiProperty({ maxLength: AUDIT_LIMITS.module })
   @IsString()
   @IsNotEmpty()
   @MaxLength(AUDIT_LIMITS.module)
-  moduleId!: string;
+  idModulo!: string;
 
   @ApiProperty({ enum: AUDIT_ACTIONS })
   @IsIn(AUDIT_ACTIONS)
-  action!: AuditAction;
+  tipoAccion!: AuditAction;
 
   @ApiProperty({ maxLength: AUDIT_LIMITS.description })
   @IsString()
   @IsNotEmpty()
   @MaxLength(AUDIT_LIMITS.description)
-  description!: string;
+  descripcion!: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: AUDIT_LIMITS.personName })
   @IsOptional()
-  @IsObject()
-  previousState?: AuditDocument;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsObject()
-  currentState?: AuditDocument;
-
-  @ApiProperty({ maxLength: AUDIT_LIMITS.identifier })
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(AUDIT_LIMITS.identifier)
-  correlationId!: string;
+  @MaxLength(AUDIT_LIMITS.personName)
+  nombre?: string;
+
+  @ApiPropertyOptional({ maxLength: AUDIT_LIMITS.personName })
+  @IsOptional()
+  @IsString()
+  @MaxLength(AUDIT_LIMITS.personName)
+  apellidoPaterno?: string;
+
+  @ApiPropertyOptional({ maxLength: AUDIT_LIMITS.personName })
+  @IsOptional()
+  @IsString()
+  @MaxLength(AUDIT_LIMITS.personName)
+  apellidoMaterno?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsObject()
+  datosAnteriores?: AuditDocument;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsObject()
+  datosActuales?: AuditDocument;
 }

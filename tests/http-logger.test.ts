@@ -60,7 +60,7 @@ describe('HTTP logger sanitization', () => {
 
   it('redacts audit payload fields before structured logging', () => {
     expect(sanitizeForLogging({
-      id: 'synthetic-audit-id',
+      id: '65a160800000000000000005',
       description: 'synthetic description',
       correlationId: 'synthetic-correlation',
       previousState: { sensitive: true },
@@ -71,6 +71,24 @@ describe('HTTP logger sanitization', () => {
       correlationId: 'synthetic-correlation',
       previousState: '[REDACTED]',
       currentState: '[REDACTED]'
+    });
+  });
+
+  it('redacts the functional internal audit payload and technical idempotency metadata', () => {
+    expect(sanitizeForLogging({
+      claveIdempotencia: 'synthetic-key',
+      idUsuario: 'synthetic-user',
+      nombre: 'Synthetic',
+      apellidoPaterno: 'Tester',
+      datosAnteriores: { active: false },
+      datosActuales: { active: true }
+    })).toEqual({
+      claveIdempotencia: '[REDACTED]',
+      idUsuario: '[REDACTED]',
+      nombre: '[REDACTED]',
+      apellidoPaterno: '[REDACTED]',
+      datosAnteriores: '[REDACTED]',
+      datosActuales: '[REDACTED]'
     });
   });
 

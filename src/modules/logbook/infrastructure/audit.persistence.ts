@@ -1,4 +1,4 @@
-import type { Collection, Document, Filter } from 'mongodb';
+import { ObjectId, type Collection, type Document, type Filter } from 'mongodb';
 import type {
   AuditEventFilter,
   AuditEventPersistencePort
@@ -8,24 +8,31 @@ import type { AuditEvent } from '../domain/audit-event';
 import {
   fromAuditEventDocument,
   toAuditEventDocument,
+  type AuditEventInsertDocument,
   type AuditEventDocument
 } from './audit-event.mapper';
 
-export type AuditCollection = Collection<AuditEventDocument & Document>;
+export type AuditCollection = Collection<(AuditEventDocument | AuditEventInsertDocument) & Document>;
 export type AuditFilter = Filter<AuditEventDocument & Document>;
 
 export function buildAuditFilter(filter: AuditEventFilter): AuditFilter {
+  const idFilter: {
+    $type: 'objectId';
+    $gte?: ObjectId;
+    $lt?: ObjectId;
+  } = { $type: 'objectId' };
+
+  if (filter.startDate !== undefined) {
+    idFilter.$gte = objectIdAtUtcStartOfDay(filter.startDate);
+  }
+  if (filter.endDate !== undefined) {
+    idFilter.$lt = objectIdAtUtcStartOfDay(addUtcDay(filter.endDate));
+  }
+
   return {
     idModulo: filter.moduleId,
     ...(filter.userId === undefined ? {} : { idUsuario: filter.userId }),
-    ...((filter.startDate === undefined && filter.endDate === undefined)
-      ? {}
-      : {
-        _id: {
-          ...(filter.startDate === undefined ? {} : { $gte: filter.startDate }),
-          ...(filter.endDate === undefined ? {} : { $lte: filter.endDate })
-        }
-      })
+    _id: idFilter
   };
 }
 
@@ -35,10 +42,26 @@ export class AuditPersistenceOperations
   implements AuditEventPersistencePort {
   constructor(private readonly collection: AuditCollection) {}
 
-  async register(event: AuditEvent): Promise<string> {
+  async ensureIdempotencyIndex(): Promise<void> {
+    await this.collection.createIndex(
+      { consumerId: 1, claveIdempotencia: 1 },
+      {
+        unique: true,
+        name: 'ux_bitacora_consumer_idempotency',
+        partialFilterExpression: {
+          consumerId: { $exists: true },
+          claveIdempotencia: { $exists: true }
+        }
+      }
+    );
+  }
+
+  async register(event: AuditEvent, context: { readonly consumerId: string }): Promise<string> {
     try {
-      await this.collection.insertOne(toAuditEventDocument(event) as AuditEventDocument & Document);
-      return event.id;
+      const result = await this.collection.insertOne(
+        toAuditEventDocument(event, context) as AuditEventInsertDocument & Document
+      );
+      return result.insertedId.toHexString();
     } catch (error) {
       if (isDuplicateKeyError(error)) throw new DuplicateAuditEventError();
       throw error;
@@ -54,14 +77,33 @@ export class AuditPersistenceOperations
   }
 
   async findById(id: string): Promise<AuditEvent | undefined> {
-    const document = await this.collection.findOne({ _id: id });
+    if (!/^[0-9a-f]{24}$/iu.test(id)) return undefined;
+    const document = await this.collection.findOne({
+      _id: ObjectId.createFromHexString(id)
+    });
     return document === null ? undefined : fromAuditEventDocument(document);
   }
 }
 
+function objectIdAtUtcStartOfDay(date: string): ObjectId {
+  return ObjectId.createFromTime(Math.floor(Date.parse(`${date}T00:00:00.000Z`) / 1000));
+}
+
+function addUtcDay(date: string): string {
+  const nextDay = new Date(`${date}T00:00:00.000Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  return nextDay.toISOString().slice(0, 10);
+}
+
 function isDuplicateKeyError(error: unknown): boolean {
-  return typeof error === 'object'
-    && error !== null
-    && 'code' in error
-    && error.code === 11000;
+  if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 11000) {
+    return false;
+  }
+  if ('keyPattern' in error && typeof error.keyPattern === 'object' && error.keyPattern !== null) {
+    return 'consumerId' in error.keyPattern && 'claveIdempotencia' in error.keyPattern;
+  }
+  if ('indexName' in error && typeof error.indexName === 'string') {
+    return error.indexName === 'ux_bitacora_consumer_idempotency';
+  }
+  return false;
 }

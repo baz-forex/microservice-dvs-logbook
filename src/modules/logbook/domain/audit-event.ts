@@ -14,6 +14,10 @@ export const AUDIT_LIMITS = {
   documentCharacters: 65536
 } as const;
 
+export function isObjectIdHex(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{24}$/iu.test(value);
+}
+
 export type AuditValue =
   | string
   | number
@@ -32,11 +36,12 @@ export interface AuditIdentity {
 }
 
 export interface AuditEventProperties {
-  readonly id: string;
+  readonly id?: string;
   readonly moduleId: string;
   readonly identity: AuditIdentity;
   readonly action: AuditAction;
   readonly description: string;
+  readonly idempotencyKey?: string;
   readonly correlationId?: string;
   readonly previousState?: AuditDocument;
   readonly currentState?: AuditDocument;
@@ -50,21 +55,31 @@ export class InvalidAuditEventError extends Error {
 }
 
 export class AuditEvent {
-  readonly id: string;
+  readonly id: string | undefined;
   readonly moduleId: string;
   readonly identity: AuditIdentity;
   readonly action: AuditAction;
   readonly description: string;
+  readonly idempotencyKey: string | undefined;
   readonly correlationId: string | undefined;
   readonly previousState: AuditDocument | undefined;
   readonly currentState: AuditDocument | undefined;
 
   private constructor(properties: AuditEventProperties) {
-    this.id = validateText(properties.id, 'id', AUDIT_LIMITS.identifier, false);
+    if (properties.id !== undefined) {
+      const id = validateText(properties.id, 'id', AUDIT_LIMITS.identifier, false);
+      if (!isObjectIdHex(id)) {
+        throw new InvalidAuditEventError('id must be a valid ObjectId hexadecimal string');
+      }
+      this.id = id;
+    }
     this.moduleId = validateModule(properties.moduleId);
     this.identity = validateIdentity(properties.identity);
     this.action = validateAction(properties.action);
     this.description = validateText(properties.description, 'description', AUDIT_LIMITS.description, false);
+    this.idempotencyKey = properties.idempotencyKey === undefined
+      ? undefined
+      : validateText(properties.idempotencyKey, 'idempotencyKey', AUDIT_LIMITS.identifier, false);
     this.correlationId = properties.correlationId === undefined
       ? undefined
       : validateText(properties.correlationId, 'correlationId', AUDIT_LIMITS.identifier, false);
@@ -76,6 +91,20 @@ export class AuditEvent {
 
   static create(properties: AuditEventProperties): AuditEvent {
     return new AuditEvent(properties);
+  }
+
+  withId(id: string): AuditEvent {
+    return AuditEvent.create({
+      id,
+      moduleId: this.moduleId,
+      identity: this.identity,
+      action: this.action,
+      description: this.description,
+      ...(this.idempotencyKey === undefined ? {} : { idempotencyKey: this.idempotencyKey }),
+      ...(this.correlationId === undefined ? {} : { correlationId: this.correlationId }),
+      ...(this.previousState === undefined ? {} : { previousState: this.previousState }),
+      ...(this.currentState === undefined ? {} : { currentState: this.currentState })
+    });
   }
 
   get hasDetails(): boolean {
