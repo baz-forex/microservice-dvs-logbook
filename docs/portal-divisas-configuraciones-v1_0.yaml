@@ -40,11 +40,15 @@ x-canonical-names:
   description-field: descripcionAccion
   operation-identifier: idOperacion
   idempotency-key: claveIdempotencia
-  compatibility-only:
+  historical-evidence-only:
     consumer-header: consumerId
-    correlation-field: idCorrelacion
     correlation-header: x-correlation-id
-    description-field: descripcion
+    correlation-field: correlationId
+    runtime-action: reject-no-fallback
+  migration:
+    fallback: false
+    dual-write: false
+    backfill: false
 x-security:
   status: contrato-to-be-pendiente-de-habilitacion-operativa
   authentication:
@@ -62,7 +66,7 @@ x-security:
     source: x-id-consumidor-inyectado-por-proxy
     allowlist: LOGBOOK_ALLOWED_CONSUMERS
     body-identity-authorization: forbidden
-    legacy-alias: consumerId
+    legacy-alias: rejected
   responses:
     http-401:
       conditions:
@@ -94,8 +98,8 @@ x-security:
     - documentos-bson-json-completos
     - pii-no-necesaria
   allowed-observability:
-    - traceId
-    - requestId
+    - x-id-traza
+    - x-id-solicitud
     - idCorrelacion
     - operacion-normalizada
     - status
@@ -311,8 +315,8 @@ x-timeout-retry-expiration-policy:
     required-audit-without-conclusive-confirmation: no-business-success
   observability:
     allowed-fields:
-      - traceId
-      - requestId
+      - x-id-traza
+      - x-id-solicitud
       - idCorrelacion
       - operation
       - status
@@ -473,10 +477,15 @@ x-reconciliation:
 x-state-machine:
   contract-version: 1.0
   compatibility:
-    technical-field: estado
+    technical-field: estadoAuditoria
     functional-field: estadoCambio
-    rule: estado conserva los valores técnicos existentes; estadoCambio expone la nomenclatura funcional CAMBIO_*.
+    rule: estadoAuditoria conserva los valores técnicos de Bitácora; estadoCambio expone la nomenclatura funcional CAMBIO_*.
   bitacora:
+    database: MonitoreoClientes
+    coordination-collection: operacionesAuditoria
+    historical-collection: bitacoraPortalDivisas
+    technical-field: estadoAuditoria
+    functional-field: estadoCambio
     initial: PENDIENTE
     transitions:
       - from: PENDIENTE
@@ -561,7 +570,8 @@ x-idempotency:
   historical-event-boundary:
     collection: MonitoreoClientes.bitacoraPortalDivisas
     rule: un-solo-evento-final-por-idConsumidor-y-claveIdempotencia
-    legacy-field-mapping: consumerId-se-mapea-a-idConsumidor-en-el-adaptador
+    legacy-field-mapping: forbidden
+    legacy-documents: historical-evidence-only
   repeated-key-behavior:
     same-key-same-fingerprint:
       coordination-endpoints: devolver-estado-persistido-sin-nueva-escritura
@@ -586,6 +596,10 @@ x-idempotency:
     cleanup: colecciones-temporales
 x-persistence:
   owner: Bitácora
+  database: MonitoreoClientes
+  collection-environment-variables:
+    historical: LOGBOOK_COLLECTION
+    coordination: LOGBOOK_COORDINATION_COLLECTION
   access-boundary: consumidores-solo-por-endpoints-autorizados
   direct-consumer-database-access: forbidden
   collections:
@@ -627,21 +641,17 @@ x-persistence:
             idUsuario: 1
           unique: false
       legacy-compatibility:
-        read-mapping:
-          consumerId: idConsumidor
-          idCorrelacion: idCorrelacion
-          descripcion: descripcionAccion
-          moduleId: idModulo
-          action: tipoAccion
-          previousState: datosAnteriores
-          currentState: datosActuales
+        read-mapping: forbidden
         write-new-documents-with-canonical-names: true
-        backfill-or-rewrite: forbidden-without-approved-change
+        fallback: false
+        dual-write: false
+        backfill-or-rewrite: forbidden
       retention:
         expiration-of-coordination-does-not-delete-history: true
         ttl: not-recommended-without-owner-approval
     coordination:
       name: MonitoreoClientes.operacionesAuditoria
+      environment-variable: LOGBOOK_COORDINATION_COLLECTION
       purpose: estado-idempotencia-e-historial-de-coordinacion
       required-fields:
         - _id
@@ -734,7 +744,7 @@ securityDefinitions:
     type: apiKey
     name: x-id-consumidor
     in: header
-    description: Identificador técnico canónico del consumidor autorizado e inyectado por el proxy. El nombre anterior consumerId sólo se conserva durante una transición versionada.
+    description: Identificador técnico canónico del consumidor autorizado e inyectado por el proxy. El nombre histórico consumerId no es aceptado por el runtime nuevo.
 security:
   - ProxyToken: []
     ProxyAccess: []
@@ -749,11 +759,13 @@ paths:
       description: |-
         Registra un evento de auditoría servicio-a-servicio. La clave de
         idempotencia es única por idConsumidor. El valor de idConsumidor se
-        obtiene del header x-id-consumidor y no se recibe dentro del payload.
-        La correlación contractual usa idCorrelacion y la descripción usa
-        descripcionAccion; los nombres anteriores sólo son compatibilidad.
+         obtiene del header x-id-consumidor y no se recibe dentro del payload.
+         La correlación contractual usa x-id-correlacion e idCorrelacion. Los
+         nombres históricos no son compatibilidad de runtime.
       parameters:
         - $ref: '#/parameters/CorrelationId'
+        - $ref: '#/parameters/RequestId'
+        - $ref: '#/parameters/TraceId'
         - in: body
           name: request
           description: Información del evento de auditoría.
@@ -809,6 +821,8 @@ paths:
         - $ref: '#/parameters/AccessId'
         - $ref: '#/parameters/ConsumerId'
         - $ref: '#/parameters/CorrelationId'
+        - $ref: '#/parameters/RequestId'
+        - $ref: '#/parameters/TraceId'
         - in: body
           name: request
           required: true
@@ -866,6 +880,8 @@ paths:
         - $ref: '#/parameters/AccessId'
         - $ref: '#/parameters/ConsumerId'
         - $ref: '#/parameters/CorrelationId'
+        - $ref: '#/parameters/RequestId'
+        - $ref: '#/parameters/TraceId'
         - in: body
           name: request
           required: true
@@ -927,6 +943,8 @@ paths:
         - $ref: '#/parameters/AccessId'
         - $ref: '#/parameters/ConsumerId'
         - $ref: '#/parameters/CorrelationId'
+        - $ref: '#/parameters/RequestId'
+        - $ref: '#/parameters/TraceId'
         - in: body
           name: request
           required: true
@@ -988,6 +1006,8 @@ paths:
         - $ref: '#/parameters/AccessId'
         - $ref: '#/parameters/ConsumerId'
         - $ref: '#/parameters/CorrelationId'
+        - $ref: '#/parameters/RequestId'
+        - $ref: '#/parameters/TraceId'
         - in: body
           name: request
           required: true
@@ -1046,6 +1066,8 @@ paths:
         - $ref: '#/parameters/AccessId'
         - $ref: '#/parameters/ConsumerId'
         - $ref: '#/parameters/CorrelationId'
+        - $ref: '#/parameters/RequestId'
+        - $ref: '#/parameters/TraceId'
         - name: claveIdempotencia
           in: path
           required: true
@@ -1094,6 +1116,8 @@ paths:
       description: Consulta eventos por módulo y, opcionalmente, por rango de fechas y usuario.
       parameters:
         - $ref: '#/parameters/CorrelationId'
+        - $ref: '#/parameters/RequestId'
+        - $ref: '#/parameters/TraceId'
         - in: body
           name: request
           description: Filtros de consulta.
@@ -1138,6 +1162,8 @@ paths:
       description: Devuelve el detalle completo de un evento por su ObjectId hexadecimal.
       parameters:
         - $ref: '#/parameters/CorrelationId'
+        - $ref: '#/parameters/RequestId'
+        - $ref: '#/parameters/TraceId'
         - name: idBitacora
           in: path
           description: Identificador persistido del evento.
@@ -1199,6 +1225,20 @@ parameters:
     name: x-id-correlacion
     in: header
     description: Identificador opcional para correlación y trazabilidad de la solicitud.
+    required: false
+    type: string
+    maxLength: 255
+  RequestId:
+    name: x-id-solicitud
+    in: header
+    description: Identificador opcional de la solicitud HTTP para diagnóstico; nunca registrar su valor si contiene información sensible.
+    required: false
+    type: string
+    maxLength: 255
+  TraceId:
+    name: x-id-traza
+    in: header
+    description: Identificador opcional de traza distribuida para diagnóstico; nunca registrar su valor si contiene información sensible.
     required: false
     type: string
     maxLength: 255

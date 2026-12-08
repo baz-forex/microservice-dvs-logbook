@@ -17,7 +17,9 @@ function createContext(request: unknown): never {
 describe('logbook consumer security boundary', () => {
   it('authorizes the consumer header after the corporate guards', async () => {
     const request = {
-      header: vi.fn(() => 'synthetic-logbook-consumer')
+      header: vi.fn((name: string) => name === 'x-id-consumidor'
+        ? 'synthetic-logbook-consumer'
+        : 'synthetic-legacy-consumer')
     };
     const authorization = {
       authorize: vi.fn(async () => ({ idConsumidor: 'synthetic-logbook-consumer' }))
@@ -27,7 +29,7 @@ describe('logbook consumer security boundary', () => {
     await expect(guard.canActivate(createContext(request))).resolves.toBe(true);
 
     expect(authorization.authorize).toHaveBeenCalledWith({
-        candidateIdConsumidor: 'synthetic-logbook-consumer'
+      candidateIdConsumidor: 'synthetic-logbook-consumer'
     });
     expect(request).toMatchObject({
       auditPrincipal: { idConsumidor: 'synthetic-logbook-consumer' }
@@ -54,6 +56,21 @@ describe('logbook consumer security boundary', () => {
       new ForbiddenException('Acceso denegado.')
     );
     expect(registerAuditEventUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('does not authorize a request that only contains the legacy consumer header', async () => {
+    const authorization = {
+      authorize: vi.fn(async () => {
+        throw new ForbiddenException('Acceso denegado.');
+      })
+    };
+    const request = {
+      header: vi.fn((name: string) => name === 'consumerId' ? 'synthetic-legacy-consumer' : undefined)
+    };
+    const guard = new AuditConsumerGuard(authorization);
+
+    await expect(guard.canActivate(createContext(request))).rejects.toBeInstanceOf(ForbiddenException);
+    expect(authorization.authorize).toHaveBeenCalledWith({ candidateIdConsumidor: undefined });
   });
 
   it('declares proxy authentication, access validation and consumer authorization per handler', () => {

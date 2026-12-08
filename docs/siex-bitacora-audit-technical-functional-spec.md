@@ -117,6 +117,8 @@ otros datos de identidad.
 | Header del consumidor | `x-id-consumidor` | Header HTTP requerido del contrato nuevo. No se recibe `idConsumidor` dentro del payload. |
 | Identificador del consumidor | `idConsumidor` | Campo canónico de persistencia y coordinación; su valor se obtiene del header `x-id-consumidor`. |
 | Correlación | `idCorrelacion` | Campo contractual para correlación de consumidor, Bitácora y coordinación. |
+| Identificador de solicitud | `x-id-solicitud` | Header HTTP opcional para diagnóstico de una solicitud específica. |
+| Identificador de traza | `x-id-traza` | Header HTTP opcional para diagnóstico de una traza distribuida. |
 | Descripción | `descripcionAccion` | Campo contractual de la acción auditada, tanto en coordinación como en el evento histórico nuevo. |
 | Identificador de operación | `idOperacion` | Identifica la operación de coordinación en el consumidor; no sustituye a la clave de idempotencia. |
 | Clave de idempotencia | `claveIdempotencia` | Identifica de forma idempotente la operación dentro de `idConsumidor`; participa en la unicidad compuesta. |
@@ -361,6 +363,11 @@ del documento de Bitácora se conservan por compatibilidad.
 
 ### 5.3 Estados de la colección central de coordinación
 
+La colección central pertenece a la base `MonitoreoClientes` y se identifica
+como `MonitoreoClientes.operacionesAuditoria`. Esta es la única colección donde
+Bitácora persiste el estado técnico de la coordinación, su estado funcional
+normalizado y el historial de transiciones.
+
 La colección `operacionesAuditoria` conserva la transición completa. Su estado
 actual puede ser:
 
@@ -382,7 +389,7 @@ incluidos los motivos y fechas, aunque el estado actual sea terminal.
 La máquina utiliza dos nombres coordinados para evitar una ruptura del
 contrato existente:
 
-- `estado`: estado técnico persistido por Bitácora en
+- `estadoAuditoria`: estado técnico persistido por Bitácora en
   `operacionesAuditoria`.
 - `estadoCambio`: estado funcional que el consumidor utiliza para describir
   el ciclo del cambio de negocio.
@@ -406,6 +413,13 @@ PENDIENTE ────────────────> CAMBIO_PENDIENTE
 | `CONFIRMADA` | `CAMBIO_CONFIRMADO` | Confirmación o reconciliación con cambio aplicado | Sí |
 | `CANCELADA` | `CAMBIO_CANCELADO` | Cancelación o reconciliación sin cambio aplicado | Sí |
 | `EXPIRADA` | `CAMBIO_EXPIRADO` | Expiración automática de la reserva | Sí para transición normal; puede requerir reconciliación |
+
+En cada documento de `operacionesAuditoria`, la fila correspondiente se
+representa como un par de campos: por ejemplo,
+`estadoAuditoria: "PENDIENTE"` junto con
+`estadoCambio: "CAMBIO_PENDIENTE"`. `historialTransiciones` permanece en el
+mismo documento. La colección histórica `bitacoraPortalDivisas` no recibe estos
+campos.
 
 La transición normal sólo permite salir de `PENDIENTE` hacia `CONFIRMADA`,
 `CANCELADA` o `EXPIRADA`. Una repetición compatible conserva el estado y no
@@ -511,8 +525,7 @@ transiciones entre un consumidor y Bitácora.
 
 ### 6.1 Nueva colección central de coordinación
 
-Bitácora debe crear una colección nueva, común para todos los consumidores, por
-ejemplo:
+Bitácora debe crear una colección nueva, común para todos los consumidores:
 
 ```text
 MonitoreoClientes.operacionesAuditoria
@@ -526,6 +539,19 @@ PREPARAR → CONFIRMAR
 PREPARAR → CANCELAR
 PREPARAR → EXPIRAR
 ```
+
+La configuración debe mantener separadas las dos colecciones:
+
+```dotenv
+LOGBOOK_DB=MonitoreoClientes
+LOGBOOK_COLLECTION=bitacoraPortalDivisas
+LOGBOOK_COORDINATION_COLLECTION=operacionesAuditoria
+```
+
+`LOGBOOK_COLLECTION` identifica el evento histórico final. La variable
+`LOGBOOK_COORDINATION_COLLECTION` identifica la colección de reservas,
+idempotencia, estados, expiración e historial; no se debe reutilizar la
+colección histórica para guardar el protocolo.
 
 Documento sugerido:
 
@@ -1368,8 +1394,9 @@ mensajes de excepción ni respuestas:
 - valores anteriores/actuales completos cuando no sean estrictamente
   necesarios para el evento aprobado.
 
-Sólo se permiten metadatos correlacionables y de operación: `traceId`,
-`requestId`, `idCorrelacion` cuando no revele PII, ruta/operación normalizada,
+Sólo se permiten metadatos correlacionables y de operación derivados de
+`x-id-traza`, `x-id-solicitud` e `idCorrelacion` cuando no revelen PII,
+ruta/operación normalizada,
 status, resultado de redacción, latencia, tamaño y códigos internos no
 sensibles. Los identificadores de consumidor deben permanecer fuera de logs
 por defecto; si una plataforma operativa requiere una dimensión, debe usar un

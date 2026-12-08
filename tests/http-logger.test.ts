@@ -7,7 +7,10 @@ describe('HTTP logger sanitization', () => {
       headers: {
         token: 'synthetic-token',
         'x-id-acceso': 'synthetic-access',
-        consumerId: 'synthetic-logbook-consumer'
+        'x-id-consumidor': 'synthetic-logbook-consumer',
+        idConsumidor: 'synthetic-logbook-consumer',
+        'x-id-correlacion': 'synthetic-correlation',
+        idCorrelacion: 'synthetic-correlation'
       },
       nested: { password: 'synthetic-password', safe: 'visible' },
       amount: 100
@@ -19,7 +22,10 @@ describe('HTTP logger sanitization', () => {
       headers: {
         token: '[REDACTED]',
         'x-id-acceso': '[REDACTED]',
-        consumerId: '[REDACTED]'
+        'x-id-consumidor': '[REDACTED]',
+        idConsumidor: '[REDACTED]',
+        'x-id-correlacion': '[REDACTED]',
+        idCorrelacion: '[REDACTED]'
       },
       nested: { password: '[REDACTED]', safe: 'visible' },
       amount: '[REDACTED]'
@@ -62,13 +68,13 @@ describe('HTTP logger sanitization', () => {
     expect(sanitizeForLogging({
       id: '65a160800000000000000005',
       description: 'synthetic description',
-      idCorrelacion: 'synthetic-correlation',
+       idCorrelacion: 'synthetic-correlation',
       previousState: { sensitive: true },
       currentState: { sensitive: false }
     })).toEqual({
       id: '[REDACTED]',
       description: '[REDACTED]',
-      idCorrelacion: 'synthetic-correlation',
+       idCorrelacion: '[REDACTED]',
       previousState: '[REDACTED]',
       currentState: '[REDACTED]'
     });
@@ -111,6 +117,8 @@ describe('HTTP logger sanitization', () => {
       'authorization',
       'token',
       'x-id-acceso',
+      'x-id-consumidor',
+      'x-id-correlacion',
       'consumerid'
     ]));
   });

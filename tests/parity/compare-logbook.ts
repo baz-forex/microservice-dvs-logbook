@@ -26,8 +26,8 @@ async function main(): Promise<void> {
   const nestToken = process.env.PARITY_TOKEN;
   const javaToken = process.env.JAVA_PARITY_TOKEN || javaEnvironment.PARITY_TOKEN;
   const accessId = process.env.PARITY_ACCESS_ID;
-  const consumerId = process.env.PARITY_CONSUMER_ID;
-  if (!nestUrl || !javaToken || !nestToken || !accessId || !consumerId) {
+  const idConsumidor = process.env.PARITY_CONSUMER_ID;
+  if (!nestUrl || !javaToken || !nestToken || !accessId || !idConsumidor) {
     console.log('Logbook parity harness not executed: service URLs and temporary parity credentials are required.');
     return;
   }
@@ -41,8 +41,8 @@ async function main(): Promise<void> {
   const baseHeaders = {
     'content-type': 'application/json',
     'user-agent': process.env.PARITY_USER_AGENT || 'logbook-parity-verification/1.0',
-    consumerId,
-    'x-correlation-id': idCorrelacion,
+    'x-id-consumidor': idConsumidor,
+    'x-id-correlacion': idCorrelacion,
     'x-request-id': idCorrelacion
   };
   const nestHeaders = createAuthHeaders(
@@ -127,7 +127,7 @@ async function request(
     status: response.status,
     body: responseBody,
     latencyMs: Number((performance.now() - started).toFixed(2)),
-    correlationPresent: response.headers.has('x-correlation-id')
+    correlationPresent: response.headers.has('x-id-correlacion')
       || response.headers.has('x-request-id')
   };
 }

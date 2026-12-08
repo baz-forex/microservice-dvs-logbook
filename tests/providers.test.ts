@@ -58,7 +58,11 @@ describe('transversal providers', () => {
     const interceptor = new ResponseInterceptor();
     const context = {
       switchToHttp: () => ({
-        getRequest: () => ({ header: () => key === 'zero' ? 'correlation-zero' : undefined })
+        getRequest: () => ({
+          header: (name: string) => name === 'x-id-correlacion' && key === 'zero'
+            ? 'correlation-zero'
+            : undefined
+        })
       })
     };
 

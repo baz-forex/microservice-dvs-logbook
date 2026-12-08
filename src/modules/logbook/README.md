@@ -13,9 +13,12 @@ respective tasks.
 
 ## Boundary decision
 
-`logbook` owns the audit event model and the contract for
-`MonitoreoClientes.bitacoraPortalDivisas`. It does not own the domain records
-that produce an audit event, nor similarly named collections belonging to
+`logbook` owns the audit event model and the contracts for
+`MonitoreoClientes.bitacoraPortalDivisas` and
+`MonitoreoClientes.operacionesAuditoria`. The first collection stores only
+final historical events; the second stores coordination state, idempotency,
+expiration and transition history. It does not own the domain records that
+produce an audit event, nor similarly named collections belonging to
 `Middleware`, clients, questionnaires, benefits, IAM, or other bounded
 contexts.
 
@@ -42,6 +45,19 @@ explicit owner, contract, and ACL adapter approved by the owning context.
 `logbook` must not perform direct cross-context reads, dual-write, schema
 changes, or ownership changes.
 
+## Persistence split
+
+`LOGBOOK_DB` identifies the `MonitoreoClientes` database. The historical
+collection is configured with `LOGBOOK_COLLECTION` and must point to
+`bitacoraPortalDivisas`; the coordination collection is configured separately
+with `LOGBOOK_COORDINATION_COLLECTION` and must point to
+`operacionesAuditoria`.
+
+`bitacoraPortalDivisas` stores only final audit events. `operacionesAuditoria`
+stores `estadoAuditoria`, `estadoCambio`, idempotency, expiration and the
+append-only `historialTransiciones`. Consumers access both collections only
+through the authorized HTTP contract.
+
 The Java legacy service remains the routing and write owner until the migration
 gates are approved. Rollback is a routing/configuration operation and must not
 require deleting data.
@@ -64,15 +80,36 @@ require deleting data.
 }
 ```
 
-`consumerId` is obtained only from the authorized principal. It authorizes the
+`idConsumidor` is obtained only from the authorized principal. It authorizes the
 request and scopes idempotency; it never replaces `idUsuario` and is not
-returned. `idCorrelacion` is obtained from the request context, so a body value
+returned. The transport headers are only `x-id-consumidor` and
+`x-id-correlacion`; `consumerId`, `x-correlation-id` and their persisted field
+names are historical evidence, not aliases. There is no fallback, dual-write or
+backfill. `idCorrelacion` is obtained from the request context, so a body value
 is rejected. Persistence generates `_id`; a successful response is `201` with
 the generated hexadecimal `id`, inside an envelope with `mensaje`, `folio` and
 `resultado`, without `codigo`. Reusing `claveIdempotencia` for the same
-consumer returns `409` with the
+ `idConsumidor` returns `409` with the
 `409.Portal-Divisas-Configuraciones-Bitacora.409409` code; another authorized
-consumer may reuse the key.
+`idConsumidor` distinto puede reutilizar la clave.
+
+## Transactional coordination TO-BE
+
+The coordination contract adds:
+
+```text
+POST /interno/eventos-de-auditoria/preparar
+POST /interno/eventos-de-auditoria/confirmar
+POST /interno/eventos-de-auditoria/cancelar
+POST /interno/eventos-de-auditoria/reconciliacion
+GET  /interno/eventos-de-auditoria/{claveIdempotencia}
+```
+
+These routes are documented but remain disabled until their security, data,
+concurrency, rollback and cutover gates are approved. They use
+`MonitoreoClientes.operacionesAuditoria` for coordination and
+`MonitoreoClientes.bitacoraPortalDivisas` only for the final historical event.
+The simple registration endpoint keeps its independent legacy semantics.
 
 All logbook error envelopes use
 `<status>.Portal-Divisas-Configuraciones-Bitacora.<status><status>`, `info`,

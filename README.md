@@ -120,8 +120,19 @@ DATABASE_ENGINE=mongodb
 MONGO_URI=mongodb://localhost:27019
 LOGBOOK_DB=MonitoreoClientes
 LOGBOOK_COLLECTION=bitacoraPortalDivisas
+LOGBOOK_COORDINATION_COLLECTION=operacionesAuditoria
 # Solo desarrollo/pruebas; usa identificadores sintéticos, no valores de ambientes reales.
 LOGBOOK_ALLOWED_CONSUMERS=<consumer-id-aprobado>
+```
+
+`LOGBOOK_COLLECTION` identifica la colección histórica de eventos finales y
+`LOGBOOK_COORDINATION_COLLECTION` identifica la colección de reservas,
+idempotencia, estados e historial. Ambas pertenecen a `LOGBOOK_DB`; por ejemplo,
+la configuración anterior representa:
+
+```text
+MonitoreoClientes.bitacoraPortalDivisas
+MonitoreoClientes.operacionesAuditoria
 ```
 
 ### DocumentDB
@@ -142,6 +153,9 @@ Ejemplo mínimo:
 
 ```dotenv
 DATABASE_ENGINE=documentdb
+LOGBOOK_DB=MonitoreoClientes
+LOGBOOK_COLLECTION=bitacoraPortalDivisas
+LOGBOOK_COORDINATION_COLLECTION=operacionesAuditoria
 DOCUMENT_DB_URI=<uri-del-cluster>
 DOCUMENT_DB_DATABASE=<nombre-de-la-base>
 DOCUMENT_DB_CREDENTIALS_SECRET=<secreto-en-secrets-manager>
@@ -187,10 +201,14 @@ MongoDB, DocumentDB ni servicios externos.
 | Área | Configuración o comportamiento |
 | ---- | ------------------------------ |
 | Registro HTTP | Las solicitudes se registran con el formato corporativo de `@gs/logger` y `express-winston`. |
-| Correlación | El middleware conserva o genera un identificador y lo propaga en `x-id-correlacion` y `x-request-id`. |
+| Correlación | El middleware conserva o genera un identificador y lo propaga en `x-id-correlacion` y `x-id-solicitud`. |
 | Envelope de respuesta | El identificador se incluye como `folio` cuando corresponde. |
 | Redacción | Headers, cuerpos y respuestas pasan por un filtro de redacción. |
-| Datos excluidos | No se registran valores de `token`, `x-id-acceso`, `consumerId`, credenciales, llaves, PII ni otros campos sensibles. |
+| Datos excluidos | No se registran valores de `token`, `x-id-acceso`, `x-id-consumidor`, `idConsumidor`, credenciales, llaves, PII ni otros campos sensibles. |
+
+El transporte canónico de Bitácora usa únicamente `x-id-consumidor` y
+`x-id-correlacion`. Los nombres legacy sólo se conservan como evidencia
+histórica: no hay fallback, alias, dual-write ni backfill.
 
 ### Monitoreo corporativo
 
@@ -215,19 +233,19 @@ La ruta base de Bitácora se forma con `MICROSERVICE_PREFIX` y
 ```
 
 Todos los endpoints requieren los headers corporativos existentes y el header
-fijo `consumerId`. La secuencia de seguridad es:
+canónico `x-id-consumidor`. La secuencia de seguridad es:
 
 1. el servicio valida primero la credencial del proxy; una credencial ausente o
-   inválida responde `401` sin leer ni utilizar `consumerId`;
+   inválida responde `401` sin leer ni utilizar `x-id-consumidor`;
 2. valida `x-id-acceso` con `UseEncryptionV2` y el servicio corporativo de
    llaves; si falta, es inválido o la dependencia no está disponible responde
    `401` sin bypass;
-3. después compara de forma exacta `consumerId` contra
+3. después compara de forma exacta `x-id-consumidor` contra
    `LOGBOOK_ALLOWED_CONSUMERS`;
 4. un header ausente o un consumidor no incluido responde `403`, sin ejecutar
    consultas ni escrituras de Bitácora.
 
-La premisa aprobada es que el proxy elimina cualquier `consumerId` enviado por
+La premisa aprobada es que el proxy elimina cualquier `x-id-consumidor` enviado por
 el cliente, autentica al consumidor y reinserta el header confiable. Este
 repositorio consume ese contrato; no configura ni verifica el comportamiento
 del proxy.
@@ -237,6 +255,11 @@ del proxy.
 | POST   | `/interno/eventos-de-auditoria` | Registra un evento de auditoría servicio-a-servicio. |
 | POST   | `/api/bitacora`                 | Consulta eventos por módulo, fechas y usuario.       |
 | GET    | `/api/bitacora/:idBitacora`     | Consulta un evento por identificador.                |
+| POST   | `/interno/eventos-de-auditoria/preparar` | Reserva una auditoría antes del cambio de negocio (TO-BE). |
+| POST   | `/interno/eventos-de-auditoria/confirmar` | Confirma un cambio aplicado (TO-BE). |
+| POST   | `/interno/eventos-de-auditoria/cancelar` | Cancela una reserva sin cambio efectivo (TO-BE). |
+| POST   | `/interno/eventos-de-auditoria/reconciliacion` | Resuelve un resultado incierto o inconsistente (TO-BE). |
+| GET    | `/interno/eventos-de-auditoria/{claveIdempotencia}` | Consulta el estado coordinado (TO-BE). |
 
 ### Registrar un evento
 
@@ -257,6 +280,20 @@ del proxy.
 `action` acepta `CONSULTAR`, `REGISTRAR`, `EDITAR` o `ELIMINAR`. Los campos
 `previousState` y `currentState` son opcionales. La respuesta exitosa contiene
 el identificador del evento registrado.
+
+### Coordinación transaccional TO-BE
+
+Las cinco rutas de coordinación están documentadas, pero permanecen
+deshabilitadas hasta cerrar los gates de seguridad, persistencia, concurrencia,
+datos, rollback y cutover. Todas requieren `token`, `x-id-acceso`,
+`x-id-consumidor` y, opcionalmente, `x-id-correlacion`, `x-id-solicitud` y
+`x-id-traza`.
+
+La coordinación se persiste en
+`MonitoreoClientes.operacionesAuditoria`; el evento histórico final continúa en
+`MonitoreoClientes.bitacoraPortalDivisas`. El registro simple no se convierte
+en coordinación y conserva su comportamiento histórico, incluido `409` para
+una clave repetida.
 
 ### Consultar eventos
 
@@ -285,7 +322,7 @@ Los errores incluyen `codigo`, `mensaje`, `folio`, `info` y `detalle`; sus
 códigos siguen el patrón
 `<status>.Portal-Divisas-Configuraciones-Bitacora.<status><status>`.
 
-### Despliegue y rollback de `consumerId`
+### Despliegue y rollback de `x-id-consumidor`
 
 El despliegue debe realizarse por versión y routing:
 
@@ -293,17 +330,17 @@ El despliegue debe realizarse por versión y routing:
    aprobados en `LOGBOOK_ALLOWED_CONSUMERS`;
 2. desplegar la versión nueva sin modificar datos ni configuración del proxy;
 3. dirigir tráfico de forma gradual y validar operaciones permitidas, rechazos
-   `401/403`, latencia y errores mediante `traceId`/`requestId`, sin registrar
+   `401/403`, latencia y errores mediante `x-id-traza`/`x-id-solicitud`, sin registrar
    identidades;
 4. completar el routing cuando los consumidores previstos usen el contrato.
 
 Se trata como premisa aprobada —no como gate adicional de este repositorio— que
-el proxy elimina cualquier `consumerId` entrante y lo reinserta después de
+el proxy elimina cualquier `x-id-consumidor` entrante y lo reinserta después de
 autenticar. Un aumento inesperado de `401/403`, errores, latencia o pérdida de
 paridad es criterio para regresar el routing o la versión del servicio.
 
 El rollback no revierte datos: los eventos ya persistidos se conservan, no se
-ejecuta backfill y no se borra ni modifica
+ejecuta backfill, dual-write ni fallback y no se borra ni modifica
 `MonitoreoClientes.bitacoraPortalDivisas`. La versión anterior puede ignorar el
 header adicional.
 
