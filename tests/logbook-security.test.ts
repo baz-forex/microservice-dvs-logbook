@@ -73,19 +73,30 @@ describe('logbook consumer security boundary', () => {
     expect(authorization.authorize).toHaveBeenCalledWith({ candidateIdConsumidor: undefined });
   });
 
-  it('declares proxy authentication, access validation and consumer authorization per handler', () => {
+  it('applies proxy authentication before access validation and consumer authorization on every route', () => {
     const handlers = [
       LogbookController.prototype.registerAuditEvent,
       LogbookController.prototype.queryAuditEvents,
-      LogbookController.prototype.getAuditEvent
+      LogbookController.prototype.getAuditEvent,
+      LogbookController.prototype.prepareAudit,
+      LogbookController.prototype.confirmAudit,
+      LogbookController.prototype.cancelAudit,
+      LogbookController.prototype.getAuditCoordination,
+      LogbookController.prototype.reconcileAudit
     ] as const;
 
+    expect(Reflect.getMetadata('__guards__', LogbookController)).toEqual([ProxyAuthGuard]);
+
     for (const handler of handlers) {
-      expect(Reflect.getMetadata('__guards__', handler)).toEqual([
+      const handlerGuards = Reflect.getMetadata('__guards__', handler);
+      expect(handlerGuards).toEqual([
         KeysGuard,
-        ProxyAuthGuard,
         AuditConsumerGuard
       ]);
+      expect([
+        ...Reflect.getMetadata('__guards__', LogbookController),
+        ...handlerGuards
+      ]).toEqual([ProxyAuthGuard, KeysGuard, AuditConsumerGuard]);
       expect(Reflect.getMetadata('decryptionClass', handler)).toBeNull();
       expect(Reflect.getMetadata('encryptionClass', handler)).toBeNull();
     }

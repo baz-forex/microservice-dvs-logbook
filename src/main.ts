@@ -22,8 +22,8 @@ export async function createApplication(options: AppModuleOptions = {}) {
   const app = await NestFactory.create(
     options.securityOverrides?.length ? createAppModule(options) : AppModule,
     {
-    rawBody: true,
-    }
+      rawBody: true,
+    },
   );
   app.useLogger(new RedactingLogger(app.get(WINSTON_MODULE_NEST_PROVIDER)));
   app.use(correlationMiddleware);
@@ -57,6 +57,7 @@ export async function createApplication(options: AppModuleOptions = {}) {
       "proxy-access",
     )
     .build();
+
   const swaggerPath = `${config.microservicePath.replace(/^\/+/, "")}/swagger`;
   SwaggerModule.setup(
     swaggerPath,
