@@ -22,21 +22,21 @@ export interface AuditEventDocument {
   readonly apellidoMaterno?: string;
   readonly tipoAccion: AuditAction;
   readonly descripcionAccion: string;
-  readonly consumerId?: string;
+  readonly idConsumidor: string;
   readonly claveIdempotencia?: string;
-  readonly correlationId?: string;
+  readonly idCorrelacion?: string;
   readonly datosAnteriores?: AuditDocument;
   readonly datosActuales?: AuditDocument;
 }
 
 export type AuditEventInsertDocument = Omit<AuditEventDocument, '_id'> & {
-  readonly consumerId: string;
+  readonly idConsumidor: string;
   readonly claveIdempotencia: string;
 };
 
 export function toAuditEventDocument(
   event: AuditEvent,
-  context: { readonly consumerId: string }
+  context: { readonly idConsumidor: string }
 ): AuditEventInsertDocument {
   if (!event.idempotencyKey) throw new Error('Audit event idempotency key is required');
   return {
@@ -47,15 +47,16 @@ export function toAuditEventDocument(
     ...(event.identity.maternalSurname === undefined ? {} : { apellidoMaterno: event.identity.maternalSurname }),
     tipoAccion: event.action,
     descripcionAccion: event.description,
-    consumerId: context.consumerId,
+    idConsumidor: context.idConsumidor,
     claveIdempotencia: event.idempotencyKey,
-    ...(event.correlationId === undefined ? {} : { correlationId: event.correlationId }),
+    ...(event.idCorrelacion === undefined ? {} : { idCorrelacion: event.idCorrelacion }),
     ...(event.previousState === undefined ? {} : { datosAnteriores: copyDocument(event.previousState) }),
     ...(event.currentState === undefined ? {} : { datosActuales: copyDocument(event.currentState) })
   };
 }
 
 export function fromAuditEventDocument(document: Readonly<Record<string, unknown>>): AuditEvent {
+  requiredString(document.idConsumidor, 'idConsumidor');
   const firstName = optionalString(document.nombre);
   const paternalSurname = optionalString(document.apellidoPaterno);
   const maternalSurname = optionalString(document.apellidoMaterno);
@@ -70,7 +71,7 @@ export function fromAuditEventDocument(document: Readonly<Record<string, unknown
     throw new Error('Invalid persisted audit action');
   }
 
-  const correlationId = optionalString(document.correlationId);
+  const idCorrelacion = optionalString(document.idCorrelacion);
   const previousState = optionalDocument(document.datosAnteriores, 'datosAnteriores');
   const currentState = optionalDocument(document.datosActuales, 'datosActuales');
 
@@ -83,7 +84,7 @@ export function fromAuditEventDocument(document: Readonly<Record<string, unknown
     ...(typeof document.claveIdempotencia === 'string'
       ? { idempotencyKey: document.claveIdempotencia }
       : {}),
-    ...(correlationId === undefined ? {} : { correlationId }),
+    ...(idCorrelacion === undefined ? {} : { idCorrelacion }),
     ...(previousState === undefined ? {} : { previousState }),
     ...(currentState === undefined ? {} : { currentState })
   });

@@ -45,15 +45,15 @@ acción.
 - **THEN** el sistema SHALL aceptar y persistir el documento sin exigir una lista fija de propiedades
 
 ### Requirement: Generar correlación e identificador del evento
-El sistema SHALL obtener automáticamente `correlationId` del contexto de la
+El sistema SHALL obtener automáticamente `idCorrelacion` del contexto de la
 solicitud y SHALL generar el identificador primario al persistir el evento.
 
 #### Scenario: Registro sin correlación en el body
-- **WHEN** un consumidor autorizado envía un payload válido sin `correlationId`
+- **WHEN** un consumidor autorizado envía un payload válido sin `idCorrelacion`
 - **THEN** el evento SHALL conservar la correlación del contexto de la solicitud y la respuesta SHALL devolver HTTP 201 con el identificador generado
 
 #### Scenario: Correlación enviada por el consumidor
-- **WHEN** el payload contiene `correlationId`
+- **WHEN** el payload contiene `idCorrelacion`
 - **THEN** el sistema SHALL rechazar la propiedad no permitida con HTTP 400
 
 #### Scenario: Identificador primario no enviado

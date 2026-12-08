@@ -38,10 +38,10 @@ describeMongo('logbook MongoDB integration', () => {
       action: 'REGISTRAR',
       description: 'Synthetic local MongoDB verification',
       idempotencyKey: 'synthetic-local-idempotency',
-      correlationId: 'synthetic-local-correlation',
+      idCorrelacion: 'synthetic-local-correlation',
       currentState: { active: true }
     });
-    const context = { consumerId: 'synthetic-local-consumer' };
+    const context = { idConsumidor: 'synthetic-local-consumer' };
 
     const id = await persistence.register(event, context);
     const stored = await persistence.findById(id);
@@ -50,7 +50,7 @@ describeMongo('logbook MongoDB integration', () => {
     expect(id).toMatch(/^[0-9a-f]{24}$/u);
     expect(stored).toMatchObject({
       moduleId: 'TEF/DIVISAS',
-      correlationId: 'synthetic-local-correlation'
+      idCorrelacion: 'synthetic-local-correlation'
     });
     expect(filtered).toHaveLength(1);
     await expect(persistence.register(event, context)).rejects.toBeInstanceOf(DuplicateAuditEventError);

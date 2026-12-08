@@ -62,13 +62,13 @@ describe('HTTP logger sanitization', () => {
     expect(sanitizeForLogging({
       id: '65a160800000000000000005',
       description: 'synthetic description',
-      correlationId: 'synthetic-correlation',
+      idCorrelacion: 'synthetic-correlation',
       previousState: { sensitive: true },
       currentState: { sensitive: false }
     })).toEqual({
       id: '[REDACTED]',
       description: '[REDACTED]',
-      correlationId: 'synthetic-correlation',
+      idCorrelacion: 'synthetic-correlation',
       previousState: '[REDACTED]',
       currentState: '[REDACTED]'
     });

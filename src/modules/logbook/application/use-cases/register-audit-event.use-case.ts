@@ -20,12 +20,12 @@ import {
 
 export interface RegisterAuditEventCommand {
   readonly idempotencyKey: string;
-  readonly consumerId: string;
+  readonly idConsumidor: string;
   readonly moduleId: string;
   readonly identityContext: AuditIdentityContext;
   readonly action: AuditAction;
   readonly description: string;
-  readonly correlationId: string;
+  readonly idCorrelacion: string;
   readonly previousState?: AuditDocument;
   readonly currentState?: AuditDocument;
 }
@@ -39,19 +39,19 @@ export class RegisterAuditEventUseCase {
   ) {}
 
   async execute(command: RegisterAuditEventCommand, operation: string): Promise<AuditRegistrationResult> {
-    const consumerId = command.consumerId;
-    if (!consumerId) throw new InvalidAuditEventError('consumerId is required');
+    const idConsumidor = command.idConsumidor;
+    if (!idConsumidor) throw new InvalidAuditEventError('idConsumidor is required');
 
     this.logger.info('audit.registration.started', {
       operation,
       command: {
         idempotencyKey: '[REDACTED]',
-        consumerId: '[REDACTED]',
+        idConsumidor: '[REDACTED]',
         moduleId: command.moduleId,
         identityContext: '[REDACTED]',
         action: command.action,
         description: '[REDACTED]',
-        correlationId: '[REDACTED]',
+        idCorrelacion: '[REDACTED]',
         previousStatePresent: command.previousState !== undefined,
         currentStatePresent: command.currentState !== undefined
       }
@@ -78,7 +78,7 @@ export class RegisterAuditEventUseCase {
       action: command.action,
       description: command.description,
       idempotencyKey: command.idempotencyKey,
-      correlationId: command.correlationId,
+      idCorrelacion: command.idCorrelacion,
       ...(command.previousState === undefined ? {} : { previousState: command.previousState }),
       ...(command.currentState === undefined ? {} : { currentState: command.currentState })
     });
@@ -90,7 +90,7 @@ export class RegisterAuditEventUseCase {
         identity: '[REDACTED]',
         action: event.action,
         description: '[REDACTED]',
-        correlationId: event.correlationId === undefined ? undefined : '[REDACTED]',
+        idCorrelacion: event.idCorrelacion === undefined ? undefined : '[REDACTED]',
         previousStatePresent: event.previousState !== undefined,
         currentStatePresent: event.currentState !== undefined
       }
@@ -99,7 +99,7 @@ export class RegisterAuditEventUseCase {
     try {
       const auditId = await this.registerWithPolicy(
         event,
-        consumerId,
+        idConsumidor,
         operation,
         decision.timeoutMs,
         decision.maxAttempts
@@ -123,7 +123,7 @@ export class RegisterAuditEventUseCase {
 
   private async registerWithPolicy(
     event: AuditEvent,
-    consumerId: string,
+    idConsumidor: string,
     operation: string,
     timeoutMs: number,
     maxAttempts: number
@@ -139,7 +139,7 @@ export class RegisterAuditEventUseCase {
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       try {
         return await withTimeout(
-          () => this.registration.register(event, { consumerId }),
+          () => this.registration.register(event, { idConsumidor }),
           timeoutMs
         );
       } catch (error) {

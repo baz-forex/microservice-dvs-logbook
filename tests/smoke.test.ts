@@ -12,22 +12,21 @@ describe('Logbook baseline smoke', () => {
   });
 
   it('keeps the response envelope flat', () => {
-    expect(response('OK', [{ id: 'synthetic-id' }])).toMatchObject({
-      codigo: '200.Portal-Divisas.200',
-      resultado: [{ id: 'synthetic-id' }]
-    });
+    const value = response('OK', [{ id: 'synthetic-id' }]);
+    expect(value).toMatchObject({ resultado: [{ id: 'synthetic-id' }] });
+    expect(value).not.toHaveProperty('codigo');
   });
 
   it('redacts sensitive headers from structured logs', () => {
     const value = sanitizeForLogging({
       token: 'synthetic-token',
       password: 'synthetic-password',
-      correlationId: 'c-1'
+      idCorrelacion: 'c-1'
     });
     expect(value).toEqual({
       token: '[REDACTED]',
       password: '[REDACTED]',
-      correlationId: 'c-1'
+      idCorrelacion: 'c-1'
     });
   });
 });

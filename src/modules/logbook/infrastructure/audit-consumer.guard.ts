@@ -22,7 +22,7 @@ export class AuditConsumerGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuditRequest>();
     try {
       const principal = await this.authorization.authorize({
-        candidateConsumerId: request.header('consumerId')
+        candidateIdConsumidor: request.header('x-id-consumidor')
       });
       request.auditPrincipal = principal;
       request[AUDIT_PRINCIPAL_REQUEST_KEY] = principal;
@@ -42,8 +42,8 @@ export class CorporateAuditConsumerAuthorization implements AuditConsumerAuthori
   }
 
   async authorize(context: AuditAuthorizationContext): Promise<AuditConsumerPrincipal> {
-    const consumerId = context.candidateConsumerId;
-    if (consumerId && this.allowedConsumers.has(consumerId)) return { consumerId };
+    const idConsumidor = context.candidateIdConsumidor;
+    if (idConsumidor && this.allowedConsumers.has(idConsumidor)) return { idConsumidor };
     throw new ForbiddenException('Acceso denegado.');
   }
 }

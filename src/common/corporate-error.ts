@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
+import { PORTAL_DIVISAS_LOGBOOK_PREFIX } from './response';
 
-export const CORPORATE_UNAUTHORIZED_CODE = '401.Portal-Divisas.401';
+export const CORPORATE_UNAUTHORIZED_CODE = `401.${PORTAL_DIVISAS_LOGBOOK_PREFIX}.401401`;
 export const CORPORATE_UNAUTHORIZED_MESSAGE = 'No estás autorizado, favor de validar.';
 export const CORPORATE_UNAUTHORIZED_INFO =
   `https://baz-developer.bancoazteca.com.mx/info#${CORPORATE_UNAUTHORIZED_CODE}`;

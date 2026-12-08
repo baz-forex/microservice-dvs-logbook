@@ -25,7 +25,7 @@ contenido de comunicaciones corporativas.
 | `POST /interno/eventos-de-auditoria` | No por defecto | Requiere autorización separada; no se permite dual-write |
 | Copia local de `catalogs` | No | No es una capability runtime ni participa en shadow |
 
-Toda solicitud elegible debe conservar `x-correlation-id`/`x-request-id`,
+Toda solicitud elegible debe conservar `x-id-correlacion`/`x-request-id`,
 operación, ruta, status y latencia. Los cuerpos, credenciales, headers
 sensibles y PII no se copian al dashboard. Una divergencia de status, envelope,
 orden, correlación, error, duplicidad o PII detiene el avance, salvo una
@@ -54,7 +54,7 @@ autogenerado; por ese cambio no existe un registro compartido local autorizado
 para comparar resultados, ordenamiento y filtros.
 
 Se identificó una divergencia de correlación: Nest devuelve
-`x-correlation-id`/`x-request-id` y Java legacy no los devuelve. El harness la
+`x-id-correlacion`/`x-request-id` y Java legacy no los devuelve. El harness la
 reporta como `correlation-presence` y conserva la diferencia cruda. El
 solicitante aprobó explícitamente administrarla como diferencia legacy de la
 migración NestJS; cuando se usa
@@ -71,6 +71,23 @@ sustituye la evidencia de shadow, cutover ni rollback.
   la comparación de resultados no vacíos, porque Java legacy usaba timestamps
   como PK y NestJS usa `ObjectId` autogenerado. No se autoriza convertir,
   backfillear ni mezclar documentos por inferencia.
+
+### 7.2.1 Estrategia de pruebas de contrato
+
+Antes de habilitar shadow o cutover debe ejecutarse la matriz CT-01 a CT-14 de
+`docs/siex-bitacora-audit-technical-functional-spec.md` y su representación
+`x-contract-test-strategy` en el OpenAPI. Las pruebas locales usan datos
+sintéticos, reloj controlado, inyección determinista de timeout y colecciones
+temporales; las pruebas del endpoint actual se comparan contra Java y Bruno.
+Los endpoints internos nuevos se validan contra sus oráculos TO-BE y no se
+declaran paridad Java porque no existen en el servicio legacy.
+
+El reporte de contrato debe conservar sólo `scenarioId`, servicio, ruta,
+status, código, resultado normalizado, latencia, correlación y diferencias
+clasificadas. El gate falla ante duplicidad, bypass de autorización, secreto o
+PII en logs, divergencia no aprobada, acceso a colección productiva o escritura
+fuera del alcance. La ausencia de la colección Bruno se reporta como
+`blocked-by-fixture`, nunca como aprobación.
 
 ## 7.3 Cutover y rollback
 
@@ -98,10 +115,12 @@ El cutover de Logbook solo puede iniciar cuando:
 
 1. la paridad autenticada no tenga divergencias no clasificadas ni excepciones
    sin aprobación;
-2. el shadow y cutover cumplan los umbrales aprobados;
-3. el rollback se haya probado por routing/configuración;
-4. no existan consumidores ni referencias activas de Logbook pendientes;
-5. las aprobaciones y la ventana de rollback estén registradas.
+2. la matriz de pruebas de contrato esté completa y no tenga fallas de
+   seguridad, redacción, duplicidad o reconciliación;
+3. el shadow y cutover cumplan los umbrales aprobados;
+4. el rollback se haya probado por routing/configuración;
+5. no existan consumidores ni referencias activas de Logbook pendientes;
+6. las aprobaciones y la ventana de rollback estén registradas.
 
 La eliminación de la copia local de `catalogs` no requiere cutover de Catálogos:
 solo requiere demostrar que no existen dependencias runtime locales y que

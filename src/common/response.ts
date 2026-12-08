@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { ErrorCode } from './errors';
 
+export const PORTAL_DIVISAS_LOGBOOK_PREFIX = 'Portal-Divisas-Configuraciones-Bitacora';
+
 const messages: Record<string, string> = {
   OK: 'Operación exitosa.',
   SIN_RESULTADOS: 'No existe información.',
@@ -13,15 +15,26 @@ const messages: Record<string, string> = {
 };
 
 export interface ApiResponse<T = unknown> {
-  codigo: string;
+  codigo?: string;
   mensaje: string;
   folio: string;
   info?: string;
-  detalles?: string[];
+  detalle?: string[];
   resultado?: T;
 }
 
-export function response<T>(code: 'OK' | ErrorCode, result?: T, details?: string[], folio: string = randomUUID()): ApiResponse<T> {
+export function response<T>(code: 'OK', result?: T, details?: string[], folio?: string): ApiResponse<T>;
+export function response<T>(code: ErrorCode, result?: T, details?: string[], folio?: string): ApiResponse<T> & {
+  codigo: string;
+  info: string;
+  detalle?: string[];
+};
+export function response<T>(
+  code: 'OK' | ErrorCode,
+  result?: T,
+  details?: string[],
+  folio: string = randomUUID()
+): ApiResponse<T> {
   const status = code === 'OK' ? 200
     : code === 'NO_AUTORIZADO' ? 401
       : code === 'NO_PERMITIDO' ? 403
@@ -31,12 +44,15 @@ export function response<T>(code: 'OK' | ErrorCode, result?: T, details?: string
               : code === 'SERVICIO_NO_DISPONIBLE' ? 503
                 : 500;
   const output: ApiResponse<T> = {
-    codigo: `${status}.Portal-Divisas.${status}`,
     mensaje: messages[code] ?? 'Error no especificado.',
     folio
   };
-  if (code !== 'OK') output.info = `https://baz-developer.bancoazteca.com.mx/info#${status}.Portal-Divisas.${status}`;
-  if (details?.length) output.detalles = details;
+  if (code !== 'OK') {
+    const contractCode = `${status}.${PORTAL_DIVISAS_LOGBOOK_PREFIX}.${status}${status}`;
+    output.codigo = contractCode;
+    output.info = `https://baz-developer.bancoazteca.com.mx/info#${contractCode}`;
+  }
+  if (details?.length) output.detalle = details;
   if (result !== undefined) output.resultado = result;
   return output;
 }

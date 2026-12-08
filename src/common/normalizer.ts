@@ -1,4 +1,4 @@
-const ignored = new Set(['folio', 'timestamp', 'createdAt', 'updatedAt', 'idBitacoraAlta', 'correlationId', 'requestId', 'traceId']);
+const ignored = new Set(['folio', 'timestamp', 'createdAt', 'updatedAt', 'idBitacoraAlta', 'idConsumidor', 'idCorrelacion', 'requestId', 'traceId']);
 
 export function normalizeForParity(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalizeForParity);

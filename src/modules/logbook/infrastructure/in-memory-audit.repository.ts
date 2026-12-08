@@ -12,7 +12,7 @@ export class InMemoryAuditEventPersistenceAdapter implements AuditEventPersisten
   async register(event: AuditEvent, context: AuditRegistrationContext): Promise<string> {
     const idempotencyKey = event.idempotencyKey;
     if (!idempotencyKey) throw new Error('Audit event idempotency key is required');
-    const key = `${context.consumerId}\u0000${idempotencyKey}`;
+    const key = `${context.idConsumidor}\u0000${idempotencyKey}`;
     if (this.idempotencyKeys.has(key)) throw new DuplicateAuditEventError();
     const id = new ObjectId().toHexString();
     const persistedEvent = event.withId(id);

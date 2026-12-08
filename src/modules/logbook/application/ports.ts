@@ -9,7 +9,7 @@ export interface AuditEventRegistrationPort {
 }
 
 export interface AuditRegistrationContext {
-  readonly consumerId: string;
+  readonly idConsumidor: string;
 }
 
 export interface AuditEventFilter {
@@ -39,11 +39,11 @@ export interface AuditIdentityContext {
 }
 
 export interface AuditConsumerPrincipal {
-  readonly consumerId: string;
+  readonly idConsumidor: string;
 }
 
 export interface AuditAuthorizationContext {
-  readonly candidateConsumerId: string | undefined;
+  readonly candidateIdConsumidor: string | undefined;
 }
 
 export interface AuditConsumerAuthorizationPort {

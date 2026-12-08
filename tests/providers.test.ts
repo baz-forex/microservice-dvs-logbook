@@ -74,7 +74,22 @@ describe('transversal providers', () => {
 
   it('does not nest an existing Portal-Divisas envelope', async () => {
     const existing = {
-      codigo: '200.Portal-Divisas.200',
+      mensaje: 'Operación exitosa.',
+      folio: 'existing-folio',
+      resultado: { id: 'USD' }
+    };
+    const context = {
+      switchToHttp: () => ({ getRequest: () => ({ header: () => undefined }) })
+    };
+
+    await expect(firstValueFrom(new ResponseInterceptor().intercept(
+      context as never,
+      { handle: () => of(existing) }
+    ))).resolves.toBe(existing);
+  });
+
+  it('does not nest an existing successful envelope without codigo', async () => {
+    const existing = {
       mensaje: 'Operación exitosa.',
       folio: 'existing-folio',
       resultado: { id: 'USD' }

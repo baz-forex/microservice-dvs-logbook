@@ -187,7 +187,7 @@ MongoDB, DocumentDB ni servicios externos.
 | Área | Configuración o comportamiento |
 | ---- | ------------------------------ |
 | Registro HTTP | Las solicitudes se registran con el formato corporativo de `@gs/logger` y `express-winston`. |
-| Correlación | El middleware conserva o genera un identificador y lo propaga en `x-correlation-id` y `x-request-id`. |
+| Correlación | El middleware conserva o genera un identificador y lo propaga en `x-id-correlacion` y `x-request-id`. |
 | Envelope de respuesta | El identificador se incluye como `folio` cuando corresponde. |
 | Redacción | Headers, cuerpos y respuestas pasan por un filtro de redacción. |
 | Datos excluidos | No se registran valores de `token`, `x-id-acceso`, `consumerId`, credenciales, llaves, PII ni otros campos sensibles. |
@@ -250,7 +250,7 @@ del proxy.
   "description": "Registro de evento de auditoría",
   "previousState": {},
   "currentState": {},
-  "correlationId": "correlation-0001"
+  "idCorrelacion": "correlation-0001"
 }
 ```
 
@@ -278,8 +278,12 @@ opcionales.
 
 `GET /api/bitacora/:idBitacora`
 
-Las respuestas conservan el envelope de `Portal-Divisas`:
-`codigo`, `mensaje`, `folio`, `info` y `detalles`.
+Las respuestas conservan el envelope de
+`Portal-Divisas-Configuraciones-Bitacora`. Las respuestas `2xx` contienen
+`mensaje`, `folio` y `resultado` cuando corresponde, y omiten `codigo`.
+Los errores incluyen `codigo`, `mensaje`, `folio`, `info` y `detalle`; sus
+códigos siguen el patrón
+`<status>.Portal-Divisas-Configuraciones-Bitacora.<status><status>`.
 
 ### Despliegue y rollback de `consumerId`
 

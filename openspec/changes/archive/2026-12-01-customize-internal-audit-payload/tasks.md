@@ -3,8 +3,8 @@
 ## 1. Contrato de presentación
 
 - [x] 1.1 Actualizar el DTO del registro interno para aceptar `claveIdempotencia`, `idUsuario`, `idModulo`, `tipoAccion`, `descripcion`, los campos de identidad opcionales y `datosAnteriores`/`datosActuales`; verificar con la suite de validación que los campos obligatorios, límites y acciones permitidas se apliquen.
-- [x] 1.2 Excluir `id`, `correlationId` y todos los nombres legacy del DTO, y actualizar la documentación Swagger del endpoint; verificar que `ValidationPipe` rechace propiedades desconocidas con HTTP 400.
-- [x] 1.3 Mapear el payload externo al comando interno en el controlador, tomar `consumerId` sólo del principal autorizado y obtener `correlationId` mediante `correlator.getId()`; verificar con pruebas HTTP que `idUsuario` no sea reemplazado por `consumerId` y que la correlación del contexto se persista.
+- [x] 1.2 Excluir `id`, `idCorrelacion` y todos los nombres legacy del DTO, y actualizar la documentación Swagger del endpoint; verificar que `ValidationPipe` rechace propiedades desconocidas con HTTP 400.
+- [x] 1.3 Mapear el payload externo al comando interno en el controlador, tomar `consumerId` sólo del principal autorizado y obtener `idCorrelacion` mediante `correlator.getId()`; verificar con pruebas HTTP que `idUsuario` no sea reemplazado por `consumerId` y que la correlación del contexto se persista.
 
 ## 2. Dominio y aplicación
 
@@ -27,7 +27,7 @@
 
 ## 5. Integración y regresión
 
-- [x] 5.1 Actualizar las pruebas HTTP del endpoint para cubrir 201 con `_id` generado, correlación automática, nombres funcionales, documentos, rechazo de campos legacy y 400 por `correlationId` enviado; verificar envelope y códigos `Portal-Divisas`.
+- [x] 5.1 Actualizar las pruebas HTTP del endpoint para cubrir 201 con `_id` generado, correlación automática, nombres funcionales, documentos, rechazo de campos legacy y 400 por `idCorrelacion` enviado; verificar envelope y códigos `Portal-Divisas`.
 - [x] 5.2 Agregar pruebas HTTP de idempotencia para 409 con la misma combinación `consumerId + claveIdempotencia` y 201 con la misma clave para consumidores distintos; verificar que no existan escrituras duplicadas en el primer caso.
 - [x] 5.3 Ejecutar `pnpm lint`, `pnpm architecture` y `pnpm test`; verificar validación de dependencias, límites de arquitectura y regresión de consultas de Bitácora y del módulo `catalogs`.
 - [x] 5.4 Validar el índice y la inserción generada contra los engines configurados de MongoDB y DocumentDB, sin modificar datos históricos; verificar evidencia de compatibilidad o abrir un gate antes del despliegue.

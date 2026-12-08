@@ -23,9 +23,9 @@ function hostFor(exception: unknown) {
 
 describe('Portal-Divisas exception boundary', () => {
   it.each([
-    [new UnauthorizedException(), 401, '401.Portal-Divisas.401'],
-    [new ForbiddenException(), 403, '403.Portal-Divisas.403'],
-    [new NotFoundException(), 404, '404.Portal-Divisas.404']
+    [new UnauthorizedException(), 401, '401.Portal-Divisas-Configuraciones-Bitacora.401401'],
+    [new ForbiddenException(), 403, '403.Portal-Divisas-Configuraciones-Bitacora.403403'],
+    [new NotFoundException(), 404, '404.Portal-Divisas-Configuraciones-Bitacora.404404']
   ])('preserves HTTP %s and the corresponding contract code', (exception, status, code) => {
     const response = hostFor(exception);
 
@@ -45,9 +45,9 @@ describe('Portal-Divisas exception boundary', () => {
     const response = hostFor(exception);
 
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
-      codigo: '400.Portal-Divisas.400',
+      codigo: '400.Portal-Divisas-Configuraciones-Bitacora.400400',
       mensaje: 'Petición no válida.',
-      detalles: ['activo: must be a boolean', 'unexpected: property unexpected should not exist']
+      detalle: ['activo: must be a boolean', 'unexpected: property unexpected should not exist']
     }));
   });
 
@@ -71,9 +71,9 @@ describe('Portal-Divisas exception boundary', () => {
 
     expect(response.status).toHaveBeenCalledWith(401);
     expect(body).toMatchObject({
-      codigo: '401.Portal-Divisas.401',
+      codigo: '401.Portal-Divisas-Configuraciones-Bitacora.401401',
       mensaje: 'No estás autorizado, favor de validar.',
-      info: 'https://baz-developer.bancoazteca.com.mx/info#401.Portal-Divisas.401',
+      info: 'https://baz-developer.bancoazteca.com.mx/info#401.Portal-Divisas-Configuraciones-Bitacora.401401',
       detalle: ['Ocurrió un error al consultar las llaves.']
     });
     expect(body.folio).toMatch(/^[a-f0-9]{24}$/);
@@ -110,7 +110,7 @@ describe('Portal-Divisas exception boundary', () => {
 
     expect(response.status).toHaveBeenCalledWith(401);
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
-      codigo: '401.Portal-Divisas.401',
+      codigo: '401.Portal-Divisas-Configuraciones-Bitacora.401401',
       detalle: [detail]
     }));
     expect(response.setHeader).toHaveBeenCalledWith('x-detalle', detail);
@@ -121,8 +121,8 @@ describe('Portal-Divisas exception boundary', () => {
 
     expect(response.status).toHaveBeenCalledWith(500);
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
-      codigo: '500.Portal-Divisas.500',
-      detalles: ['Error no controlado.']
+      codigo: '500.Portal-Divisas-Configuraciones-Bitacora.500500',
+      detalle: ['Error no controlado.']
     }));
   });
 });

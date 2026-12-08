@@ -20,17 +20,17 @@ describe('logbook consumer security boundary', () => {
       header: vi.fn(() => 'synthetic-logbook-consumer')
     };
     const authorization = {
-      authorize: vi.fn(async () => ({ consumerId: 'synthetic-logbook-consumer' }))
+      authorize: vi.fn(async () => ({ idConsumidor: 'synthetic-logbook-consumer' }))
     };
     const guard = new AuditConsumerGuard(authorization);
 
     await expect(guard.canActivate(createContext(request))).resolves.toBe(true);
 
     expect(authorization.authorize).toHaveBeenCalledWith({
-      candidateConsumerId: 'synthetic-logbook-consumer'
+        candidateIdConsumidor: 'synthetic-logbook-consumer'
     });
     expect(request).toMatchObject({
-      auditPrincipal: { consumerId: 'synthetic-logbook-consumer' }
+      auditPrincipal: { idConsumidor: 'synthetic-logbook-consumer' }
     });
   });
 
@@ -82,21 +82,21 @@ describe('corporate audit consumer authorization', () => {
 
   it('builds the technical principal for an allowed consumer', async () => {
     await expect(authorization.authorize({
-      candidateConsumerId: 'synthetic-logbook-consumer'
+      candidateIdConsumidor: 'synthetic-logbook-consumer'
     })).resolves.toEqual({
-      consumerId: 'synthetic-logbook-consumer'
+      idConsumidor: 'synthetic-logbook-consumer'
     });
   });
 
   it('rejects a missing consumer header', async () => {
     await expect(authorization.authorize({
-      candidateConsumerId: undefined
+      candidateIdConsumidor: undefined
     })).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('rejects a consumer that is not in the allowlist', async () => {
     await expect(authorization.authorize({
-      candidateConsumerId: 'synthetic-unregistered-consumer'
+      candidateIdConsumidor: 'synthetic-unregistered-consumer'
     })).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
