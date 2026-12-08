@@ -83,8 +83,8 @@ export class AuditEvent {
     this.idCorrelacion = properties.idCorrelacion === undefined
       ? undefined
       : validateText(properties.idCorrelacion, 'idCorrelacion', AUDIT_LIMITS.identifier, false);
-    this.previousState = validateDocument(properties.previousState, 'previousState');
-    this.currentState = validateDocument(properties.currentState, 'currentState');
+    this.previousState = validateAuditDocument(properties.previousState, 'previousState');
+    this.currentState = validateAuditDocument(properties.currentState, 'currentState');
 
     Object.freeze(this);
   }
@@ -169,7 +169,7 @@ function validateText(value: string, field: string, maxLength: number, allowEmpt
   return normalized;
 }
 
-function validateDocument(document: AuditDocument | undefined, field: string): AuditDocument | undefined {
+export function validateAuditDocument(document: AuditDocument | undefined, field = 'document'): AuditDocument | undefined {
   if (document === undefined) return undefined;
   if (!document || typeof document !== 'object' || Array.isArray(document)) {
     throw new InvalidAuditEventError(`${field} must be an object`);
@@ -229,6 +229,7 @@ function cloneValue(value: AuditValue, field: string, depth: number, seen: WeakS
       key.length > AUDIT_LIMITS.documentKey ||
       key.startsWith('$') ||
       key.includes('.') ||
+      /authorization|password|passwd|secret|token|credential|private.?key|jwt|cookie|session|api.?key|email|phone|telephone|address|ssn|curp|rfc|clabe|iban|card|cvv|account|balance|monto|saldo/iu.test(key) ||
       /[\u0000-\u001F\u007F]/u.test(key)
     ) {
       throw new InvalidAuditEventError(`${field} contains an invalid key`);

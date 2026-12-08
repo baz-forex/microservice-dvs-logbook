@@ -127,7 +127,7 @@ describe('Logbook HTTP smoke', () => {
     });
     expect(created.body).not.toHaveProperty('codigo');
     expect(created.headers['x-id-correlacion']).toBe('synthetic-correlation-1');
-    expect(created.headers['x-request-id']).toBe('synthetic-correlation-1');
+    expect(created.headers['x-id-solicitud']).toBe('synthetic-correlation-1');
     expect(created.headers['x-correlation-id']).toBeUndefined();
     const createdId = created.body.resultado.id;
 

@@ -33,10 +33,12 @@ cutover, dual-write, backfill ni retiro de `catalogs`.
 ## Estado canónico de la migración de identificadores
 
 El contrato ejecutable nuevo acepta únicamente `x-id-consumidor` y
-`x-id-correlacion`; sus campos técnicos de persistencia son `idConsumidor` e
-`idCorrelacion`. Los nombres `consumerId`, `x-correlation-id` y
-`correlationId` se conservan únicamente en las secciones que citan evidencia
-histórica. No existe fallback, alias de transporte, dual-write ni backfill.
+`x-id-correlacion` como identidad y correlación; `x-id-solicitud` y
+`x-id-traza` son headers opcionales de diagnóstico. Sus campos técnicos de
+persistencia son `idConsumidor` e `idCorrelacion`. Los nombres `consumerId`,
+`x-correlation-id`, `x-request-id`, `x-trace-id` y `correlationId` se conservan
+únicamente en las secciones que citan evidencia histórica. No existe fallback,
+alias de transporte, dual-write ni backfill.
 Los documentos históricos sin campos canónicos quedan fuera de las consultas
 nuevas y no se transforman.
 
@@ -87,7 +89,7 @@ rollback.
 |---|---|---|
 | Endpoints | Secciones 2.1, 2.5 y 2.6 | Métodos, rutas, casing, owner y estado vigente/propuesto están clasificados |
 | Modelos | Secciones 2.1, 2.5 y YAML `definitions` | Requests, eventos, respuestas y envelope tienen nombres y ejemplos sintéticos |
-| Headers | Secciones 2.1, 2.5, 3 y YAML `x-security` | `token`, `x-id-acceso`, `x-id-consumidor` y `x-id-correlacion`; los nombres legacy sólo son evidencia histórica |
+| Headers | Secciones 2.1, 2.5, 3 y YAML `x-security` | `token`, `x-id-acceso`, `x-id-consumidor`, `x-id-correlacion`, `x-id-solicitud` y `x-id-traza`; los nombres legacy sólo son evidencia histórica |
 | Estados | Sección 2.2 y especificación SIEX, sección 5 | HTTP, estados de coordinación y transición terminal están descritos |
 | Errores | Sección 2.2 y especificación SIEX, sección 13.6 | Envelope, catálogo público, retry y reconciliación están definidos |
 | Idempotencia | Sección 2.5 y especificación SIEX, secciones 3 y 8 | Clave compuesta, huella, repetición compatible y conflicto están definidos |
@@ -418,10 +420,9 @@ Tokens, credenciales, llaves, headers reales, cuerpos completos y PII no
 necesaria están prohibidos en logs, métricas, fixtures y trazas. La frontera
 `RedactingLogger` descarta mensajes sensibles emitidos por `@gs/crypto@0.1.1`;
 si la redacción no puede verificarse después de una actualización, el flujo
-queda bloqueado como gate de seguridad. Se conserva
-`idCorrelacion`, `x-id-solicitud` y `x-id-traza` conforme al adaptador corporativo. El
-renombrado equivalente dentro del código requiere un cambio OpenSpec
-controlado; esta actualización documental no lo implementa.
+queda bloqueado como gate de seguridad. Se conservan únicamente metadatos
+correlacionables derivados de `idCorrelacion`, `x-id-solicitud` y `x-id-traza`;
+el runtime no acepta los aliases históricos.
 
 ### 2.6 Protocolo de coordinación TO-BE para consumidores
 
@@ -471,8 +472,8 @@ Este protocolo queda definido como contrato TO-BE candidato a la versión 1.0,
 pero no está habilitado para tráfico productivo. Antes de su implementación o
 consumo por SIEX deben cerrarse los siguientes gates:
 
-- payloads, respuestas, códigos y errores de cada operación;
-  - adopción de `x-id-consumidor` como header canónico y su mapeo con el proxy
+ - payloads, respuestas, códigos y errores de cada operación;
+   - adopción de `x-id-consumidor` como header canónico y su mapeo con el proxy
   corporativo; `consumerId` queda sólo como evidencia histórica rechazada;
 - estados persistentes, transiciones, expiración, reconciliación y política de
   idempotencia;
@@ -498,7 +499,7 @@ consumo por SIEX deben cerrarse los siguientes gates:
 | Headers/logs | `LogApp` limpia caracteres de control, pero el flujo legacy debe revisarse para evitar cuerpos, PII o credenciales. | No copiar logs reales; conservar sólo `x-id-traza`/`x-id-solicitud` e identificadores funcionales mínimos. |
 
 El destino conserva los headers corporativos configurables `token` y
-`x-id-acceso`, y agrega el contrato fijo de `consumerId`. Se acepta como premisa
+`x-id-acceso`, y agrega el contrato fijo de `x-id-consumidor`. Se acepta como premisa
 aprobada que el proxy elimina cualquier valor entrante de ese header, autentica
 al consumidor y lo reinserta posteriormente. El repositorio no configura ni
 verifica esa conducta. `AuditConsumerGuard` autentica primero y sólo después

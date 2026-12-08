@@ -20,9 +20,11 @@ describe('canonical correlation boundary', () => {
     correlationMiddleware(request, response, next);
 
     expect(request.headers['x-id-correlacion']).toBe('synthetic-correlation');
-    expect(request.headers['x-request-id']).toBe('synthetic-correlation');
+    expect(request.headers['x-id-solicitud']).toBe('synthetic-correlation');
+    expect(request.headers['x-id-traza']).toBe('synthetic-correlation');
     expect(response.setHeader).toHaveBeenCalledWith('x-id-correlacion', 'synthetic-correlation');
-    expect(response.setHeader).toHaveBeenCalledWith('x-request-id', 'synthetic-correlation');
+    expect(response.setHeader).toHaveBeenCalledWith('x-id-solicitud', 'synthetic-correlation');
+    expect(response.setHeader).toHaveBeenCalledWith('x-id-traza', 'synthetic-correlation');
     expect(response.setHeader).not.toHaveBeenCalledWith('x-correlation-id', expect.anything());
     expect(next).toHaveBeenCalled();
   });

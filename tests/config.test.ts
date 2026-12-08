@@ -116,6 +116,30 @@ describe('configuration validation', () => {
     expect(config.auditAllowedConsumers).toEqual(['synthetic-logbook-consumer']);
   });
 
+  it('keeps coordination disabled until every production gate is explicit', () => {
+    expect(loadConfig({
+      NODE_ENV: 'production',
+      MICROSERVICE_PORT: '5050',
+      MONGO_URI: 'mongodb://localhost:27017',
+      LOGBOOK_DB: 'MonitoreoClientes',
+      LOGBOOK_COLLECTION: 'bitacoraPortalDivisas',
+      LOGBOOK_COORDINATION_COLLECTION: 'operacionesAuditoria',
+      LOGBOOK_ALLOWED_CONSUMERS: 'synthetic-logbook-consumer',
+      LOGBOOK_COORDINATION_ENABLED: 'true'
+    }).coordinationEnabled).toBe(false);
+    expect(loadConfig({
+      NODE_ENV: 'production',
+      MICROSERVICE_PORT: '5050',
+      MONGO_URI: 'mongodb://localhost:27017',
+      LOGBOOK_DB: 'MonitoreoClientes',
+      LOGBOOK_COLLECTION: 'bitacoraPortalDivisas',
+      LOGBOOK_COORDINATION_COLLECTION: 'operacionesAuditoria',
+      LOGBOOK_ALLOWED_CONSUMERS: 'synthetic-logbook-consumer',
+      LOGBOOK_COORDINATION_ENABLED: 'true',
+      LOGBOOK_COORDINATION_GATES: 'security,data,persistence,idempotency,rollback,cutover'
+    }).coordinationEnabled).toBe(true);
+  });
+
   it('configures the response serializer with the transversal defaults', () => {
     expect(loadConfig({
       NODE_ENV: 'test',

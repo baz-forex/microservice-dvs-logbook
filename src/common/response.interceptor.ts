@@ -1,30 +1,38 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
-import correlator from 'express-correlation-id';
-import type { Request } from 'express';
-import { randomUUID } from 'node:crypto';
-import { map, Observable } from 'rxjs';
-import { response, type ApiResponse } from './response';
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+} from "@nestjs/common";
+import correlator from "express-correlation-id";
+import type { Request } from "express";
+import { randomUUID } from "node:crypto";
+import { map, Observable } from "rxjs";
+import { response, type ApiResponse } from "./response";
 
 @Injectable()
 export class ResponseInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest<Request>();
-    const idCorrelacion = request.header('x-id-correlacion')
-      || correlator.getId()
-      || randomUUID();
+    const correlationId =
+      request.header("x-id-correlacion") || correlator.getId() || randomUUID();
 
     return next.handle().pipe(
       map((data: unknown) => {
         if (this.isApiResponse(data)) return data;
-        return response('OK', data === undefined ? undefined : data, undefined, idCorrelacion);
-      })
+        return response(
+          "OK",
+          data === undefined ? undefined : data,
+          undefined,
+          correlationId,
+        );
+      }),
     );
   }
 
   private isApiResponse(data: unknown): data is ApiResponse {
-    if (typeof data !== 'object' || data === null) return false;
+    if (typeof data !== "object" || data === null) return false;
     const value = data as Partial<ApiResponse>;
-    return typeof value.mensaje === 'string'
-      && typeof value.folio === 'string';
+    return typeof value.mensaje === "string" && typeof value.folio === "string";
   }
 }

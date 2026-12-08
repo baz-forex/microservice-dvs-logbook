@@ -82,11 +82,11 @@ require deleting data.
 
 `idConsumidor` is obtained only from the authorized principal. It authorizes the
 request and scopes idempotency; it never replaces `idUsuario` and is not
-returned. The transport headers are only `x-id-consumidor` and
-`x-id-correlacion`; `consumerId`, `x-correlation-id` and their persisted field
-names are historical evidence, not aliases. There is no fallback, dual-write or
-backfill. `idCorrelacion` is obtained from the request context, so a body value
-is rejected. Persistence generates `_id`; a successful response is `201` with
+returned. The transport headers are `x-id-consumidor`, `x-id-correlacion`,
+`x-id-solicitud` and `x-id-traza`; `consumerId`, `x-correlation-id`,
+`x-request-id` and `x-trace-id` are historical evidence, not aliases. There is
+no fallback, dual-write or backfill. `idCorrelacion` is obtained from the request
+context, so a body value is rejected. Persistence generates `_id`; a successful response is `201` with
 the generated hexadecimal `id`, inside an envelope with `mensaje`, `folio` and
 `resultado`, without `codigo`. Reusing `claveIdempotencia` for the same
  `idConsumidor` returns `409` with the
@@ -118,8 +118,8 @@ and the singular `detalle` array. The corresponding `x-codigo`, `x-info` and
 authorization failures never expose credentials or internal causes.
 
 `datosAnteriores` and `datosActuales` are intentionally untyped business
-documents. Each module may send its own properties; the service applies only
-the generic JSON, size, depth and NoSQL-safety validations.
+documents. Each module may send its own properties; the service applies generic
+JSON, size, depth, NoSQL-safety and secret/PII-key validations.
 
 Examples use synthetic values and must not include credentials, tokens, headers,
 or real personal data.

@@ -1,0 +1,49 @@
+{
+  "preparation": {
+    "idOperacion": "synthetic-operation-001",
+    "claveIdempotencia": "synthetic-key-001",
+    "idConsumidor": "synthetic-consumer",
+    "estadoAuditoria": "PENDIENTE",
+    "estadoCambio": "CAMBIO_PENDIENTE"
+  },
+  "confirmation": {
+    "motivo": "CAMBIO_APLICADO",
+    "estadoAuditoria": "CONFIRMADA",
+    "eventCount": 1
+  },
+  "cancellation": {
+    "motivo": "CAMBIO_NO_APLICADO",
+    "estadoAuditoria": "CANCELADA",
+    "eventCount": 0
+  },
+  "expiration": {
+    "estadoAuditoria": "EXPIRADA",
+    "requiresReconciliation": true
+  },
+  "timeout": {
+    "publicStatus": 503,
+    "publicCode": "AUDIT_RESULT_UNKNOWN",
+    "estadoAuditoria": "REQUIERE_RECONCILIACION"
+  },
+  "reconciliation": [
+    { "resultado": "APLICADO", "estadoAuditoria": "CONFIRMADA" },
+    { "resultado": "NO_APLICADO", "estadoAuditoria": "CANCELADA" },
+    { "resultado": "DESCONOCIDO", "estadoAuditoria": "REQUIERE_RECONCILIACION" },
+    { "resultado": "INCONSISTENTE", "estadoAuditoria": "INCONSISTENTE" },
+    { "resultado": "NO_APLICADO", "estadoAuditoria": "INCONSISTENTE", "when": "already-confirmed" }
+  ],
+  "security": {
+    "authenticationStatus": 401,
+    "authorizationStatus": 403,
+    "extraBodyIdentityStatus": 400
+  },
+  "persistenceFailure": {
+    "publicStatus": 503,
+    "publicCode": "AUDIT_SERVICE_UNAVAILABLE"
+  },
+  "policy": {
+    "AUDITORIA_OBLIGATORIA": "block",
+    "AUDITORIA_DEGRADABLE": "alert-and-trace",
+    "SIN_AUDITORIA": "explicit-approval-only"
+  }
+}
