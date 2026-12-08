@@ -12,8 +12,8 @@ const javaUrl = process.env.JAVA_BASE_URL
 const nestUrl = process.env.NEST_BASE_URL;
 const javaRoute = process.env.JAVA_PARITY_LOGBOOK_ROUTE || '/api/bitacora';
 const nestRoute = process.env.PARITY_LOGBOOK_ROUTE || '/api/bitacora';
-const correlationId = 'synthetic-logbook-parity-correlation';
-const approvedDifferenceNames = new Set(['correlation-presence']);
+const idCorrelacion = 'synthetic-logbook-parity-correlation';
+const approvedDifferenceNames = new Set(['correlation-presence', 'logbook-envelope']);
 
 interface ParityResponse {
   readonly status: number;
@@ -42,8 +42,8 @@ async function main(): Promise<void> {
     'content-type': 'application/json',
     'user-agent': process.env.PARITY_USER_AGENT || 'logbook-parity-verification/1.0',
     consumerId,
-    'x-correlation-id': correlationId,
-    'x-request-id': correlationId
+    'x-correlation-id': idCorrelacion,
+    'x-request-id': idCorrelacion
   };
   const nestHeaders = createAuthHeaders(
     baseHeaders,
@@ -135,7 +135,13 @@ async function request(
 function classifyDifferences(left: ParityResponse, right: ParityResponse): string[] {
   const differences: string[] = [];
   if (left.status !== right.status) differences.push('status');
-  if (!equalForParity(left.body, right.body)) differences.push('envelope-or-result');
+  if (!equalForParity(left.body, right.body)) {
+    if (equalForParity(normalizeLogbookEnvelope(left.body), normalizeLogbookEnvelope(right.body))) {
+      differences.push('logbook-envelope');
+    } else {
+      differences.push('envelope-or-result');
+    }
+  }
   if (resultIds(left.body).join('|') !== resultIds(right.body).join('|')) {
     differences.push('result-order');
   }
@@ -160,6 +166,18 @@ function resultIds(body: unknown): string[] {
   });
 }
 
+function normalizeLogbookEnvelope(body: unknown): unknown {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
+  const record = { ...(body as Record<string, unknown>) };
+  delete record.codigo;
+  delete record.info;
+  if (record.detalle === undefined && Array.isArray(record.detalles)) {
+    record.detalle = record.detalles;
+  }
+  delete record.detalles;
+  return record;
+}
+
 function summarize(response: ParityResponse): Record<string, unknown> {
   return {
     status: response.status,
@@ -175,11 +193,14 @@ function summarize(response: ParityResponse): Record<string, unknown> {
 function bodyShape(body: unknown): Record<string, unknown> {
   if (!body || typeof body !== 'object') return { type: typeof body };
   const record = body as Record<string, unknown>;
+  const details = Array.isArray(record.detalle)
+    ? record.detalle
+    : record.detalles;
   return {
     keys: Object.keys(record).sort(),
     codigo: typeof record.codigo === 'string' ? record.codigo : undefined,
     resultCount: Array.isArray(record.resultado) ? record.resultado.length : undefined,
-    detailCount: Array.isArray(record.detalles) ? record.detalles.length : undefined
+    detailCount: Array.isArray(details) ? details.length : undefined
   };
 }
 

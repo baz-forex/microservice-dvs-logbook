@@ -1,0 +1,1603 @@
+swagger: "2.0"
+info:
+  version: "1.0.0"
+  title: API de Bitácora Portal-Divisas-Configuraciones-Bitacora
+  description: |-
+    API para el registro y consulta de eventos de auditoría de Portal-Divisas-Configuraciones-Bitacora.
+    Las rutas conservan el casing del contrato legacy de bitácora y utilizan el
+    envelope de respuesta corporativo de Portal-Divisas-Configuraciones-Bitacora. Este archivo representa
+    el contrato actual documentado del proyecto; su aprobación como versión
+    normativa final queda sujeta a la reconciliación contra Java, Bruno y las
+    respuestas HTTP sintéticas del microservicio.
+host: dev-api.bancoazteca.com.mx:8080
+basePath: /portal-divisas/configuraciones/bitacora/v1
+schemes:
+  - https
+produces:
+  - application/json
+consumes:
+  - application/json
+x-contract-status: candidato-para-aprobacion-en-logbook-inventory-v1_0_0
+x-contract-governance:
+  contract-id: Portal-Divisas-Configuraciones-Bitacora
+  version: 1.0.0
+  normative-document: docs/contract/logbook-inventory.md
+  approval-status: CANDIDATA_PARA_APROBACION
+  approval-record: docs/contract/logbook-inventory.md#00-registro-de-aprobacion-y-control-de-cambios
+  change-policy:
+    breaking-or-semantic-change: publish-new-contract-version
+    additive-change: require-approved-compatibility-decision
+    silent-change: forbidden
+  deployment-authority:
+    contract-approval-does-not-authorize: [cutover, dual-write, backfill, catalog-removal]
+x-canonical-names:
+  approval: owner-bitacora-aprobacion-explicita-en-correo-corporativo
+  consumer-header: x-id-consumidor
+  consumer-field: idConsumidor
+  consumer-field-location: persistencia-y-coordinacion-no-payload
+  correlation-field: idCorrelacion
+  correlation-header: x-id-correlacion
+  description-field: descripcionAccion
+  operation-identifier: idOperacion
+  idempotency-key: claveIdempotencia
+  compatibility-only:
+    consumer-header: consumerId
+    correlation-field: idCorrelacion
+    correlation-header: x-correlation-id
+    description-field: descripcion
+x-security:
+  status: contrato-to-be-pendiente-de-habilitacion-operativa
+  authentication:
+    mechanism: paquetes-corporativos-heredados
+    required-headers:
+      - token
+      - x-id-acceso
+      - x-id-consumidor
+    order:
+      - autenticar-token
+      - validar-x-id-acceso
+      - autorizar-x-id-consumidor
+    forbidden-bypass: true
+  authorization:
+    source: x-id-consumidor-inyectado-por-proxy
+    allowlist: LOGBOOK_ALLOWED_CONSUMERS
+    body-identity-authorization: forbidden
+    legacy-alias: consumerId
+  responses:
+    http-401:
+      conditions:
+        - token-ausente-invalido-o-expirado
+        - x-id-acceso-ausente-invalido-o-no-validable
+      effects:
+        - no-leer-identidad-del-consumidor
+        - no-ejecutar-caso-de-uso
+        - no-consultar-ni-persistir
+    http-403:
+      conditions:
+        - x-id-consumidor-ausente-no-confiable-o-fuera-de-allowlist
+        - consumidor-sin-permiso-para-la-operacion
+      effects:
+        - no-consultar-ni-persistir
+        - no-revelar-existencia-de-eventos
+  never-log:
+    - token
+    - x-id-acceso
+    - x-id-consumidor
+    - authorization
+    - cookies
+    - api-keys
+    - jwt-completos
+    - credenciales
+    - llaves-privadas
+    - material-criptografico
+    - cuerpos-completos
+    - documentos-bson-json-completos
+    - pii-no-necesaria
+  allowed-observability:
+    - traceId
+    - requestId
+    - idCorrelacion
+    - operacion-normalizada
+    - status
+    - latencia
+    - resultado-de-redaccion
+x-error-catalog:
+  envelope:
+    required:
+      - codigo
+      - mensaje
+      - folio
+    optional:
+      - info
+      - detalles
+      - resultado
+    public-code-format: '{status}.Portal-Divisas-Configuraciones-Bitacora.{status}'
+    public-code-does-not-expose-infrastructure: true
+  rules:
+    retry-uses-same-idempotency-key: true
+    timeout-never-means-success: true
+    unknown-write-result-state: REQUIERE_RECONCILIACION
+    repeated-compatible-confirmation: return-existing-state-without-new-write
+  catalog:
+    VALIDATION_ERROR:
+      http-status: 400
+      public-code: 400.Portal-Divisas-Configuraciones-Bitacora.400
+      public-message: Solicitud inválida.
+      retryable: false
+      reconciliation-required: false
+      loggable: correlation-operation-status-field-category-size-latency
+    AUTHENTICATION_FAILED:
+      http-status: 401
+      public-code: 401.Portal-Divisas-Configuraciones-Bitacora.401
+      public-message: Credenciales no válidas.
+      retryable: false
+      reconciliation-required: false
+      loggable: correlation-operation-status-latency
+    ACCESS_AUTHENTICATION_FAILED:
+      http-status: 401
+      public-code: 401.Portal-Divisas-Configuraciones-Bitacora.401
+      public-message: Credenciales no válidas.
+      retryable: conditional-with-backoff
+      reconciliation-required: false
+      loggable: correlation-operation-abstract-dependency-status-latency
+    CONSUMER_NOT_AUTHORIZED:
+      http-status: 403
+      public-code: 403.Portal-Divisas-Configuraciones-Bitacora.403
+      public-message: Acceso denegado.
+      retryable: false
+      reconciliation-required: false
+      loggable: correlation-operation-status-latency
+    RESOURCE_NOT_FOUND:
+      http-status: 404
+      public-code: 404.Portal-Divisas-Configuraciones-Bitacora.404
+      public-message: No existe información.
+      retryable: false
+      reconciliation-required: false
+      loggable: correlation-operation-query-kind-status-latency
+    IDEMPOTENCY_CONFLICT:
+      http-status: 409
+      public-code: 409.Portal-Divisas-Configuraciones-Bitacora.409
+      public-message: La clave de idempotencia ya fue utilizada con datos diferentes.
+      retryable: false
+      reconciliation-required: false
+      loggable: correlation-operation-status-non-reversible-fingerprint-latency
+    STATE_TRANSITION_CONFLICT:
+      http-status: 409
+      public-code: 409.Portal-Divisas-Configuraciones-Bitacora.409
+      public-message: La operación no puede cambiar desde su estado actual.
+      retryable: false-until-state-is-read
+      reconciliation-required: conditional
+      loggable: correlation-operation-normalized-state-transition-latency
+    IDEMPOTENT_STATE_RETURNED:
+      http-status: 200
+      public-code: 200.Portal-Divisas-Configuraciones-Bitacora.200
+      public-message: Operación ya confirmada.
+      retryable: false
+      reconciliation-required: false
+      loggable: correlation-operation-state-latency
+    AUDIT_SERVICE_UNAVAILABLE:
+      http-status: 503
+      public-code: 503.Portal-Divisas-Configuraciones-Bitacora.503
+      public-message: Bitácora no disponible temporalmente.
+      retryable: true-with-backoff-and-limit
+      reconciliation-required: false-if-no-write-known
+      loggable: correlation-operation-abstract-dependency-status-latency-attempt
+    AUDIT_RESULT_UNKNOWN:
+      http-status: 503
+      public-code: 503.Portal-Divisas-Configuraciones-Bitacora.503
+      public-message: No fue posible confirmar el resultado de la auditoría.
+      retryable: query-by-idempotency-key-before-transition-retry
+      reconciliation-required: true
+      state: REQUIERE_RECONCILIACION
+      loggable: correlation-operation-timeout-latency-attempt-reconciliation-state
+    INTERNAL_ERROR:
+      http-status: 500
+      public-code: 500.Portal-Divisas-Configuraciones-Bitacora.500
+      public-message: No fue posible completar la operación.
+      retryable: conditional
+      reconciliation-required: conditional-on-unknown-write
+      loggable: correlation-operation-status-sanitized-technical-class-latency
+  never-log-error-details:
+    - token
+    - x-id-acceso
+    - x-id-consumidor
+    - full-request-or-response
+    - full-payload
+    - full-stack-trace
+    - credentials
+    - pii
+x-audit-data-classification:
+  source: revision-estatica-legacy-java-BitacoraServiceImpl-y-consumidores
+  rule: datosAnteriores-y-datosActuales-son-snapshots-minimos-por-caso-de-uso
+  forbidden-by-default:
+    - secretos
+    - credenciales
+    - tokens
+    - llaves
+    - archivos-o-binarios
+    - pii-no-necesaria
+    - documentos-completos-de-negocio
+  consumers:
+    Catalogos: interno-con-posible-confidencialidad-de-parametria-monetaria
+    Core: confidencial-con-posible-PII-y-datos-de-riesgo
+    Digital: confidencial-con-posibles-datos-financieros-y-de-operacion
+    SIEX: interno-o-confidencial-segun-el-campo-restringido
+    TEF: confidencial-de-negocio-con-posibles-datos-financieros
+    Usuarios: confidencial-y-PII
+  transport-rule: additionalProperties-true-no-implica-permiso-de-cualquier-campo
+x-fixtures:
+  policy: uso-exclusivo-de-fixtures-sinteticos
+  definition: valores-creados-desde-cero-que-no-representan-datos-productivos
+  forbidden:
+    - exportaciones-de-produccion
+    - respuestas-reales
+    - headers-reales
+    - tokens-o-credenciales
+    - PII
+    - snapshots-reales-de-negocio
+  required-controls:
+    - origen-sintetico-documentado
+    - revision-de-secretos-y-PII
+    - limpieza-de-colecciones-temporales
+x-contract-evidence:
+  controllers-and-dtos:
+    - src/modules/logbook/presentation/logbook.controller.ts
+    - src/modules/logbook/presentation/audit-event.dto.ts
+    - src/modules/logbook/presentation/audit-query.dto.ts
+  legacy-java:
+    - ../api-portal-divisas/src/main/java/com/baz/divisas/api/bitacora/
+    - ../api-portal-divisas/src/test/java/com/baz/divisas/api/bitacora/
+  persistence:
+    database: MonitoreoClientes
+    collection: bitacoraPortalDivisas
+    registration: servicio-interno-java-sin-endpoint-http
+  synthetic-http-evidence:
+    - tests/http.test.ts
+    - tests/error-filter.test.ts
+    - tests/contract/negative-matrix.test.ts
+  bruno:
+    legacy: ../coleccion-bruno-apd/LEGACY/BITACORA/
+    reconciliations: ../coleccion-bruno-apd/BITÁCORA/RECONCILIACIONES/
+x-timeout-retry-expiration-policy:
+  status: propuesta-para-aprobacion
+  connection-timeout-ms: 500
+  remote-call-timeout-ms: 2000
+  complete-operation-budget-ms:
+    minimum: 5000
+    maximum: 8000
+    rule: detener-llamadas-cuando-no-quede-presupuesto-para-otra-llamada-completa
+  pending-reservation:
+    duration: 2m
+    expiration-start: accepted-prepare
+    expiration-field: fechaExpiracion
+    extend-on-retry: false
+    delete-on-expiration: false
+  retry:
+    blind-retry: forbidden
+    max-additional-attempts: 2
+    backoff-ms:
+      - 250
+      - 750
+    eligible-conditions:
+      - transient-connection-failure
+      - http-503
+      - timeout
+    ineligible-conditions:
+      - http-400
+      - http-401
+      - http-403
+      - http-404
+      - idempotency-conflict
+      - incompatible-state-transition
+    same-idempotency-key: required
+    same-operation-fingerprint: required
+    unknown-write-result: query-state-before-transition-retry
+    new-key-to-hide-timeout: forbidden
+  state-checks:
+    after-unknown-write: immediate-within-operation-budget
+    query-by: idConsumidor-and-claveIdempotencia
+    first-automatic-reconciliation: 1m
+    second-automatic-reconciliation: 5m
+    last-automatic-reconciliation: 15m
+  transitions:
+    pending-and-change-not-applied: cancel-idempotently
+    pending-and-change-applied: confirm-idempotently
+    unknown-business-result: persist-local-and-report-reconciliation-idempotently
+    expired-reservation: reconciliation-endpoint-only
+    confirmed-without-business-change: INCONSISTENTE-and-critical-incident
+  escalation:
+    contradictory-state: immediate-critical-incident
+    unresolved-after-last-automatic-reconciliation: 30m-operational-incident
+    required-audit-without-conclusive-confirmation: no-business-success
+  observability:
+    allowed-fields:
+      - traceId
+      - requestId
+      - idCorrelacion
+      - operation
+      - status
+      - latency
+      - attempt
+      - reconciliation-state
+    secrets-and-pii: forbidden
+x-contract-test-strategy:
+  status: estrategia-para-aprobacion
+  test-data:
+    synthetic-only: true
+    production-data: forbidden
+    production-credentials: forbidden
+    real-secret-shaped-fixtures: forbidden
+  suites:
+    local-contract:
+      command: pnpm test
+      dependencies: in-memory-repository-and-controlled-clock
+      purpose: request-response-envelope-state-idempotency-security-and-redaction
+    persistence-integration:
+      command: pnpm test:integration:mongo
+      dependencies: explicit-test-mongo-uri-and-temporary-collection
+      production-collection: forbidden
+    java-nest-parity:
+      command: pnpm test:parity:logbook
+      dependencies:
+        - JAVA_BASE_URL
+        - NEST_BASE_URL
+        - temporary-out-of-repository-credentials
+      applies-to:
+        - POST /api/bitacora
+        - GET /api/bitacora/{idBitacora}
+      comparison: status-envelope-casing-filters-order-errors-and-allowed-result-fields
+      new-internal-endpoints-compared-to-java: false
+    bruno-legacy:
+      collection: external-configured-relative-path
+      missing-collection-result: blocked-by-fixture
+      no-implicit-approval: true
+  scenarios:
+    - id: CT-01
+      name: new-preparation
+      expected: http-201-and-PENDIENTE
+    - id: CT-02
+      name: repeated-preparation
+      expected: existing-operation-without-duplicate-transition
+    - id: CT-03
+      name: repeated-confirmation
+      expected: existing-confirmation-without-new-event
+    - id: CT-04
+      name: cancellation
+      expected: PENDIENTE-to-CANCELADA-without-history-event
+    - id: CT-05
+      name: cancellation-after-confirmation
+      expected: http-409-and-unchanged-confirmed-state
+    - id: CT-06
+      name: expiration
+      expected: PENDIENTE-to-EXPIRADA-with-history-preserved
+    - id: CT-07
+      name: idempotency-query
+      expected: consumer-scoped-state-only
+    - id: CT-08
+      name: unauthorized-consumer
+      expected: http-403-without-read-or-write
+    - id: CT-09
+      name: invalid-payload
+      expected: http-400-without-write
+    - id: CT-10
+      name: duplicate-concurrent-write
+      expected: one-write-only-and-fingerprint-aware-result
+    - id: CT-11
+      name: timeout
+      expected: no-success-query-by-key-and-REQUIERE_RECONCILIACION-when-unknown
+    - id: CT-12
+      name: reconciliation
+      expected: five-row-reconciliation-matrix
+    - id: CT-13
+      name: current-endpoint-compatibility
+      expected: java-bruno-nest-parity-with-approved-differences-only
+    - id: CT-14
+      name: secret-free-logs
+      expected: correlation-metadata-only
+  assertions:
+    timeout-injection: deterministic-adapter
+    expiration-injection: controlled-clock
+    concurrency: unique-index-and-barrier
+    logs: no-token-no-credential-no-real-header-no-full-body-no-pii
+    normalizer: ignore-only-documented-nondeterministic-fields
+  acceptance-gates:
+    - all-local-contract-tests-pass
+    - all-synthetic-fixtures-pass
+    - no-unclassified-parity-difference
+    - no-unauthorized-write
+    - no-secret-or-pii-leak
+    - no-production-collection-access
+  dual-write-or-backfill-authorized-by-test-pass: false
+x-reconciliation:
+  status: propuesta-para-aprobacion
+  owner: consumer-for-business-result-and-logbook-for-central-state
+  correlation-key:
+    - idConsumidor
+    - claveIdempotencia
+  required-sources:
+    - name: central-coordination-state
+      access: authorized-internal-api
+      owner: bitacora
+    - name: consumer-business-persistence
+      access: consumer-owned-storage
+      owner: consumer
+    - name: consumer-local-journal
+      access: optional-consumer-owned-storage
+      owner: consumer
+      purpose: intent-and-result-evidence
+  matrix:
+    - consumer-state: NO_APLICADO
+      bitacora-state: PENDIENTE
+      action: cancel-idempotently
+      expected-result: CANCELADA-and-AUDITORIA_CANCELADA
+    - consumer-state: APLICADO
+      bitacora-state: PENDIENTE
+      action: confirm-idempotently
+      expected-result: CONFIRMADA-and-AUDITORIA_CONFIRMADA
+    - consumer-state: APLICADO
+      bitacora-state: CONFIRMADA
+      action: close-as-confirmed-without-new-write
+      expected-result: AUDITORIA_CONFIRMADA
+    - consumer-state: NO_APLICADO
+      bitacora-state: CONFIRMADA
+      action: mark-INCONSISTENTE-and-open-critical-incident
+      expected-result: CAMBIO_INCONSISTENTE
+    - consumer-state: DESCONOCIDO
+      bitacora-state: any
+      action: keep-reconciliation-pending
+      expected-result: REQUIERE_RECONCILIACION
+  rules:
+    direct-database-access-from-consumer: forbidden
+    unknown-is-terminal: false
+    infer-success-from-timeout: forbidden
+    infer-failure-from-timeout: forbidden
+    new-idempotency-key-for-discrepancy: forbidden
+    historical-event-overwrite: forbidden
+    evidence-correlation-field: idCorrelacion
+  unknown-result:
+    local-state: REQUIERE_RECONCILIACION
+    central-update: explicit-idempotent-reconciliation-endpoint
+    normal-confirm-or-cancel: forbidden-until-evidence-is-conclusive
+  current-endpoints:
+    - /interno/eventos-de-auditoria
+    - /api/bitacora
+    - /api/bitacora/{idBitacora}
+  frozen-coordination-endpoints-for-review:
+    - /interno/eventos-de-auditoria/preparar
+    - /interno/eventos-de-auditoria/confirmar
+    - /interno/eventos-de-auditoria/cancelar
+    - /interno/eventos-de-auditoria/reconciliacion
+    - /interno/eventos-de-auditoria/{claveIdempotencia}
+  reconciliation-endpoint-decision: included-in-v1
+  bruno-folder-status: carpeta-creada-sin-requests-de-reconciliacion
+x-state-machine:
+  contract-version: 1.0
+  compatibility:
+    technical-field: estado
+    functional-field: estadoCambio
+    rule: estado conserva los valores técnicos existentes; estadoCambio expone la nomenclatura funcional CAMBIO_*.
+  bitacora:
+    initial: PENDIENTE
+    transitions:
+      - from: PENDIENTE
+        to: CAMBIO_PENDIENTE
+        technical-state: PENDIENTE
+      - from: PENDIENTE
+        to: CAMBIO_CONFIRMADO
+        technical-state: CONFIRMADA
+      - from: PENDIENTE
+        to: CAMBIO_CANCELADO
+        technical-state: CANCELADA
+      - from: PENDIENTE
+        to: CAMBIO_EXPIRADO
+        technical-state: EXPIRADA
+    terminal-technical-states:
+      - CONFIRMADA
+      - CANCELADA
+      - EXPIRADA
+  consumer:
+    initial: INICIADA
+    normalized-states:
+      INICIADA: CAMBIO_INICIADO
+      AUDITORIA_PREPARADA: AUDITORIA_PREPARADA
+      CAMBIO_SIEX_APLICADO: CAMBIO_APLICADO
+      AUDITORIA_CONFIRMADA: AUDITORIA_CONFIRMADA
+      AUDITORIA_CANCELADA: AUDITORIA_CANCELADA
+      REQUIERE_RECONCILIACION: CAMBIO_REQUIERE_RECONCILIACION
+      INCONSISTENTE: CAMBIO_INCONSISTENTE
+    transitions:
+      - from: INICIADA
+        to: AUDITORIA_PREPARADA
+      - from: AUDITORIA_PREPARADA
+        to: CAMBIO_SIEX_APLICADO
+      - from: CAMBIO_SIEX_APLICADO
+        to: AUDITORIA_CONFIRMADA
+      - from: AUDITORIA_PREPARADA
+        to: AUDITORIA_CANCELADA
+      - from: AUDITORIA_PREPARADA
+        to: REQUIERE_RECONCILIACION
+      - from: REQUIERE_RECONCILIACION
+        to: AUDITORIA_CONFIRMADA
+      - from: REQUIERE_RECONCILIACION
+        to: AUDITORIA_CANCELADA
+      - from: REQUIERE_RECONCILIACION
+        to: INCONSISTENTE
+x-idempotency:
+  recommendation: consumer-generated-uuidv7
+  generation:
+    owner: consumidor
+    persist-before-first-call: true
+    one-key-per: operacion-logica
+    batch-rule: una-clave-por-elemento-reconciliable
+    field-change-rule: no-por-campo-salvo-que-el-negocio-los-procese-independientemente
+    opaque: true
+    pii-or-business-data-in-key: forbidden
+  fingerprint:
+    field: huellaOperacion
+    algorithm: SHA-256
+    canonicalization: JSON-canónico-con-claves-ordenadas-y-valores-normalizados
+    includes:
+      - idOperacion
+      - idModulo
+      - idUsuario
+      - tipoAccion
+      - descripcionAccion
+      - datosAnteriores
+      - datosActuales
+    excludes:
+      - token
+      - x-id-acceso
+      - x-id-consumidor
+      - x-id-correlacion
+      - timestamps-de-transporte
+    public-response: false
+  unique-index:
+    collection: MonitoreoClientes.operacionesAuditoria
+    name: ux_operacionesAuditoria_idConsumidor_claveIdempotencia
+    key:
+      idConsumidor: 1
+      claveIdempotencia: 1
+    unique: true
+  historical-event-boundary:
+    collection: MonitoreoClientes.bitacoraPortalDivisas
+    rule: un-solo-evento-final-por-idConsumidor-y-claveIdempotencia
+    legacy-field-mapping: consumerId-se-mapea-a-idConsumidor-en-el-adaptador
+  repeated-key-behavior:
+    same-key-same-fingerprint:
+      coordination-endpoints: devolver-estado-persistido-sin-nueva-escritura
+      simple-registration-endpoint: HTTP-409-por-contrato-historico
+    same-key-different-fingerprint:
+      http: 409
+      codigo: 409.Portal-Divisas-Configuraciones-Bitacora.409
+      reason: IDEMPOTENCY_CONFLICT
+      writes: none
+    same-key-different-consumer: operaciones-independientes
+  mandatory-test:
+    name: idempotency-concurrency-single-operation-single-historical-event
+    requirements:
+      - índice-único-real-habilitado
+      - solicitudes-concurrentes-con-misma-clave-y-huella
+      - un-documento-en-operacionesAuditoria
+      - un-documento-en-bitacoraPortalDivisas
+      - mismo-idBitacora-en-reintentos-compatibles
+      - 409-para-misma-clave-con-datos-distintos
+      - independencia-entre-consumidores
+    data: sintética
+    cleanup: colecciones-temporales
+x-persistence:
+  owner: Bitácora
+  access-boundary: consumidores-solo-por-endpoints-autorizados
+  direct-consumer-database-access: forbidden
+  collections:
+    historical-events:
+      name: MonitoreoClientes.bitacoraPortalDivisas
+      purpose: evento-historico-final-de-auditoria
+      required-fields:
+        - _id
+        - idConsumidor
+        - claveIdempotencia
+        - idModulo
+        - idUsuario
+        - tipoAccion
+        - descripcionAccion
+        - idCorrelacion
+        - fechaEvento
+      optional-fields:
+        - nombre
+        - apellidoPaterno
+        - apellidoMaterno
+        - datosAnteriores
+        - datosActuales
+      forbidden-protocol-fields:
+        - estadoAuditoria
+        - estadoCambio
+        - historialTransiciones
+        - fechaExpiracion
+      indexes:
+        - name: ux_bitacoraPortalDivisas_idConsumidor_claveIdempotencia
+          key:
+            idConsumidor: 1
+            claveIdempotencia: 1
+          unique: true
+          approval-required: true
+        - name: ix_bitacoraPortalDivisas_consulta
+          key:
+            idModulo: 1
+            fechaEvento: -1
+            idUsuario: 1
+          unique: false
+      legacy-compatibility:
+        read-mapping:
+          consumerId: idConsumidor
+          idCorrelacion: idCorrelacion
+          descripcion: descripcionAccion
+          moduleId: idModulo
+          action: tipoAccion
+          previousState: datosAnteriores
+          currentState: datosActuales
+        write-new-documents-with-canonical-names: true
+        backfill-or-rewrite: forbidden-without-approved-change
+      retention:
+        expiration-of-coordination-does-not-delete-history: true
+        ttl: not-recommended-without-owner-approval
+    coordination:
+      name: MonitoreoClientes.operacionesAuditoria
+      purpose: estado-idempotencia-e-historial-de-coordinacion
+      required-fields:
+        - _id
+        - idOperacion
+        - idConsumidor
+        - claveIdempotencia
+        - huellaOperacion
+        - idModulo
+        - idUsuario
+        - tipoAccion
+        - descripcionAccion
+        - estadoAuditoria
+        - estadoCambio
+        - fechaCreacion
+        - fechaActualizacion
+        - fechaExpiracion
+        - historialTransiciones
+      optional-fields:
+        - idCorrelacion
+        - nombre
+        - apellidoPaterno
+        - apellidoMaterno
+        - datosAnteriores
+        - datosActuales
+        - idBitacora
+        - fechaConfirmacion
+        - fechaCancelacion
+        - fechaReconciliacion
+        - numeroIntentosReconciliacion
+        - ultimoCodigoError
+        - requiereIncidente
+        - fechaRetencion
+      date-rules:
+        storage: BSON-Date-UTC
+        http-serialization: ISO-8601-Z
+        fechaCreacion: immutable-on-create
+        fechaActualizacion: update-on-accepted-transition
+        fechaExpiracion: calculated-at-preparar-and-not-extended-by-blind-retry
+        fechaRetencion: optional-retention-policy-field
+      transition-history:
+        field: historialTransiciones
+        append-only: true
+        required-item-fields:
+          - estadoAnterior
+          - estadoNuevo
+          - codigoMotivo
+          - fechaTransicion
+        overwrite-or-delete: forbidden
+      indexes:
+        - name: ux_operacionesAuditoria_idConsumidor_claveIdempotencia
+          key:
+            idConsumidor: 1
+            claveIdempotencia: 1
+          unique: true
+        - name: ix_operacionesAuditoria_expiration
+          key:
+            estadoAuditoria: 1
+            fechaExpiracion: 1
+          unique: false
+        - name: ix_operacionesAuditoria_operation
+          key:
+            idConsumidor: 1
+            idOperacion: 1
+          unique: false
+      expiration:
+        strategy: logical-state-transition
+        from-state: PENDIENTE
+        to-state: EXPIRADA
+        delete-on-expiration: false
+        historical-event-created-on-expiration: false
+        ttl-on-fechaExpiracion: forbidden
+        ttl-on-fechaRetencion: possible-only-after-retention-approval
+  ownership-rules:
+    bitacora-owns-both-collections: true
+    siex-reads-bitacora-mongodb: forbidden
+    siex-writes-bitacora-mongodb: forbidden
+    siex-uses: internal-authorized-endpoints-only
+securityDefinitions:
+  ProxyToken:
+    type: apiKey
+    name: token
+    in: header
+    description: Credencial del proxy corporativo. Nunca enviar valores de ejemplo reales.
+  ProxyAccess:
+    type: apiKey
+    name: x-id-acceso
+    in: header
+    description: Identificador de acceso utilizado por la capa corporativa de seguridad.
+  AuthorizedConsumer:
+    type: apiKey
+    name: x-id-consumidor
+    in: header
+    description: Identificador técnico canónico del consumidor autorizado e inyectado por el proxy. El nombre anterior consumerId sólo se conserva durante una transición versionada.
+security:
+  - ProxyToken: []
+    ProxyAccess: []
+    AuthorizedConsumer: []
+
+paths:
+  /interno/eventos-de-auditoria:
+    post:
+      tags:
+        - Bitácora
+      summary: Registrar un evento de auditoría
+      description: |-
+        Registra un evento de auditoría servicio-a-servicio. La clave de
+        idempotencia es única por idConsumidor. El valor de idConsumidor se
+        obtiene del header x-id-consumidor y no se recibe dentro del payload.
+        La correlación contractual usa idCorrelacion y la descripción usa
+        descripcionAccion; los nombres anteriores sólo son compatibilidad.
+      parameters:
+        - $ref: '#/parameters/CorrelationId'
+        - in: body
+          name: request
+          description: Información del evento de auditoría.
+          required: true
+          schema:
+            $ref: '#/definitions/CrearEventoAuditoriaDTO'
+      responses:
+        '201':
+          description: Evento creado. El envelope exitoso conserva el código Portal-Divisas-Configuraciones-Bitacora 200.
+          schema:
+            $ref: '#/definitions/RespuestaCreacionEvento'
+        '400':
+          description: Payload inválido o propiedad no permitida.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Credencial del proxy o identificador de acceso ausente o inválido.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: Consumidor ausente o no autorizado.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '409':
+          description: La combinación consumidor y clave de idempotencia ya fue registrada.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '503':
+          description: Servicio no disponible o falla requerida de auditoría.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Error interno del servidor.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+        - ProxyToken: []
+          ProxyAccess: []
+          AuthorizedConsumer: []
+
+  /interno/eventos-de-auditoria/preparar:
+    post:
+      tags:
+        - Coordinación de auditoría
+      summary: Preparar una operación de auditoría
+      description: |-
+        Reserva una operación antes del cambio de negocio. La combinación
+        x-id-consumidor y claveIdempotencia es única. Una repetición compatible
+        devuelve el estado existente sin crear otra operación.
+        Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
+      parameters:
+        - $ref: '#/parameters/Token'
+        - $ref: '#/parameters/AccessId'
+        - $ref: '#/parameters/ConsumerId'
+        - $ref: '#/parameters/CorrelationId'
+        - in: body
+          name: request
+          required: true
+          schema:
+            $ref: '#/definitions/PrepararAuditoriaDTO'
+      responses:
+        '201':
+          description: Reserva creada; transición INICIADA a PENDIENTE.
+          schema:
+            $ref: '#/definitions/RespuestaOperacionAuditoria'
+        '200':
+          description: Repetición compatible; devuelve la reserva existente.
+          schema:
+            $ref: '#/definitions/RespuestaOperacionAuditoria'
+        '400':
+          description: Payload inválido o propiedad no permitida.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Credencial corporativa inválida.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: Consumidor ausente o no autorizado.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '409':
+          description: Conflicto de idempotencia.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Error interno.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '503':
+          description: Dependencia no disponible.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+        - ProxyToken: []
+          ProxyAccess: []
+          AuthorizedConsumer: []
+
+  /interno/eventos-de-auditoria/confirmar:
+    post:
+      tags:
+        - Coordinación de auditoría
+      summary: Confirmar una operación de auditoría
+      description: |-
+        Confirma únicamente una operación PENDIENTE y crea un único evento
+        histórico. Una repetición compatible devuelve el mismo idBitacora.
+        Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
+      parameters:
+        - $ref: '#/parameters/Token'
+        - $ref: '#/parameters/AccessId'
+        - $ref: '#/parameters/ConsumerId'
+        - $ref: '#/parameters/CorrelationId'
+        - in: body
+          name: request
+          required: true
+          schema:
+            $ref: '#/definitions/ConfirmarAuditoriaDTO'
+      responses:
+        '200':
+          description: Operación confirmada o repetición compatible.
+          schema:
+            $ref: '#/definitions/RespuestaOperacionAuditoria'
+        '400':
+          description: Payload inválido.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Credencial corporativa inválida.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: Consumidor no autorizado.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: Operación inexistente.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '409':
+          description: Transición incompatible.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '410':
+          description: Reserva expirada.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Error interno.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '503':
+          description: Dependencia no disponible.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+        - ProxyToken: []
+          ProxyAccess: []
+          AuthorizedConsumer: []
+
+  /interno/eventos-de-auditoria/cancelar:
+    post:
+      tags:
+        - Coordinación de auditoría
+      summary: Cancelar una operación de auditoría
+      description: |-
+        Cancela únicamente una operación PENDIENTE cuando no hubo cambio
+        efectivo. No borra la operación ni crea un evento histórico.
+        Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
+      parameters:
+        - $ref: '#/parameters/Token'
+        - $ref: '#/parameters/AccessId'
+        - $ref: '#/parameters/ConsumerId'
+        - $ref: '#/parameters/CorrelationId'
+        - in: body
+          name: request
+          required: true
+          schema:
+            $ref: '#/definitions/CancelarAuditoriaDTO'
+      responses:
+        '200':
+          description: Operación cancelada o repetición compatible.
+          schema:
+            $ref: '#/definitions/RespuestaOperacionAuditoria'
+        '400':
+          description: Payload inválido.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Credencial corporativa inválida.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: Consumidor no autorizado.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: Operación inexistente.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '409':
+          description: Transición incompatible.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '410':
+          description: Reserva expirada.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Error interno.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '503':
+          description: Dependencia no disponible.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+        - ProxyToken: []
+          ProxyAccess: []
+          AuthorizedConsumer: []
+
+  /interno/eventos-de-auditoria/reconciliacion:
+    post:
+      tags:
+        - Coordinación de auditoría
+      summary: Reportar el resultado de una reconciliación
+      description: |-
+        Endpoint incluido en la versión 1.0 para cerrar REQUIERE_RECONCILIACION
+        o registrar INCONSISTENTE. Es idempotente y no altera un evento histórico
+        confirmado. Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
+      parameters:
+        - $ref: '#/parameters/Token'
+        - $ref: '#/parameters/AccessId'
+        - $ref: '#/parameters/ConsumerId'
+        - $ref: '#/parameters/CorrelationId'
+        - in: body
+          name: request
+          required: true
+          schema:
+            $ref: '#/definitions/ReconciliarAuditoriaDTO'
+      responses:
+        '200':
+          description: Resultado de reconciliación registrado.
+          schema:
+            $ref: '#/definitions/RespuestaOperacionAuditoria'
+        '400':
+          description: Resultado o payload inválido.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Credencial corporativa inválida.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: Consumidor no autorizado.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: Operación inexistente.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '409':
+          description: Resultado incompatible con el estado terminal.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Error interno.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '503':
+          description: Dependencia no disponible.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+        - ProxyToken: []
+          ProxyAccess: []
+          AuthorizedConsumer: []
+
+  /interno/eventos-de-auditoria/{claveIdempotencia}:
+    get:
+      tags:
+        - Coordinación de auditoría
+      summary: Consultar el estado de una operación de auditoría
+      description: |-
+        Consulta por clave dentro del consumidor autenticado. Una operación
+        expirada se devuelve con HTTP 200 y estado EXPIRADA para permitir la
+        reconciliación; no se revela la existencia de claves de otro consumidor.
+        Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
+      parameters:
+        - $ref: '#/parameters/Token'
+        - $ref: '#/parameters/AccessId'
+        - $ref: '#/parameters/ConsumerId'
+        - $ref: '#/parameters/CorrelationId'
+        - name: claveIdempotencia
+          in: path
+          required: true
+          type: string
+          minLength: 1
+          maxLength: 255
+      responses:
+        '200':
+          description: Estado de operación encontrado.
+          schema:
+            $ref: '#/definitions/RespuestaOperacionAuditoria'
+        '400':
+          description: Clave inválida.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Credencial corporativa inválida.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: Consumidor no autorizado.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: Operación inexistente para el consumidor.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Error interno.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '503':
+          description: Dependencia no disponible.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+        - ProxyToken: []
+          ProxyAccess: []
+          AuthorizedConsumer: []
+
+  /api/bitacora:
+    post:
+      tags:
+        - Bitácora
+      summary: Consultar eventos de auditoría
+      description: Consulta eventos por módulo y, opcionalmente, por rango de fechas y usuario.
+      parameters:
+        - $ref: '#/parameters/CorrelationId'
+        - in: body
+          name: request
+          description: Filtros de consulta.
+          required: true
+          schema:
+            $ref: '#/definitions/ConsultarBitacoraDTO'
+      responses:
+        '200':
+          description: Consulta exitosa.
+          schema:
+            $ref: '#/definitions/RespuestaConsultaBitacora'
+        '400':
+          description: Parámetros incorrectos.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Credencial del proxy o identificador de acceso ausente o inválido.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: Consumidor ausente o no autorizado.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: No existe información para los filtros enviados.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Error interno del servidor.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+        - ProxyToken: []
+          ProxyAccess: []
+          AuthorizedConsumer: []
+
+  /api/bitacora/{idBitacora}:
+    get:
+      tags:
+        - Bitácora
+      summary: Consultar un evento de auditoría por identificador
+      description: Devuelve el detalle completo de un evento por su ObjectId hexadecimal.
+      parameters:
+        - $ref: '#/parameters/CorrelationId'
+        - name: idBitacora
+          in: path
+          description: Identificador persistido del evento.
+          required: true
+          type: string
+          minLength: 24
+          maxLength: 24
+          pattern: '^[0-9a-fA-F]{24}$'
+      responses:
+        '200':
+          description: Consulta exitosa.
+          schema:
+            $ref: '#/definitions/RespuestaEventoBitacora'
+        '400':
+          description: Identificador inválido.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Credencial del proxy o identificador de acceso ausente o inválido.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: Consumidor ausente o no autorizado.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: No existe el evento solicitado.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Error interno del servidor.
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+        - ProxyToken: []
+          ProxyAccess: []
+          AuthorizedConsumer: []
+
+parameters:
+  Token:
+    name: token
+    in: header
+    description: Credencial del proxy; nunca registrar su valor.
+    required: true
+    type: string
+  AccessId:
+    name: x-id-acceso
+    in: header
+    description: Identificador de acceso corporativo; nunca registrar su valor.
+    required: true
+    type: string
+  ConsumerId:
+    name: x-id-consumidor
+    in: header
+    description: Consumidor técnico inyectado por el proxy y validado por allowlist.
+    required: true
+    type: string
+  CorrelationId:
+    name: x-id-correlacion
+    in: header
+    description: Identificador opcional para correlación y trazabilidad de la solicitud.
+    required: false
+    type: string
+    maxLength: 255
+
+definitions:
+  PrepararAuditoriaDTO:
+    type: object
+    additionalProperties: false
+    required:
+      - idOperacion
+      - claveIdempotencia
+      - idModulo
+      - idUsuario
+      - tipoAccion
+      - descripcionAccion
+    properties:
+      idOperacion:
+        type: string
+        maxLength: 255
+      claveIdempotencia:
+        type: string
+        maxLength: 255
+      idCorrelacion:
+        type: string
+        maxLength: 255
+      idModulo:
+        type: string
+        maxLength: 255
+        pattern: '^[^.$\\u0000-\\u001F\\u007F]+$'
+      idUsuario:
+        type: string
+        maxLength: 255
+      tipoAccion:
+        type: string
+        enum:
+          - CONSULTAR
+          - REGISTRAR
+          - EDITAR
+          - ELIMINAR
+      descripcionAccion:
+        type: string
+        maxLength: 4000
+      datosAnteriores:
+        $ref: '#/definitions/DocumentoAuditoria'
+      datosActuales:
+        $ref: '#/definitions/DocumentoAuditoria'
+
+  ConfirmarAuditoriaDTO:
+    type: object
+    additionalProperties: false
+    required:
+      - idOperacion
+      - claveIdempotencia
+      - motivo
+    properties:
+      idOperacion:
+        type: string
+        maxLength: 255
+      claveIdempotencia:
+        type: string
+        maxLength: 255
+      idCorrelacion:
+        type: string
+        maxLength: 255
+      motivo:
+        type: string
+        enum:
+          - CAMBIO_APLICADO
+      datosActuales:
+        $ref: '#/definitions/DocumentoAuditoria'
+
+  CancelarAuditoriaDTO:
+    type: object
+    additionalProperties: false
+    required:
+      - idOperacion
+      - claveIdempotencia
+      - motivo
+    properties:
+      idOperacion:
+        type: string
+        maxLength: 255
+      claveIdempotencia:
+        type: string
+        maxLength: 255
+      idCorrelacion:
+        type: string
+        maxLength: 255
+      motivo:
+        type: string
+        enum:
+          - CAMBIO_NO_APLICADO
+          - DUPLICADO_SIN_CAMBIO
+          - VALIDACION_NEGOCIO
+
+  ReconciliarAuditoriaDTO:
+    type: object
+    additionalProperties: false
+    required:
+      - idOperacion
+      - claveIdempotencia
+      - resultadoReconciliacion
+      - motivo
+    properties:
+      idOperacion:
+        type: string
+        maxLength: 255
+      claveIdempotencia:
+        type: string
+        maxLength: 255
+      idCorrelacion:
+        type: string
+        maxLength: 255
+      resultadoReconciliacion:
+        type: string
+        enum:
+          - APLICADO
+          - NO_APLICADO
+          - DESCONOCIDO
+          - INCONSISTENTE
+      motivo:
+        type: string
+        maxLength: 4000
+      datosVerificados:
+        $ref: '#/definitions/DocumentoAuditoria'
+
+  OperacionAuditoria:
+    type: object
+    required:
+      - idOperacion
+      - claveIdempotencia
+      - estado
+      - estadoCambio
+    properties:
+      idOperacion:
+        type: string
+      claveIdempotencia:
+        type: string
+      estado:
+        type: string
+        enum:
+          - PENDIENTE
+          - CONFIRMADA
+          - CANCELADA
+          - EXPIRADA
+          - REQUIERE_RECONCILIACION
+          - INCONSISTENTE
+      estadoCambio:
+        type: string
+        description: Estado funcional normalizado; estado conserva el valor técnico de Bitácora.
+        enum:
+          - CAMBIO_INICIADO
+          - AUDITORIA_PREPARADA
+          - CAMBIO_APLICADO
+          - AUDITORIA_CONFIRMADA
+          - AUDITORIA_CANCELADA
+          - CAMBIO_REQUIERE_RECONCILIACION
+          - CAMBIO_INCONSISTENTE
+      fechaExpiracion:
+        type: string
+        format: date-time
+      idBitacora:
+        type: string
+        minLength: 24
+        maxLength: 24
+        pattern: '^[0-9a-fA-F]{24}$'
+      requiereIncidente:
+        type: boolean
+      historialTransiciones:
+        type: array
+        items:
+          $ref: '#/definitions/TransicionAuditoria'
+
+  TransicionAuditoria:
+    type: object
+    required:
+      - estadoNuevo
+      - codigoMotivo
+    properties:
+      estadoAnterior:
+        type: string
+      estadoNuevo:
+        type: string
+      codigoMotivo:
+        type: string
+      fechaTransicion:
+        type: string
+        format: date-time
+
+  RespuestaOperacionAuditoria:
+    allOf:
+      - $ref: '#/definitions/PortalDivisasResponse'
+      - type: object
+        required:
+          - resultado
+        properties:
+          resultado:
+            $ref: '#/definitions/OperacionAuditoria'
+
+  CrearEventoAuditoriaDTO:
+    type: object
+    additionalProperties: false
+    required:
+      - claveIdempotencia
+      - idUsuario
+      - idModulo
+      - tipoAccion
+      - descripcionAccion
+    properties:
+      claveIdempotencia:
+        type: string
+        maxLength: 255
+        description: Clave idempotente del evento dentro del consumidor autorizado.
+      idUsuario:
+        type: string
+        maxLength: 255
+      idModulo:
+        type: string
+        maxLength: 255
+        pattern: '^[^.$\\u0000-\\u001F\\u007F]+$'
+      tipoAccion:
+        type: string
+        enum:
+          - CONSULTAR
+          - REGISTRAR
+          - EDITAR
+          - ELIMINAR
+      descripcionAccion:
+        type: string
+        maxLength: 4000
+        description: Descripción contractual de la acción auditada.
+      nombre:
+        type: string
+        maxLength: 255
+      apellidoPaterno:
+        type: string
+        maxLength: 255
+      apellidoMaterno:
+        type: string
+        maxLength: 255
+      datosAnteriores:
+        $ref: '#/definitions/DocumentoAuditoria'
+      datosActuales:
+        $ref: '#/definitions/DocumentoAuditoria'
+
+  ConsultarBitacoraDTO:
+    type: object
+    additionalProperties: false
+    required:
+      - idModulo
+    properties:
+      idModulo:
+        type: string
+        maxLength: 255
+        pattern: '^[^.$\\u0000-\\u001F\\u007F]+$'
+      fechaInicio:
+        type: string
+        maxLength: 10
+        pattern: '^\\d{4}-\\d{2}-\\d{2}$'
+        description: Fecha inicial inclusiva, en formato YYYY-MM-DD. Debe enviarse junto con fechaFin.
+      fechaFin:
+        type: string
+        maxLength: 10
+        pattern: '^\\d{4}-\\d{2}-\\d{2}$'
+        description: Fecha final inclusiva, en formato YYYY-MM-DD. Debe enviarse junto con fechaInicio.
+      idUsuario:
+        type: string
+        maxLength: 255
+        pattern: '^[^.$\\u0000-\\u001F\\u007F]+$'
+
+  DocumentoAuditoria:
+    type: object
+    description: Documento JSON de estado anterior o actual; no debe contener credenciales ni PII innecesaria.
+    additionalProperties: true
+
+  EventoAuditoria:
+    type: object
+    required:
+      - id
+      - idModulo
+      - idUsuario
+      - tipoAccion
+      - descripcionAccion
+      - detalle
+    properties:
+      id:
+        type: string
+        minLength: 24
+        maxLength: 24
+        pattern: '^[0-9a-fA-F]{24}$'
+      idModulo:
+        type: string
+        maxLength: 255
+      idUsuario:
+        type: string
+        maxLength: 255
+      nombre:
+        type: string
+        maxLength: 255
+      apellidoPaterno:
+        type: string
+        maxLength: 255
+      apellidoMaterno:
+        type: string
+        maxLength: 255
+      tipoAccion:
+        type: string
+        enum:
+          - CONSULTAR
+          - REGISTRAR
+          - EDITAR
+          - ELIMINAR
+      descripcionAccion:
+        type: string
+        maxLength: 4000
+      detalle:
+        type: boolean
+      datosAnteriores:
+        $ref: '#/definitions/DocumentoAuditoria'
+      datosActuales:
+        $ref: '#/definitions/DocumentoAuditoria'
+
+  PortalDivisasResponse:
+    type: object
+    required:
+      - codigo
+      - mensaje
+      - folio
+    properties:
+      codigo:
+        type: string
+        example: 200.Portal-Divisas-Configuraciones-Bitacora.200
+      mensaje:
+        type: string
+        example: Operación exitosa.
+      folio:
+        type: string
+        description: Identificador de correlación de la operación.
+      info:
+        type: string
+        format: uri
+      detalles:
+        type: array
+        items:
+          type: string
+
+  RespuestaCreacionEvento:
+    allOf:
+      - $ref: '#/definitions/PortalDivisasResponse'
+      - type: object
+        properties:
+          resultado:
+            type: object
+            required:
+              - id
+            properties:
+              id:
+                type: string
+                minLength: 24
+                maxLength: 24
+                pattern: '^[0-9a-fA-F]{24}$'
+
+  RespuestaConsultaBitacora:
+    allOf:
+      - $ref: '#/definitions/PortalDivisasResponse'
+      - type: object
+        properties:
+          resultado:
+            type: array
+            items:
+              $ref: '#/definitions/EventoAuditoria'
+
+  RespuestaEventoBitacora:
+    allOf:
+      - $ref: '#/definitions/PortalDivisasResponse'
+      - type: object
+        properties:
+          resultado:
+            $ref: '#/definitions/EventoAuditoria'
+
+  ErrorResponse:
+    type: object
+    required:
+      - codigo
+      - mensaje
+      - folio
+    properties:
+      codigo:
+        type: string
+        description: Código con formato {status}.Portal-Divisas-Configuraciones-Bitacora.{status}.
+        example: 400.Portal-Divisas-Configuraciones-Bitacora.400
+      mensaje:
+        type: string
+      folio:
+        type: string
+      info:
+        type: string
+        format: uri
+      detalles:
+        type: array
+        items:
+          type: string

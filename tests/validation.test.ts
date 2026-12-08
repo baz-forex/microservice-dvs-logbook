@@ -48,7 +48,7 @@ describe('logbook DTO validation contract', () => {
         descripcion: 'Registro sintético',
         id: '65a160800000000000000001',
         moduleId: 'TEF/DIVISAS',
-        correlationId: 'synthetic-correlation'
+        idCorrelacion: 'synthetic-correlation'
       },
       bodyMetadata(CreateAuditEventDto)
     )).rejects.toSatisfy((error: unknown) => {
@@ -56,7 +56,7 @@ describe('logbook DTO validation contract', () => {
       expect((error as HttpCustomException).details).toEqual(expect.arrayContaining([
         expect.stringContaining('id'),
         expect.stringContaining('moduleId'),
-        expect.stringContaining('correlationId')
+        expect.stringContaining('idCorrelacion')
       ]));
       return true;
     });

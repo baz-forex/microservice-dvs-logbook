@@ -18,7 +18,7 @@ enviados por el microservicio.
   `previousState` y `currentState` del contrato de entrada.
 - Aceptar `idUsuario` como dato confiable del payload; `consumerId` continuará
   utilizándose exclusivamente para autenticar y autorizar al consumidor.
-- Asignar `correlationId` automáticamente mediante `correlator.getId()` y
+- Asignar `idCorrelacion` automáticamente mediante `correlator.getId()` y
   rechazarlo si llega en el body.
 - Generar `_id` automáticamente al insertar en MongoDB/DocumentDB y devolver
   su representación hexadecimal en la respuesta.

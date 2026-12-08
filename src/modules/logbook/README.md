@@ -66,10 +66,19 @@ require deleting data.
 
 `consumerId` is obtained only from the authorized principal. It authorizes the
 request and scopes idempotency; it never replaces `idUsuario` and is not
-returned. `correlationId` is obtained from the request context, so a body value
+returned. `idCorrelacion` is obtained from the request context, so a body value
 is rejected. Persistence generates `_id`; a successful response is `201` with
-the generated hexadecimal `id`. Reusing `claveIdempotencia` for the same
-consumer returns `409`; another authorized consumer may reuse the key.
+the generated hexadecimal `id`, inside an envelope with `mensaje`, `folio` and
+`resultado`, without `codigo`. Reusing `claveIdempotencia` for the same
+consumer returns `409` with the
+`409.Portal-Divisas-Configuraciones-Bitacora.409409` code; another authorized
+consumer may reuse the key.
+
+All logbook error envelopes use
+`<status>.Portal-Divisas-Configuraciones-Bitacora.<status><status>`, `info`,
+and the singular `detalle` array. The corresponding `x-codigo`, `x-info` and
+`x-detalle` headers contain the same public values. Authentication and
+authorization failures never expose credentials or internal causes.
 
 `datosAnteriores` and `datosActuales` are intentionally untyped business
 documents. Each module may send its own properties; the service applies only

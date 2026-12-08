@@ -32,6 +32,8 @@ export function buildAuditFilter(filter: AuditEventFilter): AuditFilter {
   return {
     idModulo: filter.moduleId,
     ...(filter.userId === undefined ? {} : { idUsuario: filter.userId }),
+    idConsumidor: { $exists: true },
+    idCorrelacion: { $exists: true },
     _id: idFilter
   };
 }
@@ -44,19 +46,19 @@ export class AuditPersistenceOperations
 
   async ensureIdempotencyIndex(): Promise<void> {
     await this.collection.createIndex(
-      { consumerId: 1, claveIdempotencia: 1 },
+      { idConsumidor: 1, claveIdempotencia: 1 },
       {
         unique: true,
-        name: 'ux_bitacora_consumer_idempotency',
+        name: 'ux_bitacora_id_consumidor_idempotency',
         partialFilterExpression: {
-          consumerId: { $exists: true },
+          idConsumidor: { $exists: true },
           claveIdempotencia: { $exists: true }
         }
       }
     );
   }
 
-  async register(event: AuditEvent, context: { readonly consumerId: string }): Promise<string> {
+  async register(event: AuditEvent, context: { readonly idConsumidor: string }): Promise<string> {
     try {
       const result = await this.collection.insertOne(
         toAuditEventDocument(event, context) as AuditEventInsertDocument & Document
@@ -79,7 +81,9 @@ export class AuditPersistenceOperations
   async findById(id: string): Promise<AuditEvent | undefined> {
     if (!/^[0-9a-f]{24}$/iu.test(id)) return undefined;
     const document = await this.collection.findOne({
-      _id: ObjectId.createFromHexString(id)
+      _id: ObjectId.createFromHexString(id),
+      idConsumidor: { $exists: true },
+      idCorrelacion: { $exists: true }
     });
     return document === null ? undefined : fromAuditEventDocument(document);
   }
@@ -100,10 +104,10 @@ function isDuplicateKeyError(error: unknown): boolean {
     return false;
   }
   if ('keyPattern' in error && typeof error.keyPattern === 'object' && error.keyPattern !== null) {
-    return 'consumerId' in error.keyPattern && 'claveIdempotencia' in error.keyPattern;
+    return 'idConsumidor' in error.keyPattern && 'claveIdempotencia' in error.keyPattern;
   }
   if ('indexName' in error && typeof error.indexName === 'string') {
-    return error.indexName === 'ux_bitacora_consumer_idempotency';
+    return error.indexName === 'ux_bitacora_id_consumidor_idempotency';
   }
   return false;
 }

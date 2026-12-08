@@ -123,9 +123,9 @@ describe('Logbook HTTP smoke', () => {
     );
     expect(authorizedOutput).not.toContain(consumerId);
     expect(created.body).toMatchObject({
-      codigo: '200.Portal-Divisas.200',
       resultado: { id: expect.stringMatching(/^[0-9a-f]{24}$/iu) }
     });
+    expect(created.body).not.toHaveProperty('codigo');
     const createdId = created.body.resultado.id;
 
     const listed = await request(app.getHttpServer())
@@ -136,7 +136,6 @@ describe('Logbook HTTP smoke', () => {
       .send({ idModulo: 'TEF/DIVISAS' })
       .expect(200);
     expect(listed.body).toMatchObject({
-      codigo: '200.Portal-Divisas.200',
       resultado: [
         {
           id: createdId,
@@ -148,6 +147,7 @@ describe('Logbook HTTP smoke', () => {
         }
       ]
     });
+    expect(listed.body).not.toHaveProperty('codigo');
     expect(listed.body.resultado[0]).not.toHaveProperty('datosAnteriores');
     expect(listed.body.resultado[0]).not.toHaveProperty('datosActuales');
 
@@ -158,13 +158,13 @@ describe('Logbook HTTP smoke', () => {
       .set('consumerId', consumerId)
       .expect(200);
     expect(individual.body).toMatchObject({
-      codigo: '200.Portal-Divisas.200',
       resultado: {
         id: createdId,
         datosAnteriores: { active: false },
         datosActuales: { active: true }
       }
     });
+    expect(individual.body).not.toHaveProperty('codigo');
 
     await request(app.getHttpServer())
       .get(`${config.microservicePath}/api/bitacora/65a160800000000000000009`)
@@ -196,7 +196,7 @@ describe('Logbook HTTP smoke', () => {
       .send(payload)
       .expect(409);
     expect(duplicate.body).toMatchObject({
-      codigo: '409.Portal-Divisas.409',
+      codigo: '409.Portal-Divisas-Configuraciones-Bitacora.409409',
       mensaje: 'El evento ya fue registrado.'
     });
 
@@ -228,10 +228,10 @@ describe('Logbook HTTP smoke', () => {
       .send({ ...payload, unexpected: true })
       .expect(400);
     expect(invalid.body).toMatchObject({
-      codigo: '400.Portal-Divisas.400',
+      codigo: '400.Portal-Divisas-Configuraciones-Bitacora.400400',
       mensaje: 'Petición no válida.'
     });
-    expect(invalid.body.detalles).toEqual(expect.arrayContaining([
+    expect(invalid.body.detalle).toEqual(expect.arrayContaining([
       expect.stringContaining('unexpected')
     ]));
 
@@ -243,7 +243,7 @@ describe('Logbook HTTP smoke', () => {
       .send({ ...payload, datosActuales: { $where: 'synthetic' } })
       .expect(400);
     expect(malicious.body).toMatchObject({
-      codigo: '400.Portal-Divisas.400',
+      codigo: '400.Portal-Divisas-Configuraciones-Bitacora.400400',
       mensaje: 'Petición no válida.'
     });
 
@@ -252,10 +252,10 @@ describe('Logbook HTTP smoke', () => {
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
       .set('consumerId', consumerId)
-      .send({ ...payload, correlationId: 'consumer-supplied-correlation' })
+      .send({ ...payload, idCorrelacion: 'consumer-supplied-correlation' })
       .expect(400);
     expect(invalidIdentifier.body).toMatchObject({
-      codigo: '400.Portal-Divisas.400',
+      codigo: '400.Portal-Divisas-Configuraciones-Bitacora.400400',
       mensaje: 'Petición no válida.'
     });
 

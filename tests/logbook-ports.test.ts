@@ -26,7 +26,7 @@ describe('logbook application ports', () => {
       resolve: async (_context) => ({ userId: 'synthetic-user' })
     };
     const authorization: AuditConsumerAuthorizationPort = {
-      authorize: async context => ({ consumerId: context.candidateConsumerId ?? 'synthetic-consumer' })
+      authorize: async context => ({ idConsumidor: context.candidateIdConsumidor ?? 'synthetic-consumer' })
     };
     const policy: AuditPolicyPort = {
       getDecision: async operation => ({

@@ -6,7 +6,7 @@ import {
 } from '../src/modules/logbook/infrastructure/audit-event.mapper';
 
 describe('logbook audit mapper', () => {
-  it('maps the domain event to native ObjectId and legacy BSON field names', () => {
+  it('maps the domain event to native ObjectId and canonical technical fields', () => {
     const event = AuditEvent.create({
       id: '65a160800000000000000001',
       moduleId: 'TEF/DIVISAS',
@@ -19,12 +19,12 @@ describe('logbook audit mapper', () => {
       action: 'EDITAR',
       description: 'Cambio sintético',
       idempotencyKey: 'synthetic-idempotency-key',
-      correlationId: 'synthetic-correlation',
+      idCorrelacion: 'synthetic-correlation',
       previousState: { active: false, limits: [0, 1] },
       currentState: { active: true, limits: [1, 2] }
     });
 
-    const document = toAuditEventDocument(event, { consumerId: 'synthetic-consumer' });
+    const document = toAuditEventDocument(event, { idConsumidor: 'synthetic-consumer' });
 
     expect(document).toEqual({
       idModulo: 'TEF/DIVISAS',
@@ -34,9 +34,9 @@ describe('logbook audit mapper', () => {
       apellidoMaterno: 'Example',
       tipoAccion: 'EDITAR',
       descripcionAccion: 'Cambio sintético',
-      consumerId: 'synthetic-consumer',
+      idConsumidor: 'synthetic-consumer',
       claveIdempotencia: 'synthetic-idempotency-key',
-      correlationId: 'synthetic-correlation',
+      idCorrelacion: 'synthetic-correlation',
       datosAnteriores: { active: false, limits: [0, 1] },
       datosActuales: { active: true, limits: [1, 2] }
     });
@@ -50,7 +50,7 @@ describe('logbook audit mapper', () => {
       _id: ObjectId.createFromHexString('65a160800000000000000001'),
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
-      consumerId: 'synthetic-consumer',
+      idConsumidor: 'synthetic-consumer',
       claveIdempotencia: 'synthetic-idempotency-key',
       tipoAccion: 'REGISTRAR',
       descripcionAccion: 'Alta sintética',
@@ -66,7 +66,7 @@ describe('logbook audit mapper', () => {
       description: 'Alta sintética',
       currentState: { active: false, amount: 0 }
     });
-    expect(event.correlationId).toBeUndefined();
+    expect(event.idCorrelacion).toBeUndefined();
     expect(event.previousState).toBeUndefined();
   });
 
@@ -75,6 +75,7 @@ describe('logbook audit mapper', () => {
       _id: 'legacy-audit-1',
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
+      idConsumidor: 'synthetic-consumer',
       tipoAccion: 'REGISTRAR',
       descripcionAccion: 'Registro sintético'
     })).toThrow('Invalid persisted audit field: _id');
@@ -85,6 +86,7 @@ describe('logbook audit mapper', () => {
       _id: ObjectId.createFromHexString('65a160800000000000000002'),
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
+      idConsumidor: 'synthetic-consumer',
       tipoAccion: 'UNKNOWN',
       descripcionAccion: 'Registro sintético'
     })).toThrow('Invalid persisted audit action');
@@ -93,6 +95,7 @@ describe('logbook audit mapper', () => {
       _id: ObjectId.createFromHexString('65a160800000000000000003'),
       idModulo: 'TEF/DIVISAS',
       idUsuario: 'synthetic-user',
+      idConsumidor: 'synthetic-consumer',
       tipoAccion: 'REGISTRAR',
       descripcionAccion: 'Registro sintético',
       datosActuales: []
@@ -111,7 +114,7 @@ describe('logbook audit mapper', () => {
       currentState
     });
 
-    const document = toAuditEventDocument(event, { consumerId: 'synthetic-consumer' });
+    const document = toAuditEventDocument(event, { idConsumidor: 'synthetic-consumer' });
     currentState.active = false;
     (document.datosActuales as { active: boolean }).active = false;
 

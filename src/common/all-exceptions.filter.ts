@@ -10,7 +10,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const context = host.switchToHttp();
     const res = context.getResponse<Response>();
     const req = context.getRequest<Request>();
-    const folio = req.header('x-correlation-id') || req.header('x-request-id');
+    const folio = req.header('x-id-correlacion') || req.header('x-request-id');
 
     if (exception instanceof HttpCustomException) {
       const status = exception.getStatus();

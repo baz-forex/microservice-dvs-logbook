@@ -42,7 +42,7 @@ export interface AuditEventProperties {
   readonly action: AuditAction;
   readonly description: string;
   readonly idempotencyKey?: string;
-  readonly correlationId?: string;
+  readonly idCorrelacion?: string;
   readonly previousState?: AuditDocument;
   readonly currentState?: AuditDocument;
 }
@@ -61,7 +61,7 @@ export class AuditEvent {
   readonly action: AuditAction;
   readonly description: string;
   readonly idempotencyKey: string | undefined;
-  readonly correlationId: string | undefined;
+  readonly idCorrelacion: string | undefined;
   readonly previousState: AuditDocument | undefined;
   readonly currentState: AuditDocument | undefined;
 
@@ -80,9 +80,9 @@ export class AuditEvent {
     this.idempotencyKey = properties.idempotencyKey === undefined
       ? undefined
       : validateText(properties.idempotencyKey, 'idempotencyKey', AUDIT_LIMITS.identifier, false);
-    this.correlationId = properties.correlationId === undefined
+    this.idCorrelacion = properties.idCorrelacion === undefined
       ? undefined
-      : validateText(properties.correlationId, 'correlationId', AUDIT_LIMITS.identifier, false);
+      : validateText(properties.idCorrelacion, 'idCorrelacion', AUDIT_LIMITS.identifier, false);
     this.previousState = validateDocument(properties.previousState, 'previousState');
     this.currentState = validateDocument(properties.currentState, 'currentState');
 
@@ -101,7 +101,7 @@ export class AuditEvent {
       action: this.action,
       description: this.description,
       ...(this.idempotencyKey === undefined ? {} : { idempotencyKey: this.idempotencyKey }),
-      ...(this.correlationId === undefined ? {} : { correlationId: this.correlationId }),
+      ...(this.idCorrelacion === undefined ? {} : { idCorrelacion: this.idCorrelacion }),
       ...(this.previousState === undefined ? {} : { previousState: this.previousState }),
       ...(this.currentState === undefined ? {} : { currentState: this.currentState })
     });

@@ -28,7 +28,7 @@ export class DocumentDbAuditRepository
     );
   }
 
-  register(event: AuditEvent, context: { readonly consumerId: string }): Promise<string> {
+  register(event: AuditEvent, context: { readonly idConsumidor: string }): Promise<string> {
     return this.persistence.register(event, context);
   }
 

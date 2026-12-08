@@ -5,7 +5,7 @@ export interface CatalogMetric {
   status: number;
   durationMs: number;
   requestId?: string;
-  correlationId?: string;
+  idCorrelacion?: string;
   traceId?: string;
   outcome: 'success' | 'error' | 'timeout' | 'compensation' | 'parity-difference' | 'fallback';
   retries?: number;

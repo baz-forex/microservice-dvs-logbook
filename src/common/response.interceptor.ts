@@ -9,15 +9,14 @@ import { response, type ApiResponse } from './response';
 export class ResponseInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest<Request>();
-    const correlationId = request.header('x-correlation-id')
-      || request.header('x-request-id')
+    const idCorrelacion = request.header('x-id-correlacion')
       || correlator.getId()
       || randomUUID();
 
     return next.handle().pipe(
       map((data: unknown) => {
         if (this.isApiResponse(data)) return data;
-        return response('OK', data === undefined ? undefined : data, undefined, correlationId);
+        return response('OK', data === undefined ? undefined : data, undefined, idCorrelacion);
       })
     );
   }
@@ -25,8 +24,7 @@ export class ResponseInterceptor implements NestInterceptor {
   private isApiResponse(data: unknown): data is ApiResponse {
     if (typeof data !== 'object' || data === null) return false;
     const value = data as Partial<ApiResponse>;
-    return typeof value.codigo === 'string'
-      && typeof value.mensaje === 'string'
+    return typeof value.mensaje === 'string'
       && typeof value.folio === 'string';
   }
 }

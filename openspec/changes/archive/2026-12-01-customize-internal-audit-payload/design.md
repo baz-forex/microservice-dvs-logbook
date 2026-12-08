@@ -3,7 +3,7 @@
 ## Context
 
 El endpoint interno actual recibe un DTO con `id`, `moduleId`, `action`,
-`description`, estados en inglés y `correlationId`. El controlador deriva
+`description`, estados en inglés y `idCorrelacion`. El controlador deriva
 `idUsuario` desde `consumerId`, mientras el dominio exige que el evento ya
 tenga identificador antes de llegar a persistencia. El middleware global ya
 inicializa `express-correlation-id` y deja disponible la correlación para los
@@ -57,7 +57,7 @@ identidad internos. Los nombres de código permanecerán en inglés; la frontera
 HTTP conservará el contrato explícito en español.
 
 Se rechazarán mediante whitelist los nombres legacy y cualquier
-`correlationId` o `id` enviado por el consumidor.
+`idCorrelacion` o `id` enviado por el consumidor.
 
 ### 2. Separar autorización técnica de identidad funcional
 
@@ -73,7 +73,7 @@ El contexto técnico no reemplazará ni modificará `idUsuario`. Los valores de
 ### 3. Generación de correlación
 
 El controlador obtendrá `correlator.getId()` después de los guards y lo
-propagará al comando interno. El DTO no declarará `correlationId`, por lo que
+propagará al comando interno. El DTO no declarará `idCorrelacion`, por lo que
 un valor enviado en el body será rechazado. El middleware global sigue siendo
 responsable de conservar la cabecera entrante o generar el identificador de
 la solicitud.

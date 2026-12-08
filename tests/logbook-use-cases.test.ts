@@ -31,12 +31,12 @@ const event = AuditEvent.create({
 
 const command: RegisterAuditEventCommand = {
   idempotencyKey: 'synthetic-idempotency-key',
-  consumerId: 'synthetic-consumer',
+  idConsumidor: 'synthetic-consumer',
   moduleId: 'TEF/DIVISAS',
   identityContext: { userId: 'synthetic-user', moduleId: 'TEF/DIVISAS' },
   action: 'REGISTRAR',
   description: 'Alta sintética',
-  correlationId: 'synthetic-correlation'
+  idCorrelacion: 'synthetic-correlation'
 };
 
 function policy(decision: Partial<AuditPolicyDecision> = {}): AuditPolicyPort {
@@ -63,7 +63,7 @@ describe('logbook use cases', () => {
   it('registers an event through separated ports', async () => {
     const registration: AuditEventRegistrationPort = {
       register: async (_event, context) => {
-        expect(context).toEqual({ consumerId: 'synthetic-consumer' });
+        expect(context).toEqual({ idConsumidor: 'synthetic-consumer' });
         return '65a160800000000000000002';
       }
     };
