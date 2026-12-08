@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { UseEncryptionV2 } from '@gs/crypto';
 import { ProxyAuthGuard } from '@gs/proxy';
-import { ApiHeader, ApiOperation, ApiResponse as ApiResponseDoc, ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiOperation, ApiResponse as ApiResponseDoc, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { RegisterAuditEventUseCase } from '../application/use-cases/register-audit-event.use-case';
 import { GetAuditEventUseCase } from '../application/use-cases/get-audit-event.use-case';
 import { QueryAuditEventsUseCase } from '../application/use-cases/query-audit-events.use-case';
@@ -63,7 +63,9 @@ import correlator from 'express-correlation-id';
 })
 @ApiResponseDoc({ status: HttpStatus.UNAUTHORIZED, description: 'Credencial ausente o inválida.' })
 @ApiResponseDoc({ status: HttpStatus.FORBIDDEN, description: 'Consumidor no autorizado.' })
+@ApiSecurity({ 'proxy-token': [], 'proxy-access': [] })
 @Controller()
+@UseGuards(ProxyAuthGuard)
 export class LogbookController {
   constructor(
     private readonly registerAuditEventUseCase: RegisterAuditEventUseCase,
@@ -78,7 +80,7 @@ export class LogbookController {
 
   @Post('interno/eventos-de-auditoria')
   @HttpCode(HttpStatus.CREATED)
-  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({
     summary: 'Registra un evento de auditoría servicio-a-servicio',
@@ -143,7 +145,7 @@ export class LogbookController {
 
   @Post('api/bitacora')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Devuelve los registros de la bitácora' })
   @ApiResponseDoc({ status: HttpStatus.OK })
@@ -176,7 +178,7 @@ export class LogbookController {
   }
 
   @Get('api/bitacora/:idBitacora')
-  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Devuelve un registro de la bitácora por id' })
   @ApiResponseDoc({ status: HttpStatus.OK })
@@ -200,7 +202,7 @@ export class LogbookController {
 
   @Post('interno/eventos-de-auditoria/preparar')
   @HttpCode(HttpStatus.CREATED)
-  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Prepara una auditoría coordinada' })
   @ApiResponseDoc({ status: HttpStatus.CREATED, description: 'Reserva creada.' })
@@ -228,7 +230,7 @@ export class LogbookController {
 
   @Post('interno/eventos-de-auditoria/confirmar')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Confirma una auditoría coordinada' })
   @ApiResponseDoc({ status: HttpStatus.OK, description: 'Operación confirmada o repetición compatible.' })
@@ -255,7 +257,7 @@ export class LogbookController {
 
   @Post('interno/eventos-de-auditoria/cancelar')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Cancela una auditoría coordinada' })
   @ApiResponseDoc({ status: HttpStatus.OK, description: 'Operación cancelada.' })
@@ -283,7 +285,7 @@ export class LogbookController {
 
   @Get('interno/eventos-de-auditoria/:claveIdempotencia')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Consulta una auditoría coordinada' })
   @ApiResponseDoc({ status: HttpStatus.OK, description: 'Estado de coordinación.' })
@@ -305,7 +307,7 @@ export class LogbookController {
 
   @Post('interno/eventos-de-auditoria/reconciliacion')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Reconcilia una auditoría coordinada' })
   @ApiResponseDoc({ status: HttpStatus.OK, description: 'Resultado reconciliado.' })

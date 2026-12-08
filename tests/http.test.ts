@@ -3,6 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { KeysService } from '@gs/crypto';
 import { FailedProxyAuthException, ProxyAuthGuard } from '@gs/proxy';
 import { UnauthorizedCustomException } from '@gs/errors';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { createApplication } from '../src/main';
 
 const syntheticKeys = {
@@ -96,6 +97,37 @@ describe('Logbook HTTP smoke', () => {
   it('protects and registers the new internal audit endpoint with idempotency', async () => {
     const { app, config } = await createTestApplication();
     await app.init();
+
+    const openApiDocument = SwaggerModule.createDocument(
+      app,
+      new DocumentBuilder()
+        .addApiKey({ type: 'apiKey', name: config.proxyHeaderName, in: 'header' }, 'proxy-token')
+        .addApiKey({ type: 'apiKey', name: config.securityHeaderName, in: 'header' }, 'proxy-access')
+        .build()
+    );
+    const logbookOperations = Object.values(openApiDocument.paths)
+      .flatMap((pathItem) => Object.values(pathItem ?? {}))
+      .filter((operation): operation is NonNullable<typeof operation> =>
+        typeof operation === 'object' && operation !== null && 'tags' in operation
+        && operation.tags?.includes('Logbook') === true
+      );
+    expect(logbookOperations.length).toBeGreaterThan(0);
+    for (const operation of logbookOperations) {
+      expect(operation.security).toContainEqual({
+        'proxy-token': [],
+        'proxy-access': []
+      });
+      expect(operation.parameters).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          in: 'header',
+          name: 'x-id-consumidor',
+          required: true
+        })
+      ]));
+    }
+    expect(JSON.stringify(openApiDocument)).not.toContain('synthetic-token');
+    expect(JSON.stringify(openApiDocument)).not.toContain('synthetic-access');
+    expect(JSON.stringify(openApiDocument)).not.toContain('synthetic-private-key');
 
     const idConsumidor = 'synthetic-logbook-consumer';
     const payload = {
@@ -222,6 +254,43 @@ describe('Logbook HTTP smoke', () => {
       .expect(200);
     expect(afterDuplicate.body.resultado).toHaveLength(2);
     expect(new Set(afterDuplicate.body.resultado.map((item: { id: string }) => item.id)).size).toBe(2);
+
+    const rejectedAccess = 'synthetic-rejected-access';
+    const { result: rejectedRequest, output: rejectedAccessOutput } = await captureStdout(() =>
+      request(app.getHttpServer())
+        .post(endpoint)
+        .set('token', 'synthetic-token')
+        .set('x-id-acceso', rejectedAccess)
+        .set('x-id-consumidor', idConsumidor)
+        .send({
+          ...payload,
+          claveIdempotencia: 'synthetic-rejected-access-key',
+          idUsuario: 'synthetic-rejected-access-user'
+        })
+        .expect(401)
+    );
+    expect(rejectedRequest.body).toMatchObject({
+      codigo: expect.stringMatching(/^401\.Portal-Divisas-/u),
+      mensaje: expect.any(String)
+    });
+    expect(JSON.stringify(rejectedRequest.body)).not.toContain(rejectedAccess);
+    expect(JSON.stringify(rejectedRequest.body)).not.toContain(idConsumidor);
+    expect(rejectedAccessOutput).not.toContain(rejectedAccess);
+    expect(rejectedAccessOutput).not.toContain(idConsumidor);
+
+    const afterRejectedAccess = await request(app.getHttpServer())
+      .post(`${config.microservicePath}/api/bitacora`)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .set('x-id-consumidor', idConsumidor)
+      .send({ idModulo: 'TEF/DIVISAS' })
+      .expect(200);
+    expect(afterRejectedAccess.body.resultado).toHaveLength(2);
+    expect(afterRejectedAccess.body.resultado).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ idUsuario: 'synthetic-rejected-access-user' })
+      ])
+    );
 
     const invalid = await request(app.getHttpServer())
       .post(endpoint)
