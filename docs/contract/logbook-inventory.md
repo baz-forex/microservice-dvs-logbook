@@ -30,6 +30,16 @@ cutover, dual-write, backfill ni retiro de `catalogs`.
 > valores de identidad obtenidos de datos. Los ejemplos de payload deben ser
 > sintéticos.
 
+## Estado canónico de la migración de identificadores
+
+El contrato ejecutable nuevo acepta únicamente `x-id-consumidor` y
+`x-id-correlacion`; sus campos técnicos de persistencia son `idConsumidor` e
+`idCorrelacion`. Los nombres `consumerId`, `x-correlation-id` y
+`correlationId` se conservan únicamente en las secciones que citan evidencia
+histórica. No existe fallback, alias de transporte, dual-write ni backfill.
+Los documentos históricos sin campos canónicos quedan fuera de las consultas
+nuevas y no se transforman.
+
 ## 0. Gobernanza y fuentes de autoridad
 
 ### 0.0 Registro de aprobación y control de cambios
@@ -77,7 +87,7 @@ rollback.
 |---|---|---|
 | Endpoints | Secciones 2.1, 2.5 y 2.6 | Métodos, rutas, casing, owner y estado vigente/propuesto están clasificados |
 | Modelos | Secciones 2.1, 2.5 y YAML `definitions` | Requests, eventos, respuestas y envelope tienen nombres y ejemplos sintéticos |
-| Headers | Secciones 2.1, 2.5, 3 y YAML `x-security` | `token`, `x-id-acceso`, `x-id-consumidor` y correlación; `consumerId` sólo como compatibilidad versionada |
+| Headers | Secciones 2.1, 2.5, 3 y YAML `x-security` | `token`, `x-id-acceso`, `x-id-consumidor` y `x-id-correlacion`; los nombres legacy sólo son evidencia histórica |
 | Estados | Sección 2.2 y especificación SIEX, sección 5 | HTTP, estados de coordinación y transición terminal están descritos |
 | Errores | Sección 2.2 y especificación SIEX, sección 13.6 | Envelope, catálogo público, retry y reconciliación están definidos |
 | Idempotencia | Sección 2.5 y especificación SIEX, secciones 3 y 8 | Clave compuesta, huella, repetición compatible y conflicto están definidos |
@@ -143,21 +153,18 @@ nomenclatura para el contrato nuevo:
 
 | Concepto | Nombre canónico | Compatibilidad histórica |
 |---|---|---|
-| Header del consumidor | `x-id-consumidor` | `consumerId` en el runtime NestJS actual. |
+| Header del consumidor | `x-id-consumidor` | `consumerId` sólo como evidencia histórica; el runtime nuevo lo rechaza. |
 | Campo del consumidor | `idConsumidor` | `consumerId` en persistencia o índices históricos; no se agrega al payload cuando el header lo transporta. |
-| Header de correlación | `x-id-correlacion` | `x-correlation-id` sólo como compatibilidad de runtime durante una migración versionada; no es el nombre canónico publicado. |
-| Campo de correlación | `idCorrelacion` | El runtime interno conserva temporalmente el nombre legado hasta que un cambio OpenSpec controlado implemente la migración. |
+| Header de correlación | `x-id-correlacion` | `x-correlation-id` sólo como evidencia histórica; no es entrada válida. |
+| Campo de correlación | `idCorrelacion` | `correlationId` sólo como evidencia histórica; no se lee ni se escribe. |
 | Descripción | `descripcionAccion` | `descripcion` en el request actual del endpoint simple. |
 | Identificador de operación | `idOperacion` | Nombre nuevo del protocolo de coordinación. |
 | Clave de idempotencia | `claveIdempotencia` | Nombre canónico desde el contrato de registro interno. |
 
-La aprobación no implica que el runtime ya acepte `x-id-consumidor` ni
-`x-id-correlacion`, ni que la persistencia histórica haya sido migrada. Es una
-decisión contractual para la implementación nueva; la migración deberá ser
-versionada, observable y compatible con rollback. Mientras no exista esa
-migración, el runtime puede conservar `x-correlation-id` únicamente como
-compatibilidad interna controlada y no como header normativo para nuevos
-consumidores.
+La implementación canónica es breaking para consumidores legacy. La evidencia
+histórica no autoriza leer, escribir, convertir o eliminar documentos legacy.
+El despliegue debe ser observable y compatible con rollback de código e índices,
+sin revertir documentos.
 
 ## 1. Inventario funcional y técnico
 
@@ -214,11 +221,11 @@ El casing observado es `/api/bitacora` en minúsculas y `idBitacora` con `B`
 mayúscula. No se debe normalizar a otra variante.
 
 En el microservicio NestJS, ambas consultas requieren `token`, `x-id-acceso` y
-`consumerId`. `ProxyAuthGuard` autentica `token`; `UseEncryptionV2` ejecuta
+`x-id-consumidor`. `ProxyAuthGuard` autentica `token`; `UseEncryptionV2` ejecuta
 `KeysGuard` y valida `x-id-acceso` mediante el servicio corporativo antes de
 leer o autorizar `consumerId`. Una ausencia, rechazo, timeout o error de red
 en cualquiera de los dos controles corporativos responde `401` sin bypass. El
-valor de `consumerId` debe coincidir exactamente con un identificador configurado en
+valor de `x-id-consumidor` debe coincidir exactamente con un identificador configurado en
 `LOGBOOK_ALLOWED_CONSUMERS`; ausencia o falta de pertenencia responde `403` sin
 consultar Bitácora.
 
@@ -412,13 +419,13 @@ necesaria están prohibidos en logs, métricas, fixtures y trazas. La frontera
 `RedactingLogger` descarta mensajes sensibles emitidos por `@gs/crypto@0.1.1`;
 si la redacción no puede verificarse después de una actualización, el flujo
 queda bloqueado como gate de seguridad. Se conserva
-`idCorrelacion`/`requestId`/`traceId` conforme al adaptador corporativo. El
+`idCorrelacion`, `x-id-solicitud` y `x-id-traza` conforme al adaptador corporativo. El
 renombrado equivalente dentro del código requiere un cambio OpenSpec
 controlado; esta actualización documental no lo implementa.
 
-### 2.6 Protocolo de coordinación propuesto para consumidores
+### 2.6 Protocolo de coordinación TO-BE para consumidores
 
-La especificación técnica funcional de SIEX propone el siguiente contrato
+La especificación técnica funcional de SIEX define el siguiente contrato
 reutilizable para que cada consumidor aplique su cambio de negocio y Bitácora
 confirme, cancele o reconcilie la auditoría sin acceso directo a MongoDB:
 
@@ -430,13 +437,26 @@ POST /interno/eventos-de-auditoria/reconciliacion
 GET  /interno/eventos-de-auditoria/{claveIdempotencia}
 ```
 
-La propuesta define `idOperacion`, `claveIdempotencia` e `idCorrelacion` como
+El contrato define `idOperacion`, `claveIdempotencia` e `idCorrelacion` como
 conceptos distintos; `idCorrelacion` no puede sustituir a la clave de
-idempotencia. También propone la unicidad de `idConsumidor +
-claveIdempotencia`, estados de coordinación en español de México y una
-colección central `MonitoreoClientes.operacionesAuditoria` propiedad de
+idempotencia. También define la unicidad de `idConsumidor +
+claveIdempotencia`, estados de coordinación en español de México y la
+colección central `MonitoreoClientes.operacionesAuditoria`, propiedad de
 Bitácora, separada de la colección histórica
 `MonitoreoClientes.bitacoraPortalDivisas`.
+
+La configuración distingue ambas colecciones dentro de la base
+`MonitoreoClientes`:
+
+```dotenv
+LOGBOOK_DB=MonitoreoClientes
+LOGBOOK_COLLECTION=bitacoraPortalDivisas
+LOGBOOK_COORDINATION_COLLECTION=operacionesAuditoria
+```
+
+`estadoAuditoria`, `estadoCambio` e `historialTransiciones` pertenecen a
+`operacionesAuditoria`. No deben escribirse en `bitacoraPortalDivisas`, que
+conserva únicamente el evento histórico final.
 
 La matriz de reconciliación propuesta compara el estado central mediante API,
 la persistencia de negocio del consumidor y, si existe, su journal local. La
@@ -447,12 +467,13 @@ resultado desconocido mantiene `REQUIERE_RECONCILIACION`. El consumidor es
 responsable de conocer el resultado de negocio y Bitácora conserva el estado
 central y el historial de transiciones.
 
-Este protocolo queda clasificado como contrato propuesto y requiere, antes de
-su implementación o consumo por SIEX, resolver al menos:
+Este protocolo queda definido como contrato TO-BE candidato a la versión 1.0,
+pero no está habilitado para tráfico productivo. Antes de su implementación o
+consumo por SIEX deben cerrarse los siguientes gates:
 
 - payloads, respuestas, códigos y errores de cada operación;
-- adopción de `x-id-consumidor` como header canónico y su mapeo con el proxy
-  corporativo; `consumerId` queda solo como compatibilidad versionada;
+  - adopción de `x-id-consumidor` como header canónico y su mapeo con el proxy
+  corporativo; `consumerId` queda sólo como evidencia histórica rechazada;
 - estados persistentes, transiciones, expiración, reconciliación y política de
   idempotencia;
 - matriz operativa de reconciliación, fuentes de evidencia, ownership y
@@ -474,7 +495,7 @@ su implementación o consumo por SIEX, resolver al menos:
 | 401 | `AuthEntryPointJwt.java:23-46`. | Debe conservarse una respuesta pública compatible sin token ni causa sensible. |
 | 403 | `AuthAccessDeniedHandler` y regla de autorización global. | Debe probarse que no se consulta ni modifica información antes del rechazo. |
 | CORS/CSRF/sesión | CORS wildcard con credenciales, CSRF deshabilitado, sesión stateless. | Es evidencia AS-IS, no una decisión TO-BE. Cualquier endurecimiento requiere aprobación. |
-| Headers/logs | `LogApp` limpia caracteres de control, pero el flujo legacy debe revisarse para evitar cuerpos, PII o credenciales. | No copiar logs reales; conservar sólo `traceId`/`requestId` y metadatos mínimos. |
+| Headers/logs | `LogApp` limpia caracteres de control, pero el flujo legacy debe revisarse para evitar cuerpos, PII o credenciales. | No copiar logs reales; conservar sólo `x-id-traza`/`x-id-solicitud` e identificadores funcionales mínimos. |
 
 El destino conserva los headers corporativos configurables `token` y
 `x-id-acceso`, y agrega el contrato fijo de `consumerId`. Se acepta como premisa
@@ -498,6 +519,7 @@ o en el artefacto corporativo que lo complemente.
 | Colección/capacidad | Owner confirmado | Consumidores/evidencia | ACL o bloqueo |
 |---|---|---|---|
 | `MonitoreoClientes.bitacoraPortalDivisas` | Bitácora, bajo coordinación de Monitoreo de operaciones; pendiente de formalización documental de ownership de datos. | `BitacoraDao`; consumidores internos vía `BitacoraServiceImpl`. | `logbook` sólo debe acceder mediante su puerto; no dual-write. |
+| `MonitoreoClientes.operacionesAuditoria` | Bitácora, bajo coordinación de Monitoreo de operaciones; aprobación de datos, retención e índice requerida antes del cutover. | Consumidores internos únicamente mediante las cinco rutas de coordinación. | Acceso directo bloqueado; requiere índice único y ACL aprobados. |
 | Bitácoras de `Middleware` (notificaciones, caja, operación, enrolamiento, rechazos y otras observadas) | No confirmado por este assessment. | Propiedades Java y colecciones locales; no son `BitacoraDao`. | Bloqueado el acceso directo desde `logbook`; requiere owner y ACL. |
 | Bitácoras de clientes | Core/operación pendiente. | `ClientesDao` y propiedades de Middleware. | No compartir documento ni repositorio con Bitácora central. |
 | Bitácoras de cuestionarios | Core/operación pendiente. | `CertificacionDao` y propiedades/configuración de cuestionarios. | Contrato/ACL explícito; no lectura directa desde `logbook`. |
@@ -533,7 +555,7 @@ reinterpretación silenciosa del contrato en esta fase.
 | Descripción | Allowlist y límite antes de persistir; nunca incluir tokens, credenciales, llaves o headers. |
 | Estado anterior/actual | BSON estructurado, minimizado por caso de uso y sin claves de operador; no incluir secretos ni PII innecesaria. |
 | Respuestas | La lista no expone documentos de detalle; el detalle individual requiere aprobación de exposición. |
-| Logs/métricas/trazas | Sólo `traceId`/`requestId`, operación, estado y latencia; nunca cuerpos completos, tokens, credenciales, headers o PII no necesaria. |
+| Logs/métricas/trazas | Sólo metadatos derivados de `x-id-traza`/`x-id-solicitud`, operación, estado y latencia; nunca cuerpos completos, tokens, credenciales, headers o PII no necesaria. |
 | Fixtures | Datos sintéticos y marcadores no reales; prohibidos secretos, headers reales y PII real. |
 | Retención | No hay TTL ni política cuantitativa demostrada; mantener como gate de Datos/Auditoría antes de persistir nuevos flujos. |
 
@@ -618,7 +640,7 @@ histórica `MonitoreoClientes.bitacoraPortalDivisas`.
 
 1. Owner formal y ACL de `MonitoreoClientes.bitacoraPortalDivisas`.
 2. Inventario operativo y transición coordinada de consumidores hacia el header
-   canónico `x-id-consumidor`; `consumerId` queda solo como compatibilidad.
+   canónico `x-id-consumidor`; `consumerId` no es aceptado por el runtime nuevo.
 3. Requisitos efectivos de `BitacoraRequest` y divergencia del body `{}` de Bruno.
 4. Clasificación de operaciones audit-required/no críticas y aprobación de la
    política de timeout, expiración, reconciliación y retry de la sección 11.
@@ -637,13 +659,13 @@ composición local.
 
 ### Rollback
 
-El despliegue del contrato `consumerId` se realiza por versión y routing. Antes
+El despliegue del contrato `x-id-consumidor` se realiza por versión y routing. Antes
 de dirigir tráfico se inventariarán los consumidores y se cargarán únicamente
 sus identificadores canónicos aprobados en `LOGBOOK_ALLOWED_CONSUMERS`. Durante
 la transición se observan tasas de éxito, `401/403`, errores y latencia con
-`traceId`/`requestId`, sin registrar identidades ni la allowlist.
+`x-id-traza`/`x-id-solicitud`, sin registrar identidades ni la allowlist.
 
-El comportamiento confirmado del proxy —eliminar cualquier `consumerId`
+El comportamiento confirmado del proxy —eliminar cualquier `x-id-consumidor`
 entrante, autenticar y reinsertar el header confiable— es una premisa aprobada,
 no un gate adicional ni una configuración gestionada por este repositorio.
 

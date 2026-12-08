@@ -112,7 +112,9 @@ El sistema SHALL minimizar y proteger PII en eventos, respuestas, logs, métrica
 
 #### Scenario: Registro operativo
 - **WHEN** se emite un log, métrica o traza de una operación de auditoría
-- **THEN** se conserva `traceId`/`requestId` sin incluir tokens, credenciales, PII no necesaria ni cuerpos sensibles completos
+- **THEN** se conservan únicamente los metadatos derivados de `x-id-traza`,
+  `x-id-solicitud` e `idCorrelacion`, sin incluir tokens, credenciales, PII no
+  necesaria ni cuerpos sensibles completos
 
 ### Requirement: Mantener límites de ownership
 
@@ -161,3 +163,55 @@ La implementación de `logbook` SHALL conservar un límite de módulo independie
 #### Scenario: Limpieza de la copia local
 - **WHEN** se confirma que `logbook` compila y funciona sin imports, providers, rutas, configuración ni pruebas de la copia local
 - **THEN** la copia local de `catalogs` puede eliminarse de este repositorio sin representar el retiro del microservicio propietario ni un cutover de Catálogos
+
+### Requirement: Usar headers canónicos de Bitácora
+
+Las operaciones de Bitácora SHALL usar `x-id-consumidor` para identificar al
+consumidor y `x-id-correlacion` para correlacionar la solicitud, sin aceptar
+los nombres legacy como transporte.
+
+#### Scenario: Solicitud con headers canónicos
+
+- **WHEN** una solicitud autenticada contiene `x-id-consumidor` autorizado y
+  `x-id-correlacion`
+- **THEN** la operación SHALL usar esos valores para autorización y
+  correlación, sin leer headers legacy
+
+#### Scenario: Correlación ausente
+
+- **WHEN** una solicitud autenticada contiene `x-id-consumidor` autorizado
+  pero no contiene `x-id-correlacion`
+- **THEN** el servicio SHALL generar una correlación en la frontera y SHALL
+  propagarla como `x-id-correlacion` y `x-id-solicitud`
+
+#### Scenario: Header legacy como único transporte
+
+- **WHEN** una solicitud contiene `consumerId` o `x-correlation-id` sin el
+  header canónico correspondiente
+- **THEN** el servicio SHALL rechazarla y SHALL NOT ejecutar la operación de
+  Bitácora
+
+### Requirement: Persistir identificadores canónicos
+
+Los nuevos eventos SHALL persistir únicamente `idConsumidor` e
+`idCorrelacion` como campos técnicos de consumidor y correlación.
+
+#### Scenario: Nuevo evento con contexto autorizado
+
+- **WHEN** un consumidor autorizado registra un evento válido
+- **THEN** el documento SHALL contener `idConsumidor` e `idCorrelacion` y SHALL
+  NOT contener `consumerId` ni `correlationId`
+
+#### Scenario: Documento sin campos canónicos
+
+- **WHEN** una consulta encuentra un documento que sólo contiene campos
+  legacy de consumidor o correlación
+- **THEN** el documento SHALL quedar fuera del resultado de las operaciones
+  nuevas de NestJS
+
+#### Scenario: Unicidad por consumidor canónico
+
+- **WHEN** dos registros usan el mismo `idConsumidor` y la misma
+  `claveIdempotencia`
+- **THEN** el segundo registro SHALL responder HTTP 409 y SHALL NOT crear otra
+  escritura

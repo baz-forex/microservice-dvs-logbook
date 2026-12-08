@@ -2,7 +2,11 @@ import type { Request, Response, NextFunction } from 'express';
 import correlator from 'express-correlation-id';
 import { randomUUID } from 'node:crypto';
 
-const expressCorrelationMiddleware = correlator();
+type CorrelationMiddleware = (request: Request, response: Response, next: NextFunction) => void;
+const createCorrelationMiddleware = correlator as unknown as (
+  options: { readonly header: string }
+) => CorrelationMiddleware;
+const expressCorrelationMiddleware = createCorrelationMiddleware({ header: 'x-id-correlacion' });
 
 export const correlationMiddleware = (request: Request, response: Response, next: NextFunction): void => {
   const value = request.header('x-id-correlacion') || randomUUID();

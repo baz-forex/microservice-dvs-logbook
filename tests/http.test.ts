@@ -97,7 +97,7 @@ describe('Logbook HTTP smoke', () => {
     const { app, config } = await createTestApplication();
     await app.init();
 
-    const consumerId = 'synthetic-logbook-consumer';
+    const idConsumidor = 'synthetic-logbook-consumer';
     const payload = {
       claveIdempotencia: 'synthetic-key-1',
       idUsuario: 'synthetic-functional-user',
@@ -116,23 +116,26 @@ describe('Logbook HTTP smoke', () => {
         .post(endpoint)
         .set('token', 'synthetic-token')
         .set('x-id-acceso', 'synthetic-access')
-        .set('consumerId', consumerId)
-        .set('x-correlation-id', 'synthetic-correlation-1')
+        .set('x-id-consumidor', idConsumidor)
+        .set('x-id-correlacion', 'synthetic-correlation-1')
         .send(payload)
         .expect(201)
     );
-    expect(authorizedOutput).not.toContain(consumerId);
+    expect(authorizedOutput).not.toContain(idConsumidor);
     expect(created.body).toMatchObject({
       resultado: { id: expect.stringMatching(/^[0-9a-f]{24}$/iu) }
     });
     expect(created.body).not.toHaveProperty('codigo');
+    expect(created.headers['x-id-correlacion']).toBe('synthetic-correlation-1');
+    expect(created.headers['x-request-id']).toBe('synthetic-correlation-1');
+    expect(created.headers['x-correlation-id']).toBeUndefined();
     const createdId = created.body.resultado.id;
 
     const listed = await request(app.getHttpServer())
       .post(`${config.microservicePath}/api/bitacora`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .send({ idModulo: 'TEF/DIVISAS' })
       .expect(200);
     expect(listed.body).toMatchObject({
@@ -155,7 +158,7 @@ describe('Logbook HTTP smoke', () => {
       .get(`${config.microservicePath}/api/bitacora/${createdId}`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .expect(200);
     expect(individual.body).toMatchObject({
       resultado: {
@@ -170,21 +173,21 @@ describe('Logbook HTTP smoke', () => {
       .get(`${config.microservicePath}/api/bitacora/65a160800000000000000009`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .expect(404);
 
     await request(app.getHttpServer())
       .get(`${config.microservicePath}/api/bitacora/2024-01-01T10:00:00.000`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .expect(400);
 
     await request(app.getHttpServer())
       .post(`${config.microservicePath}/api/bitacora`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .send({ idModulo: 'TEF/$where' })
       .expect(400);
 
@@ -192,7 +195,7 @@ describe('Logbook HTTP smoke', () => {
       .post(endpoint)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .send(payload)
       .expect(409);
     expect(duplicate.body).toMatchObject({
@@ -204,8 +207,8 @@ describe('Logbook HTTP smoke', () => {
       .post(endpoint)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', 'synthetic-logbook-consumer-b')
-      .set('x-correlation-id', 'synthetic-correlation-other-consumer')
+      .set('x-id-consumidor', 'synthetic-logbook-consumer-b')
+      .set('x-id-correlacion', 'synthetic-correlation-other-consumer')
       .send(payload)
       .expect(201);
     expect(differentConsumer.body.resultado.id).toMatch(/^[0-9a-f]{24}$/iu);
@@ -214,7 +217,7 @@ describe('Logbook HTTP smoke', () => {
       .post(`${config.microservicePath}/api/bitacora`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .send({ idModulo: 'TEF/DIVISAS' })
       .expect(200);
     expect(afterDuplicate.body.resultado).toHaveLength(2);
@@ -224,7 +227,7 @@ describe('Logbook HTTP smoke', () => {
       .post(endpoint)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .send({ ...payload, unexpected: true })
       .expect(400);
     expect(invalid.body).toMatchObject({
@@ -239,7 +242,7 @@ describe('Logbook HTTP smoke', () => {
       .post(endpoint)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .send({ ...payload, datosActuales: { $where: 'synthetic' } })
       .expect(400);
     expect(malicious.body).toMatchObject({
@@ -251,7 +254,7 @@ describe('Logbook HTTP smoke', () => {
       .post(endpoint)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
-      .set('consumerId', consumerId)
+      .set('x-id-consumidor', idConsumidor)
       .send({ ...payload, idCorrelacion: 'consumer-supplied-correlation' })
       .expect(400);
     expect(invalidIdentifier.body).toMatchObject({
@@ -259,9 +262,29 @@ describe('Logbook HTTP smoke', () => {
       mensaje: 'Petición no válida.'
     });
 
+    const legacyCorrelation = await request(app.getHttpServer())
+      .post(`${config.microservicePath}/api/bitacora`)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .set('x-id-consumidor', idConsumidor)
+      .set('x-correlation-id', 'synthetic-legacy-correlation')
+      .send({ idModulo: 'TEF/DIVISAS' })
+      .expect(200);
+    expect(legacyCorrelation.headers['x-id-correlacion']).toEqual(expect.any(String));
+    expect(legacyCorrelation.headers['x-id-correlacion']).not.toBe('synthetic-legacy-correlation');
+    expect(legacyCorrelation.headers['x-correlation-id']).toBeUndefined();
+
     await request(app.getHttpServer())
       .post(endpoint)
-      .set('consumerId', consumerId)
+      .set('token', 'synthetic-token')
+      .set('x-id-acceso', 'synthetic-access')
+      .set('consumerId', idConsumidor)
+      .send(payload)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('x-id-consumidor', idConsumidor)
       .send(payload)
       .expect(401);
 
@@ -279,8 +302,8 @@ describe('Logbook HTTP smoke', () => {
         .post(endpoint)
         .set('token', 'synthetic-token')
         .set('x-id-acceso', 'synthetic-access')
-        .set('consumerId', rejectedConsumerId)
-        .set('x-correlation-id', 'synthetic-correlation-unauthorized')
+        .set('x-id-consumidor', rejectedConsumerId)
+        .set('x-id-correlacion', 'synthetic-correlation-unauthorized')
         .send({
           claveIdempotencia: 'unauthorized-key',
           idUsuario: 'synthetic-user',

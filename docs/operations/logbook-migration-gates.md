@@ -25,7 +25,7 @@ contenido de comunicaciones corporativas.
 | `POST /interno/eventos-de-auditoria` | No por defecto | Requiere autorización separada; no se permite dual-write |
 | Copia local de `catalogs` | No | No es una capability runtime ni participa en shadow |
 
-Toda solicitud elegible debe conservar `x-id-correlacion`/`x-request-id`,
+Toda solicitud elegible debe conservar `x-id-correlacion`/`x-id-solicitud`,
 operación, ruta, status y latencia. Los cuerpos, credenciales, headers
 sensibles y PII no se copian al dashboard. Una divergencia de status, envelope,
 orden, correlación, error, duplicidad o PII detiene el avance, salvo una
@@ -54,7 +54,7 @@ autogenerado; por ese cambio no existe un registro compartido local autorizado
 para comparar resultados, ordenamiento y filtros.
 
 Se identificó una divergencia de correlación: Nest devuelve
-`x-id-correlacion`/`x-request-id` y Java legacy no los devuelve. El harness la
+`x-id-correlacion`/`x-id-solicitud` y Java legacy no los devuelve. El harness la
 reporta como `correlation-presence` y conserva la diferencia cruda. El
 solicitante aprobó explícitamente administrarla como diferencia legacy de la
 migración NestJS; cuando se usa
@@ -89,13 +89,72 @@ PII en logs, divergencia no aprobada, acceso a colección productiva o escritura
 fuera del alcance. La ausencia de la colección Bruno se reporta como
 `blocked-by-fixture`, nunca como aprobación.
 
+### 7.2.2 Preflight local de índices canónicos
+
+El preflight de sólo lectura ejecutado el 8 de diciembre de 2026 contra
+MongoDB local confirmó que existen la base `MonitoreoClientes` y la colección
+`bitacoraPortalDivisas`. La colección contiene 37 documentos: ninguno tiene
+`idConsumidor` o `idCorrelacion`; se observaron 2 documentos con `consumerId` y
+4 con `correlationId`, considerados evidencia legacy. Los índices actuales son
+`_id_` y `ux_bitacora_consumer_idempotency` sobre
+`{ consumerId: 1, claveIdempotencia: 1 }`; el índice canónico aún no existe.
+
+No se realizaron inserciones, actualizaciones, backfill, creación/eliminación
+de índices ni transformación de documentos. La ausencia de documentos
+canónicos implica que no se observaron conflictos de unicidad para el índice
+canónico en esta inspección local, pero no sustituye la creación controlada ni
+la validación del entorno objetivo.
+
+Resultado: **MongoDB local disponible; gate de índice canónico pendiente**. El
+índice `{ idConsumidor: 1, claveIdempotencia: 1 }` con filtro parcial canónico
+debe crearse mediante el paso aprobado de infraestructura y validarse en el
+entorno objetivo antes del cutover. El índice legacy permanece intacto hasta
+la decisión explícita del gate de infraestructura.
+
+### 7.2.3 Preflight de coordinación transaccional
+
+La coordinación TO-BE utiliza la base `MonitoreoClientes` y la colección
+`operacionesAuditoria`, separada de la colección histórica
+`bitacoraPortalDivisas`. La configuración documentada es:
+
+```dotenv
+LOGBOOK_DB=MonitoreoClientes
+LOGBOOK_COLLECTION=bitacoraPortalDivisas
+LOGBOOK_COORDINATION_COLLECTION=operacionesAuditoria
+```
+
+El preflight debe comprobar, en un ambiente sintético o temporal:
+
+1. que la colección de coordinación pertenece a la base esperada y está
+   separada de la colección histórica;
+2. que existe o puede crearse, con aprobación del owner de datos, el índice
+   único `ux_operacionesAuditoria_idConsumidor_claveIdempotencia`;
+3. que la expiración usa transición lógica y no TTL sobre
+   `fechaExpiracion`;
+4. que `estadoAuditoria`, `estadoCambio` e `historialTransiciones` sólo se
+   escriben en `operacionesAuditoria`;
+5. que la confirmación concurrente produce un solo documento de coordinación,
+   un solo evento histórico y el mismo `idBitacora` en repeticiones compatibles.
+
+El preflight actual documentado confirma únicamente la existencia y lectura de
+la colección histórica. No autoriza crear `operacionesAuditoria`, índices,
+validadores o documentos en un ambiente productivo. La ausencia de evidencia
+de la colección de coordinación mantiene bloqueado el gate hasta ejecutar una
+verificación aprobada, sin modificar datos.
+
 ## 7.3 Cutover y rollback
 
 El cutover debe ejecutarse gradualmente sobre lecturas, conservar el routing
-Java como fallback y habilitar escrituras de auditoría solo después de una
-decisión explícita de ownership. El rollback debe consistir únicamente en
+Java como fallback operativo y habilitar escrituras de auditoría solo después de
+una decisión explícita de ownership. El rollback debe consistir únicamente en
 volver routing/configuración a Java; no debe borrar datos ni deshabilitar la
 correlación.
+
+El rollback de código puede regresar a la versión anterior sin transformar
+documentos. El índice legacy no se elimina automáticamente: queda conservado
+hasta una aprobación explícita del gate de infraestructura. Si el índice
+canónico no puede crearse o presenta conflictos, se detiene el despliegue y se
+mantiene la versión anterior; no se ejecuta backfill ni dual-write.
 
 Estado actual del cutover de Logbook: **no ejecutado**. La limpieza de la copia
 local de `catalogs` es independiente de este gate y se verifica mediante
