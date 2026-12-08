@@ -37,6 +37,8 @@ x-canonical-names:
   consumer-field-location: persistencia-y-coordinacion-no-payload
   correlation-field: idCorrelacion
   correlation-header: x-id-correlacion
+  request-header: x-id-solicitud
+  trace-header: x-id-traza
   description-field: descripcionAccion
   operation-identifier: idOperacion
   idempotency-key: claveIdempotencia
@@ -49,6 +51,18 @@ x-canonical-names:
     fallback: false
     dual-write: false
     backfill: false
+x-coordination-feature-gate:
+  enabled-by-default: false
+  enable-variable: LOGBOOK_COORDINATION_ENABLED
+  required-gates-variable: LOGBOOK_COORDINATION_GATES
+  required-gates:
+    - security
+    - data
+    - persistence
+    - idempotency
+    - rollback
+    - cutover
+  index-management-variable: LOGBOOK_COORDINATION_INDEX_MANAGEMENT
 x-security:
   status: contrato-to-be-pendiente-de-habilitacion-operativa
   authentication:

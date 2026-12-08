@@ -8,6 +8,7 @@ const messages: Record<string, string> = {
   SIN_RESULTADOS: 'No existe información.',
   PETICION_INCORRECTA: 'Petición no válida.',
   CONFLICTO: 'El evento ya fue registrado.',
+  RESERVA_EXPIRADA: 'La reserva de auditoría expiró.',
   SERVICIO_NO_DISPONIBLE: 'Servicio no disponible.',
   ERROR_INTERNO: 'Ocurrio un error al procesar la peticion.',
   NO_AUTORIZADO: 'Acceso denegado.',
@@ -40,8 +41,9 @@ export function response<T>(
       : code === 'NO_PERMITIDO' ? 403
         : code === 'PETICION_INCORRECTA' ? 400
           : code === 'SIN_RESULTADOS' ? 404
-            : code === 'CONFLICTO' ? 409
-              : code === 'SERVICIO_NO_DISPONIBLE' ? 503
+              : code === 'CONFLICTO' ? 409
+                : code === 'RESERVA_EXPIRADA' ? 410
+                  : code === 'SERVICIO_NO_DISPONIBLE' ? 503
                 : 500;
   const output: ApiResponse<T> = {
     mensaje: messages[code] ?? 'Error no especificado.',

@@ -18,6 +18,10 @@ export interface AppConfig {
   mongoUri?: string;
   logbookDb?: string;
   logbookCollection?: string;
+  coordinationCollection: string;
+  coordinationEnabled: boolean;
+  coordinationIndexManagementEnabled: boolean;
+  coordinationReservationMs: number;
   auditAllowedConsumers: readonly string[];
   tokenHeader: string;
   accessHeader: string;
@@ -103,6 +107,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     excludeExtraneousValues: true,
     exposeDefaultValues: true
   };
+  const coordinationGates = new Set(
+    (env.LOGBOOK_COORDINATION_GATES || '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(Boolean)
+  );
+  const requiredCoordinationGates = [
+    'security',
+    'data',
+    'persistence',
+    'idempotency',
+    'rollback',
+    'cutover'
+  ];
+  const coordinationEnabled = env.LOGBOOK_COORDINATION_ENABLED === 'true'
+    && (nodeEnv === 'test' || requiredCoordinationGates.every(gate => coordinationGates.has(gate)));
+  const coordinationReservationMs = Number(env.LOGBOOK_COORDINATION_RESERVATION_MS || 120000);
+  if (!Number.isInteger(coordinationReservationMs) || coordinationReservationMs <= 0) {
+    throw new Error('LOGBOOK_COORDINATION_RESERVATION_MS must be a positive integer');
+  }
 
   return {
     nodeEnv,
@@ -116,6 +140,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...(env.MONGO_URI?.trim() ? { mongoUri: env.MONGO_URI.trim() } : {}),
     ...(env.LOGBOOK_DB?.trim() ? { logbookDb: env.LOGBOOK_DB.trim() } : {}),
     ...(env.LOGBOOK_COLLECTION?.trim() ? { logbookCollection: env.LOGBOOK_COLLECTION.trim() } : {}),
+    coordinationCollection: env.LOGBOOK_COORDINATION_COLLECTION?.trim() || 'operacionesAuditoria',
+    coordinationEnabled,
+    coordinationIndexManagementEnabled: env.LOGBOOK_COORDINATION_INDEX_MANAGEMENT === 'true',
+    coordinationReservationMs,
     auditAllowedConsumers,
     tokenHeader: proxyHeaderName,
     accessHeader: securityHeaderName,
@@ -142,7 +170,8 @@ export function configuration(): Record<string, unknown> {
       engine: config.databaseEngine,
       uri: config.mongoUri,
       logbookName: config.logbookDb,
-      logbookCollection: config.logbookCollection
+      logbookCollection: config.logbookCollection,
+      coordinationCollection: config.coordinationCollection
     },
     headers: {
       token: config.tokenHeader,

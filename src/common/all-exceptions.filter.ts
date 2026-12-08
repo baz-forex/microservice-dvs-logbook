@@ -10,7 +10,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const context = host.switchToHttp();
     const res = context.getResponse<Response>();
     const req = context.getRequest<Request>();
-    const folio = req.header('x-id-correlacion') || req.header('x-request-id');
+    const folio = req.header('x-id-correlacion') || req.header('x-id-solicitud');
 
     if (exception instanceof HttpCustomException) {
       const status = exception.getStatus();
@@ -37,12 +37,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     res.status(status).json(body);
   }
 
-  private codeForStatus(status: number): 'NO_AUTORIZADO' | 'NO_PERMITIDO' | 'PETICION_INCORRECTA' | 'SIN_RESULTADOS' | 'CONFLICTO' | 'SERVICIO_NO_DISPONIBLE' | 'ERROR_INTERNO' {
+  private codeForStatus(status: number): 'NO_AUTORIZADO' | 'NO_PERMITIDO' | 'PETICION_INCORRECTA' | 'SIN_RESULTADOS' | 'CONFLICTO' | 'RESERVA_EXPIRADA' | 'SERVICIO_NO_DISPONIBLE' | 'ERROR_INTERNO' {
     if (status === HttpStatus.UNAUTHORIZED) return 'NO_AUTORIZADO';
     if (status === HttpStatus.FORBIDDEN) return 'NO_PERMITIDO';
     if (status === HttpStatus.BAD_REQUEST) return 'PETICION_INCORRECTA';
     if (status === HttpStatus.NOT_FOUND) return 'SIN_RESULTADOS';
     if (status === HttpStatus.CONFLICT) return 'CONFLICTO';
+    if (status === HttpStatus.GONE) return 'RESERVA_EXPIRADA';
     if (status === HttpStatus.SERVICE_UNAVAILABLE) return 'SERVICIO_NO_DISPONIBLE';
     return 'ERROR_INTERNO';
   }

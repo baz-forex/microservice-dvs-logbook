@@ -15,6 +15,16 @@ import { ServiceAuditIdentityAdapter } from './infrastructure/audit-identity.ada
 import { InternalAuditPolicyAdapter } from './infrastructure/audit-policy.adapter';
 import { LogbookBoundaryAdapter } from './infrastructure/logbook-boundary.adapter';
 import { CorporateAuditLoggerAdapter } from './infrastructure/corporate-audit-logger.adapter';
+import { AuditCoordinationPersistenceOperations, type CoordinationCollection, type HistoricalAuditCollection } from './infrastructure/audit-coordination.persistence';
+import { InMemoryAuditCoordinationRepository } from './infrastructure/in-memory-audit-coordination.repository';
+import { MongoAuditCoordinationRepository } from './infrastructure/mongo-audit-coordination.repository';
+import { DocumentDbAuditCoordinationRepository } from './infrastructure/documentdb-audit-coordination.repository';
+import { AuditCoordinationPolicyAdapter, SystemCoordinationClock } from './infrastructure/audit-coordination-policy.adapter';
+import { PrepareAuditUseCase } from './application/use-cases/prepare-audit.use-case';
+import { ConfirmAuditUseCase } from './application/use-cases/confirm-audit.use-case';
+import { CancelAuditUseCase } from './application/use-cases/cancel-audit.use-case';
+import { GetAuditCoordinationUseCase } from './application/use-cases/get-audit-coordination.use-case';
+import { ReconcileAuditUseCase } from './application/use-cases/reconcile-audit.use-case';
 import { LogbookController } from './presentation/logbook.controller';
 import {
   AUDIT_CONSUMER_AUTHORIZATION,
@@ -26,7 +36,10 @@ import {
   AUDIT_IDENTITY_RESOLVER,
   LOGBOOK_CONFIG,
   AUDIT_POLICY,
-  LOGBOOK_BOUNDARY_ADAPTER
+  LOGBOOK_BOUNDARY_ADAPTER,
+  AUDIT_COORDINATION_REPOSITORY,
+  AUDIT_COORDINATION_POLICY,
+  AUDIT_COORDINATION_CLOCK
 } from './tokens';
 
 const logbookConfig = loadConfig();
@@ -56,6 +69,26 @@ const logbookPortAliases = [
   { provide: AUDIT_EVENT_LOOKUP, useExisting: AUDIT_EVENT_PERSISTENCE }
 ];
 
+const coordinationPersistenceProvider = logbookConfig.useInMemory
+  ? {
+    provide: AUDIT_COORDINATION_REPOSITORY,
+    inject: [AUDIT_EVENT_PERSISTENCE],
+    useFactory: (historical: ConstructorParameters<typeof InMemoryAuditCoordinationRepository>[0]) =>
+      new InMemoryAuditCoordinationRepository(historical)
+  }
+  : logbookConfig.databaseEngine === 'documentdb'
+    ? {
+      provide: AUDIT_COORDINATION_REPOSITORY,
+      inject: [getConnectionToken(), LOGBOOK_CONFIG],
+      useFactory: (connection: Connection, config: AppConfig) =>
+        new DocumentDbAuditCoordinationRepository(connection, config)
+    }
+    : {
+      provide: AUDIT_COORDINATION_REPOSITORY,
+      inject: [LOGBOOK_CONFIG],
+      useFactory: (config: AppConfig) => new MongoAuditCoordinationRepository(config)
+    };
+
 @Module({
   imports: logbookPersistenceModule,
   controllers: [LogbookController],
@@ -67,6 +100,16 @@ const logbookPortAliases = [
     },
     logbookPersistenceProvider,
     ...logbookPortAliases,
+    coordinationPersistenceProvider,
+    {
+      provide: AUDIT_COORDINATION_POLICY,
+      inject: [LOGBOOK_CONFIG],
+      useFactory: (config: AppConfig) => new AuditCoordinationPolicyAdapter(config)
+    },
+    {
+      provide: AUDIT_COORDINATION_CLOCK,
+      useClass: SystemCoordinationClock
+    },
     {
       provide: AUDIT_IDENTITY_RESOLVER,
       useClass: ServiceAuditIdentityAdapter
@@ -109,6 +152,59 @@ const logbookPortAliases = [
         new GetAuditEventUseCase(lookup),
       inject: [AUDIT_EVENT_LOOKUP]
     },
+    {
+      provide: PrepareAuditUseCase,
+      inject: [AUDIT_COORDINATION_REPOSITORY, AUDIT_COORDINATION_POLICY, AUDIT_COORDINATION_CLOCK],
+      useFactory: (
+        repository: ConstructorParameters<typeof PrepareAuditUseCase>[0],
+        policy: ConstructorParameters<typeof PrepareAuditUseCase>[1],
+        clock: ConstructorParameters<typeof PrepareAuditUseCase>[2]
+      ) => new PrepareAuditUseCase(repository, policy, clock)
+    },
+    {
+      provide: ConfirmAuditUseCase,
+      inject: [AUDIT_COORDINATION_REPOSITORY, AUDIT_COORDINATION_POLICY, AUDIT_COORDINATION_CLOCK],
+      useFactory: (
+        repository: ConstructorParameters<typeof ConfirmAuditUseCase>[0],
+        policy: ConstructorParameters<typeof ConfirmAuditUseCase>[1],
+        clock: ConstructorParameters<typeof ConfirmAuditUseCase>[2]
+      ) => new ConfirmAuditUseCase(repository, policy, clock)
+    },
+    {
+      provide: CancelAuditUseCase,
+      inject: [AUDIT_COORDINATION_REPOSITORY, AUDIT_COORDINATION_POLICY, AUDIT_COORDINATION_CLOCK],
+      useFactory: (
+        repository: ConstructorParameters<typeof CancelAuditUseCase>[0],
+        policy: ConstructorParameters<typeof CancelAuditUseCase>[1],
+        clock: ConstructorParameters<typeof CancelAuditUseCase>[2]
+      ) => new CancelAuditUseCase(repository, policy, clock)
+    },
+    {
+      provide: GetAuditCoordinationUseCase,
+      inject: [AUDIT_COORDINATION_REPOSITORY, AUDIT_COORDINATION_POLICY, AUDIT_COORDINATION_CLOCK],
+      useFactory: (
+        repository: ConstructorParameters<typeof GetAuditCoordinationUseCase>[0],
+        policy: ConstructorParameters<typeof GetAuditCoordinationUseCase>[1],
+        clock: ConstructorParameters<typeof GetAuditCoordinationUseCase>[2]
+      ) => new GetAuditCoordinationUseCase(repository, policy, clock)
+    },
+    {
+      provide: ReconcileAuditUseCase,
+      inject: [
+        AUDIT_COORDINATION_REPOSITORY,
+        AUDIT_COORDINATION_POLICY,
+        AUDIT_COORDINATION_CLOCK,
+        ConfirmAuditUseCase,
+        CancelAuditUseCase
+      ],
+      useFactory: (
+        repository: ConstructorParameters<typeof ReconcileAuditUseCase>[0],
+        policy: ConstructorParameters<typeof ReconcileAuditUseCase>[1],
+        clock: ConstructorParameters<typeof ReconcileAuditUseCase>[2],
+        confirm: ConstructorParameters<typeof ReconcileAuditUseCase>[3],
+        cancel: ConstructorParameters<typeof ReconcileAuditUseCase>[4]
+      ) => new ReconcileAuditUseCase(repository, policy, clock, confirm, cancel)
+    },
     AuditConsumerGuard,
   ],
   exports: [
@@ -116,6 +212,11 @@ const logbookPortAliases = [
     RegisterAuditEventUseCase,
     QueryAuditEventsUseCase,
     GetAuditEventUseCase,
+    PrepareAuditUseCase,
+    ConfirmAuditUseCase,
+    CancelAuditUseCase,
+    GetAuditCoordinationUseCase,
+    ReconcileAuditUseCase,
     AUDIT_EVENT_QUERY,
     AUDIT_EVENT_LOOKUP
   ]

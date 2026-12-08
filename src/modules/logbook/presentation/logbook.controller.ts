@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   Controller,
+  GoneException,
   Get,
   HttpCode,
   HttpStatus,
@@ -29,6 +30,28 @@ import { CreateAuditEventDto } from './audit-event.dto';
 import { AuditQueryDto } from './audit-query.dto';
 import { toLegacyAuditEvent, toLegacyAuditSummary } from './audit-response.mapper';
 import { InvalidAuditQueryError } from '../application/use-cases/audit-use-case-errors';
+import { InvalidAuditCoordinationError } from '../domain/audit-coordination';
+import {
+  CoordinationExpiredError,
+  CoordinationFeatureDisabledError,
+  CoordinationNotFoundError,
+  CoordinationStateConflictError,
+  IdempotencyConflictError,
+  CoordinationPersistenceError,
+  AuditResultUnknownError
+} from '../application/use-cases/coordination-use-case-errors';
+import { PrepareAuditUseCase } from '../application/use-cases/prepare-audit.use-case';
+import { ConfirmAuditUseCase } from '../application/use-cases/confirm-audit.use-case';
+import { CancelAuditUseCase } from '../application/use-cases/cancel-audit.use-case';
+import { GetAuditCoordinationUseCase } from '../application/use-cases/get-audit-coordination.use-case';
+import { ReconcileAuditUseCase } from '../application/use-cases/reconcile-audit.use-case';
+import {
+  CancelAuditDto,
+  ConfirmAuditDto,
+  PrepareAuditDto,
+  ReconcileAuditDto
+} from './audit-coordination.dto';
+import { toCoordinationResult, toCoordinationResponse } from './audit-coordination-response.mapper';
 import { response, type ApiResponse } from '../../../common/response';
 import correlator from 'express-correlation-id';
 
@@ -45,7 +68,12 @@ export class LogbookController {
   constructor(
     private readonly registerAuditEventUseCase: RegisterAuditEventUseCase,
     private readonly queryAuditEventsUseCase: QueryAuditEventsUseCase,
-    private readonly getAuditEventUseCase: GetAuditEventUseCase
+    private readonly getAuditEventUseCase: GetAuditEventUseCase,
+    private readonly prepareAuditUseCase: PrepareAuditUseCase,
+    private readonly confirmAuditUseCase: ConfirmAuditUseCase,
+    private readonly cancelAuditUseCase: CancelAuditUseCase,
+    private readonly getAuditCoordinationUseCase: GetAuditCoordinationUseCase,
+    private readonly reconcileAuditUseCase: ReconcileAuditUseCase
   ) {}
 
   @Post('interno/eventos-de-auditoria')
@@ -168,5 +196,174 @@ export class LogbookController {
       }
       throw error;
     }
+  }
+
+  @Post('interno/eventos-de-auditoria/preparar')
+  @HttpCode(HttpStatus.CREATED)
+  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseEncryptionV2(null, null)
+  @ApiOperation({ summary: 'Prepara una auditoría coordinada' })
+  @ApiResponseDoc({ status: HttpStatus.CREATED, description: 'Reserva creada.' })
+  @ApiResponseDoc({ status: HttpStatus.BAD_REQUEST, description: 'Payload inválido.' })
+  @ApiResponseDoc({ status: HttpStatus.CONFLICT, description: 'Conflicto de idempotencia.' })
+  @ApiResponseDoc({ status: HttpStatus.SERVICE_UNAVAILABLE, description: 'Coordinación deshabilitada o no disponible.' })
+  async prepareAudit(
+    @Body() body: PrepareAuditDto,
+    @Req() request: AuditRequest
+  ): Promise<Record<string, unknown>> {
+    try {
+      const correlationId = this.correlationId();
+      const result = await this.prepareAuditUseCase.execute({
+        ...body,
+        idConsumidor: this.consumerId(request),
+        ...(correlationId === undefined ? {} : { idCorrelacion: correlationId }),
+        ...(body.datosAnteriores === undefined ? {} : { datosAnteriores: body.datosAnteriores }),
+        ...(body.datosActuales === undefined ? {} : { datosActuales: body.datosActuales })
+      });
+      return toCoordinationResponse(result.operation);
+    } catch (error) {
+      throw this.mapCoordinationError(error);
+    }
+  }
+
+  @Post('interno/eventos-de-auditoria/confirmar')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseEncryptionV2(null, null)
+  @ApiOperation({ summary: 'Confirma una auditoría coordinada' })
+  @ApiResponseDoc({ status: HttpStatus.OK, description: 'Operación confirmada o repetición compatible.' })
+  @ApiResponseDoc({ status: HttpStatus.NOT_FOUND, description: 'Operación inexistente.' })
+  @ApiResponseDoc({ status: HttpStatus.CONFLICT, description: 'Transición incompatible.' })
+  @ApiResponseDoc({ status: HttpStatus.GONE, description: 'Reserva expirada.' })
+  async confirmAudit(
+    @Body() body: ConfirmAuditDto,
+    @Req() request: AuditRequest
+  ): Promise<Record<string, unknown>> {
+    try {
+      const correlationId = this.correlationId();
+      const result = await this.confirmAuditUseCase.execute({
+        idempotencyKey: body.claveIdempotencia,
+        consumerId: this.consumerId(request),
+        ...(body.datosVerificados === undefined ? {} : { verifiedState: body.datosVerificados }),
+        ...(correlationId === undefined ? {} : { correlationId })
+      });
+      return toCoordinationResult(result);
+    } catch (error) {
+      throw this.mapCoordinationError(error);
+    }
+  }
+
+  @Post('interno/eventos-de-auditoria/cancelar')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseEncryptionV2(null, null)
+  @ApiOperation({ summary: 'Cancela una auditoría coordinada' })
+  @ApiResponseDoc({ status: HttpStatus.OK, description: 'Operación cancelada.' })
+  @ApiResponseDoc({ status: HttpStatus.NOT_FOUND, description: 'Operación inexistente.' })
+  @ApiResponseDoc({ status: HttpStatus.CONFLICT, description: 'Transición incompatible.' })
+  @ApiResponseDoc({ status: HttpStatus.GONE, description: 'Reserva expirada.' })
+  async cancelAudit(
+    @Body() body: CancelAuditDto,
+    @Req() request: AuditRequest
+  ): Promise<Record<string, unknown>> {
+    try {
+      const correlationId = this.correlationId();
+      const result = await this.cancelAuditUseCase.execute({
+        idempotencyKey: body.claveIdempotencia,
+        consumerId: this.consumerId(request),
+        reason: body.motivo,
+        ...(body.datosVerificados === undefined ? {} : { verifiedState: body.datosVerificados }),
+        ...(correlationId === undefined ? {} : { correlationId })
+      });
+      return toCoordinationResponse(result.operation);
+    } catch (error) {
+      throw this.mapCoordinationError(error);
+    }
+  }
+
+  @Get('interno/eventos-de-auditoria/:claveIdempotencia')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseEncryptionV2(null, null)
+  @ApiOperation({ summary: 'Consulta una auditoría coordinada' })
+  @ApiResponseDoc({ status: HttpStatus.OK, description: 'Estado de coordinación.' })
+  @ApiResponseDoc({ status: HttpStatus.NOT_FOUND, description: 'Operación inexistente o de otro consumidor.' })
+  async getAuditCoordination(
+    @Param('claveIdempotencia') idempotencyKey: string,
+    @Req() request: AuditRequest
+  ): Promise<Record<string, unknown>> {
+    try {
+      const operation = await this.getAuditCoordinationUseCase.execute(
+        this.consumerId(request),
+        idempotencyKey
+      );
+      return toCoordinationResponse(operation);
+    } catch (error) {
+      throw this.mapCoordinationError(error);
+    }
+  }
+
+  @Post('interno/eventos-de-auditoria/reconciliacion')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ProxyAuthGuard, AuditConsumerGuard)
+  @UseEncryptionV2(null, null)
+  @ApiOperation({ summary: 'Reconcilia una auditoría coordinada' })
+  @ApiResponseDoc({ status: HttpStatus.OK, description: 'Resultado reconciliado.' })
+  @ApiResponseDoc({ status: HttpStatus.NOT_FOUND, description: 'Operación inexistente.' })
+  @ApiResponseDoc({ status: HttpStatus.CONFLICT, description: 'Transición incompatible.' })
+  @ApiResponseDoc({ status: HttpStatus.SERVICE_UNAVAILABLE, description: 'Resultado incierto o servicio no disponible.' })
+  async reconcileAudit(
+    @Body() body: ReconcileAuditDto,
+    @Req() request: AuditRequest
+  ): Promise<Record<string, unknown>> {
+    try {
+      const correlationId = this.correlationId();
+      const result = await this.reconcileAuditUseCase.execute({
+        idempotencyKey: body.claveIdempotencia,
+        consumerId: this.consumerId(request),
+        result: body.resultado,
+        ...(body.datosVerificados === undefined ? {} : { verifiedState: body.datosVerificados }),
+        ...(correlationId === undefined ? {} : { correlationId })
+      });
+      return toCoordinationResult(result);
+    } catch (error) {
+      throw this.mapCoordinationError(error);
+    }
+  }
+
+  private consumerId(request: AuditRequest): string {
+    return request.auditPrincipal?.idConsumidor || '';
+  }
+
+  private correlationId(): string | undefined {
+    return correlator.getId() || undefined;
+  }
+
+  private mapCoordinationError(error: unknown): Error {
+    if (error instanceof CoordinationFeatureDisabledError) {
+      return new ServiceUnavailableException('La coordinación no está habilitada.');
+    }
+    if (error instanceof IdempotencyConflictError) {
+      return new ConflictException('IDEMPOTENCY_CONFLICT');
+    }
+    if (error instanceof CoordinationExpiredError) {
+      return new GoneException('La reserva expiró.');
+    }
+    if (error instanceof CoordinationNotFoundError) {
+      return new NotFoundException('No existe información.');
+    }
+    if (error instanceof CoordinationStateConflictError) {
+      return new ConflictException('STATE_TRANSITION_CONFLICT');
+    }
+    if (error instanceof CoordinationPersistenceError) {
+      return new ServiceUnavailableException('AUDIT_SERVICE_UNAVAILABLE');
+    }
+    if (error instanceof AuditResultUnknownError) {
+      return new ServiceUnavailableException('AUDIT_RESULT_UNKNOWN');
+    }
+    if (error instanceof InvalidAuditCoordinationError) {
+      return new BadRequestException('Petición no válida.');
+    }
+    return error instanceof Error ? error : new ServiceUnavailableException('Servicio no disponible.');
   }
 }

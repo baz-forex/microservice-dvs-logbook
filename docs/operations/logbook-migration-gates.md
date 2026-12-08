@@ -82,6 +82,14 @@ temporales; las pruebas del endpoint actual se comparan contra Java y Bruno.
 Los endpoints internos nuevos se validan contra sus oráculos TO-BE y no se
 declaran paridad Java porque no existen en el servicio legacy.
 
+Por decisión explícita del solicitante, la verificación del tercer flujo legacy
+se descarta para este cambio: se consume internamente mediante un servicio y no
+existe endpoint HTTP legacy equivalente en Java/Bruno. Esta excepción no
+constituye evidencia de paridad ni autoriza cutover; queda registrada como
+`parity-waived-by-scope`. La paridad ejecutable de la consulta
+`POST /api/bitacora` sí fue realizada y sus diferencias autorizadas quedaron
+clasificadas en la evidencia siguiente.
+
 El reporte de contrato debe conservar sólo `scenarioId`, servicio, ruta,
 status, código, resultado normalizado, latencia, correlación y diferencias
 clasificadas. El gate falla ante duplicidad, bypass de autorización, secreto o
@@ -89,27 +97,47 @@ PII en logs, divergencia no aprobada, acceso a colección productiva o escritura
 fuera del alcance. La ausencia de la colección Bruno se reporta como
 `blocked-by-fixture`, nunca como aprobación.
 
+El intento de paridad ejecutado el 8 de diciembre de 2026 con las URLs locales
+configuradas autenticó ambos servicios. Java y Nest respondieron `404` para la
+consulta sintética sin resultados, sin diferencia de status ni de resultado.
+La evidencia no registra tokens, `idAcceso` ni headers sensibles. Las
+diferencias `correlation-presence` (Java no devuelve headers de correlación y
+Nest sí) y `logbook-envelope` (prefijo/códigos y `detalle`/`detalles` del
+envelope) fueron aceptadas explícitamente como diferencias de migración; no
+quedaron diferencias bloqueantes en el harness.
+
+Las dos solicitudes legacy disponibles en la colección Bruno se ejecutaron el
+8 de diciembre de 2026 con el environment `LEGACY DEVELOPMENT` y renovación
+local del token. `OBTENER BITÁCORA POR ID` respondió `404` con envelope Java
+válido; `OBTENER BITÁCORA POR FECHA` respondió `500` con envelope Java válido.
+Ambas solicitudes autenticaron correctamente y no devolvieron headers de
+correlación. El `500` permanece como falla de contrato legacy pendiente de
+análisis; no se registra el cuerpo, token ni headers sensibles.
+
 ### 7.2.2 Preflight local de índices canónicos
 
-El preflight de sólo lectura ejecutado el 8 de diciembre de 2026 contra
-MongoDB local confirmó que existen la base `MonitoreoClientes` y la colección
-`bitacoraPortalDivisas`. La colección contiene 37 documentos: ninguno tiene
-`idConsumidor` o `idCorrelacion`; se observaron 2 documentos con `consumerId` y
-4 con `correlationId`, considerados evidencia legacy. Los índices actuales son
-`_id_` y `ux_bitacora_consumer_idempotency` sobre
-`{ consumerId: 1, claveIdempotencia: 1 }`; el índice canónico aún no existe.
+El preflight de sólo lectura ejecutado el 8 de diciembre de 2026 mediante
+`mongodb-local` contra `mongodb://127.0.0.1:27019` confirmó la base
+`MonitoreoClientes`. La colección histórica `bitacoraPortalDivisas` existe y
+contiene 37 documentos. La colección de coordinación
+`operacionesAuditoria` no existe en este entorno.
+
+En `bitacoraPortalDivisas` se observaron los índices `_id_`,
+`ux_bitacora_consumer_idempotency` y
+`ux_bitacora_id_consumidor_idempotency`. No hay documentos con ambos campos
+canónicos `idConsumidor` y `claveIdempotencia`; hay 2 documentos con
+`claveIdempotencia` sin `idConsumidor`, y no se observaron grupos duplicados
+canónicos. Los campos históricos `consumerId` y `correlationId` aparecen en
+documentos legacy, pero no se transforman.
 
 No se realizaron inserciones, actualizaciones, backfill, creación/eliminación
-de índices ni transformación de documentos. La ausencia de documentos
-canónicos implica que no se observaron conflictos de unicidad para el índice
-canónico en esta inspección local, pero no sustituye la creación controlada ni
-la validación del entorno objetivo.
+de índices ni transformación de documentos.
 
-Resultado: **MongoDB local disponible; gate de índice canónico pendiente**. El
-índice `{ idConsumidor: 1, claveIdempotencia: 1 }` con filtro parcial canónico
-debe crearse mediante el paso aprobado de infraestructura y validarse en el
-entorno objetivo antes del cutover. El índice legacy permanece intacto hasta
-la decisión explícita del gate de infraestructura.
+Resultado: **base histórica disponible; preflight de coordinación bloqueado por
+ausencia de la colección objetivo**. El despliegue debe detenerse hasta crear
+`operacionesAuditoria` y validar, mediante el paso aprobado de infraestructura,
+el índice único `ux_operacionesAuditoria_idConsumidor_claveIdempotencia`. No se
+crean recursos automáticamente.
 
 ### 7.2.3 Preflight de coordinación transaccional
 
@@ -136,11 +164,19 @@ El preflight debe comprobar, en un ambiente sintético o temporal:
 5. que la confirmación concurrente produce un solo documento de coordinación,
    un solo evento histórico y el mismo `idBitacora` en repeticiones compatibles.
 
-El preflight actual documentado confirma únicamente la existencia y lectura de
-la colección histórica. No autoriza crear `operacionesAuditoria`, índices,
-validadores o documentos en un ambiente productivo. La ausencia de evidencia
-de la colección de coordinación mantiene bloqueado el gate hasta ejecutar una
-verificación aprobada, sin modificar datos.
+El preflight inicial confirmó la base y la colección histórica, pero no
+encontró la colección de coordinación. Con autorización explícita del
+solicitante, el 8 de diciembre de 2026 se creó únicamente en MongoDB local
+(`127.0.0.1:27019`) la colección `operacionesAuditoria` y se creó el índice
+`ux_operacionesAuditoria_idConsumidor_claveIdempotencia` sobre
+`{ idConsumidor: 1, claveIdempotencia: 1 }` con `unique: true`. La verificación
+final mostró sólo `_id_` y ese índice único; la colección contiene cero
+documentos.
+
+No se crearon validadores, índices TTL, documentos sintéticos, backfill ni
+dual-write. Este aprovisionamiento local no autoriza producción ni habilita el
+feature gate; el owner debe repetirlo o promoverlo mediante el mecanismo
+aprobado de infraestructura en el entorno objetivo.
 
 ## 7.3 Cutover y rollback
 
@@ -162,11 +198,15 @@ compilación, pruebas y búsqueda de referencias runtime.
 
 ## 7.4 Aprobaciones
 
-El solicitante declara aprobaciones de los equipos funcional, arquitectura,
-seguridad y datos mediante correo corporativo. Esta declaración no sustituye
-la evidencia técnica de cutover estable, rollback probado, ownership
-reconciliado y paridad autenticada; esos controles siguen siendo obligatorios
-antes del retiro.
+El solicitante declara aprobación explícita para seguridad, owner de datos,
+consumidores, operación y cutover/rollback. La referencia se conserva como
+aprobación del solicitante en la sesión de implementación, sin copiar nombres,
+correos ni contenido de comunicaciones corporativas.
+
+La aprobación no sustituye la evidencia técnica de un preflight exitoso,
+rollback probado u ownership reconciliado. La paridad del tercer flujo queda
+exceptuada por alcance (`parity-waived-by-scope`); el preflight de coordinación
+permanece bloqueado por ausencia de `operacionesAuditoria`.
 
 ## Criterio de cierre
 
@@ -184,3 +224,35 @@ El cutover de Logbook solo puede iniciar cuando:
 La eliminación de la copia local de `catalogs` no requiere cutover de Catálogos:
 solo requiere demostrar que no existen dependencias runtime locales y que
 Logbook funciona de forma independiente.
+
+## 7.5 Operación de coordinación de auditoría
+
+La coordinación permanece apagada mientras `LOGBOOK_COORDINATION_ENABLED` no
+sea `true` y no estén registrados todos los gates
+`security,data,persistence,idempotency,rollback,cutover` en
+`LOGBOOK_COORDINATION_GATES`. La configuración usa exclusivamente:
+
+```dotenv
+LOGBOOK_DB=MonitoreoClientes
+LOGBOOK_COLLECTION=bitacoraPortalDivisas
+LOGBOOK_COORDINATION_COLLECTION=operacionesAuditoria
+```
+
+Las políticas contractuales son:
+
+| Política | Regla operativa |
+|---|---|
+| `AUDITORIA_OBLIGATORIA` | Un timeout, `503` o `REQUIERE_RECONCILIACION` bloquea el éxito definitivo; se consulta la clave antes de reconciliar. |
+| `AUDITORIA_DEGRADABLE` | Puede continuar sólo con alerta, trazabilidad y aprobación del owner; nunca omite autenticación o autorización. |
+| `SIN_AUDITORIA` | Sólo procede con aprobación explícita y documentada; no es el valor predeterminado. |
+
+Los límites de operación son conexión de `500 ms`, llamada de `2 s`, máximo
+de `8 s` por operación y dos reintentos adicionales únicamente para fallas
+elegibles, con backoff de `250 ms` y `750 ms`. La reconciliación se intenta a
+`1`, `5` y `15` minutos y escala a `30` minutos. Una reserva expirada se
+conserva; no se usa TTL ni se elimina evidencia.
+
+El incidente `AUDIT_OPERATION_INCONSISTENT` requiere escalamiento al owner de
+Bitácora y al owner del consumidor. El rollback sólo deshabilita el feature
+gate o regresa el routing aprobado; no borra, transforma ni reescribe
+`operacionesAuditoria` o `bitacoraPortalDivisas`.

@@ -9,10 +9,14 @@ const createCorrelationMiddleware = correlator as unknown as (
 const expressCorrelationMiddleware = createCorrelationMiddleware({ header: 'x-id-correlacion' });
 
 export const correlationMiddleware = (request: Request, response: Response, next: NextFunction): void => {
-  const value = request.header('x-id-correlacion') || randomUUID();
-  if (!request.header('x-id-correlacion')) request.headers['x-id-correlacion'] = value;
-  if (!request.header('x-request-id')) request.headers['x-request-id'] = value;
-  response.setHeader('x-id-correlacion', value);
-  response.setHeader('x-request-id', value);
+  const correlationId = request.header('x-id-correlacion') || randomUUID();
+  const requestId = request.header('x-id-solicitud') || correlationId;
+  const traceId = request.header('x-id-traza') || requestId;
+  if (!request.header('x-id-correlacion')) request.headers['x-id-correlacion'] = correlationId;
+  if (!request.header('x-id-solicitud')) request.headers['x-id-solicitud'] = requestId;
+  if (!request.header('x-id-traza')) request.headers['x-id-traza'] = traceId;
+  response.setHeader('x-id-correlacion', correlationId);
+  response.setHeader('x-id-solicitud', requestId);
+  response.setHeader('x-id-traza', traceId);
   expressCorrelationMiddleware(request, response, next);
 };
