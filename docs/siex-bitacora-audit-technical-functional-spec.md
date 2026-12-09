@@ -17,10 +17,27 @@ aprobada. Este documento describe diseño, operación, seguridad, pruebas y
 reconciliación; el inventario de contrato es la fuente normativa para la
 superficie pública.
 
+La plantilla reutilizable para implementar el lado consumidor está en
+`docs/consumers/AI-PROMPT-audit-coordination.md`.
+
 El header contractual de correlación es `x-id-correlacion`. El runtime actual
 todavía lee `x-correlation-id`; esa diferencia queda clasificada como migración
 de implementación pendiente y no autoriza a nuevos consumidores a publicar el
 nombre anterior como contrato.
+
+### Estado de implementación de la coordinación
+
+La coordinación ya cuenta con implementación NestJS en este repositorio:
+preparación, confirmación, cancelación, consulta por clave y reconciliación,
+con persistencia en `operacionesAuditoria`, historial append-only, idempotencia
+por consumidor y clave, y estados/motivos en español. La API está protegida por
+`AuditConsumerGuard` y deshabilitada por defecto. Su habilitación requiere
+`LOGBOOK_COORDINATION_ENABLED=true` y, fuera de pruebas, todos los gates
+`security,data,persistence,idempotency,rollback,cutover`.
+
+El YAML v1.0 se alinea con el DTO implementado: el campo de resultado es
+`resultado`. No se aceptan `idOperacion`, `motivo` ni `idCorrelacion` en el body
+de reconciliación; la correlación se transporta por el contexto/header.
 
 ## 1. Objetivo
 
@@ -404,7 +421,7 @@ funcional aprobada para SIEX y los demás consumidores.
 PENDIENTE ────────────────> CAMBIO_PENDIENTE
   ├── CONFIRMADA ────────> CAMBIO_CONFIRMADO
   ├── CANCELADA ─────────> CAMBIO_CANCELADO
-  └── EXPIRADA ──────────> CAMBIO_EXPIRADO
+  └── EXPIRADA ──────────> CAMBIO_PENDIENTE
 ```
 
 | Estado técnico de Bitácora | `estadoCambio` canónico | Quién lo produce | ¿Terminal? |
@@ -412,7 +429,7 @@ PENDIENTE ────────────────> CAMBIO_PENDIENTE
 | `PENDIENTE` | `CAMBIO_PENDIENTE` | Preparación aceptada | No |
 | `CONFIRMADA` | `CAMBIO_CONFIRMADO` | Confirmación o reconciliación con cambio aplicado | Sí |
 | `CANCELADA` | `CAMBIO_CANCELADO` | Cancelación o reconciliación sin cambio aplicado | Sí |
-| `EXPIRADA` | `CAMBIO_EXPIRADO` | Expiración automática de la reserva | Sí para transición normal; puede requerir reconciliación |
+| `EXPIRADA` | `CAMBIO_PENDIENTE` | Expiración automática de la reserva; no cambia el estado funcional | Sí para transición normal; puede requerir reconciliación |
 
 En cada documento de `operacionesAuditoria`, la fila correspondiente se
 representa como un par de campos: por ejemplo,
@@ -574,10 +591,10 @@ Documento sugerido:
   "fechaCancelacion": null,
   "historialTransiciones": [
     {
-      "estadoAnterior": null,
+      "estadoAnterior": "INICIADA",
       "estadoNuevo": "PENDIENTE",
-      "fechaTransicion": "2026-12-04T12:00:00.000Z",
-      "codigoMotivo": "AUDITORIA_PREPARADA"
+      "fecha": "2026-12-04T12:00:00.000Z",
+      "motivo": "RESERVA_CREADA"
     }
   ]
 }
@@ -689,7 +706,7 @@ Reglas de fechas:
   aprueba una política de eliminación posterior.
 
 `historialTransiciones` es obligatorio y append-only. Cada elemento debe
-contener `estadoAnterior`, `estadoNuevo`, `codigoMotivo`, `fechaTransicion` y,
+contener `estadoAnterior`, `estadoNuevo`, `motivo`, `fecha` y,
 cuando aplique, `idCorrelacion`. Nunca se debe sobrescribir una transición
 previa para ocultar un timeout, un error o una inconsistencia.
 
@@ -920,7 +937,6 @@ persistido sin crear otra operación, transición o evento histórico.
 {
   "idOperacion": "op-sintetica-001",
   "claveIdempotencia": "siex-campos-001",
-  "idCorrelacion": "corr-sintetica-001",
   "idModulo": "SIEX/CAMPOS_RESTRINGIDOS",
   "idUsuario": "usuario-sintetico",
   "tipoAccion": "REGISTRAR",
@@ -931,9 +947,9 @@ persistido sin crear otra operación, transición o evento histórico.
 ```
 
 `idOperacion`, `claveIdempotencia`, `idModulo`, `idUsuario`, `tipoAccion` y
-`descripcionAccion` son obligatorios. `idCorrelacion`, `datosAnteriores` y
-`datosActuales` son opcionales. El consumidor no envía `idConsumidor`; Bitácora
-lo deriva de `x-id-consumidor`.
+`descripcionAccion` son obligatorios. `datosAnteriores` y `datosActuales` son
+opcionales. El consumidor no envía `idConsumidor`; Bitácora lo deriva de
+`x-id-consumidor`. La correlación se toma del contexto/header, no del body.
 
 **Respuesta exitosa:** HTTP `201`, transición `INICIADA → PENDIENTE`.
 
@@ -945,7 +961,7 @@ lo deriva de `x-id-consumidor`.
   "resultado": {
     "idOperacion": "op-sintetica-001",
     "claveIdempotencia": "siex-campos-001",
-    "estado": "PENDIENTE",
+    "estadoAuditoria": "PENDIENTE",
     "estadoCambio": "CAMBIO_PENDIENTE",
     "fechaExpiracion": "2026-12-07T12:02:00.000Z"
   }
@@ -965,17 +981,15 @@ devuelve `409`. Además de los errores comunes, puede devolver `400`, `401`,
 
 ```json
 {
-  "idOperacion": "op-sintetica-001",
   "claveIdempotencia": "siex-campos-001",
-  "idCorrelacion": "corr-sintetica-001",
-  "motivo": "CAMBIO_APLICADO",
-  "datosActuales": { "entidad": "valor-sintetico" }
+  "datosVerificados": { "entidad": "valor-sintetico" }
 }
 ```
 
-`idOperacion`, `claveIdempotencia` y `motivo` son obligatorios. El motivo
-válido para esta ruta es `CAMBIO_APLICADO`; `datosActuales` e
-`idCorrelacion` son opcionales.
+`claveIdempotencia` es obligatoria y `datosVerificados` es opcional en el DTO.
+Para confirmar una operación pendiente, el caso de uso requiere evidencia
+`datosVerificados`; sin ella rechaza la transición. El motivo de historial
+`CAMBIO_APLICADO` lo genera Bitácora, no se envía en el request.
 
 **Respuesta exitosa:** HTTP `200`, transición `PENDIENTE → CONFIRMADA` y
 creación de un único evento en `bitacoraPortalDivisas`.
@@ -988,7 +1002,7 @@ creación de un único evento en `bitacoraPortalDivisas`.
   "resultado": {
     "idOperacion": "op-sintetica-001",
     "claveIdempotencia": "siex-campos-001",
-    "estado": "CONFIRMADA",
+    "estadoAuditoria": "CONFIRMADA",
     "estadoCambio": "CAMBIO_CONFIRMADO",
     "idBitacora": "65a160800000000000000001"
   }
@@ -1009,16 +1023,16 @@ efectiva.
 
 ```json
 {
-  "idOperacion": "op-sintetica-001",
   "claveIdempotencia": "siex-campos-001",
-  "idCorrelacion": "corr-sintetica-001",
-  "motivo": "CAMBIO_NO_APLICADO"
+  "motivo": "CAMBIO_NO_APLICADO",
+  "datosVerificados": { "estadoNegocio": "NO_APLICADO" }
 }
 ```
 
-`idOperacion`, `claveIdempotencia` y `motivo` son obligatorios. Los motivos
+`claveIdempotencia` y `motivo` son obligatorios. Los motivos
 permitidos son `CAMBIO_NO_APLICADO`, `DUPLICADO_SIN_CAMBIO` y
-`VALIDACION_NEGOCIO`; `idCorrelacion` es opcional.
+`VALIDACION_NEGOCIO`; `datosVerificados` es opcional. La correlación se toma
+del contexto/header.
 
 **Respuesta exitosa:** HTTP `200`, transición `PENDIENTE → CANCELADA`.
 
@@ -1030,7 +1044,7 @@ permitidos son `CAMBIO_NO_APLICADO`, `DUPLICADO_SIN_CAMBIO` y
   "resultado": {
     "idOperacion": "op-sintetica-001",
     "claveIdempotencia": "siex-campos-001",
-    "estado": "CANCELADA",
+    "estadoAuditoria": "CANCELADA",
     "estadoCambio": "CAMBIO_CANCELADO"
   }
 }
@@ -1060,11 +1074,11 @@ estado actual y el historial de transiciones resumido.
   "resultado": {
     "idOperacion": "op-sintetica-001",
     "claveIdempotencia": "siex-campos-001",
-    "estado": "PENDIENTE",
+    "estadoAuditoria": "PENDIENTE",
     "estadoCambio": "CAMBIO_PENDIENTE",
     "fechaExpiracion": "2026-12-07T12:02:00.000Z",
     "historialTransiciones": [
-      { "estadoAnterior": "INICIADA", "estadoNuevo": "PENDIENTE", "codigoMotivo": "AUDITORIA_PREPARADA" }
+      { "estadoAnterior": "INICIADA", "estadoNuevo": "PENDIENTE", "motivo": "RESERVA_CREADA", "fecha": "2026-12-07T12:00:00.000Z" }
     ]
   }
 }
@@ -1077,40 +1091,50 @@ usa `410` en esta consulta de estado.
 
 #### 8.6.6 `POST /interno/eventos-de-auditoria/reconciliacion`
 
-**Decisión:** sí existirá como parte de la versión 1.0. Es el mecanismo
-explícito para cerrar una operación en `REQUIERE_RECONCILIACION` o registrar
-una contradicción `INCONSISTENTE` después de consultar Bitácora y la
-persistencia propia del consumidor. No reemplaza `confirmar` ni `cancelar`
-cuando el estado sea concluyente.
+**Implementación Nest actual:** recibe el resultado que el consumidor verificó
+consultando su propia persistencia y la operación central. No ejecuta ni reintenta
+el cambio de negocio. Se usa para registrar incertidumbre (`DESCONOCIDO`), cerrar
+una operación pendiente de reconciliación o reportar una contradicción. Si el
+resultado es concluyente y la transición normal sigue disponible, se prefiere
+`confirmar` o `cancelar`.
 
-**Request completo:**
+**Request aceptado por el DTO Nest actual:**
 
 ```json
 {
-  "idOperacion": "op-sintetica-001",
   "claveIdempotencia": "siex-campos-001",
-  "idCorrelacion": "corr-sintetica-003",
-  "resultadoReconciliacion": "INCONSISTENTE",
-  "motivo": "CAMBIO_APLICADO_SIN_CONFIRMACION_CONCLUYENTE",
-  "datosVerificados": { "estadoConsumidor": "APLICADO" }
+  "resultado": "INCONSISTENTE",
+  "datosVerificados": { "estadoNegocio": "NO_APLICADO" }
 }
 ```
 
-`idOperacion`, `claveIdempotencia`, `resultadoReconciliacion` y `motivo` son
-obligatorios. `resultadoReconciliacion` acepta `APLICADO`, `NO_APLICADO`,
-`DESCONOCIDO` e `INCONSISTENTE`; `idCorrelacion` y `datosVerificados` son
-opcionales y deben contener sólo la evidencia mínima, sin secretos ni PII
-innecesaria.
+`claveIdempotencia` y `resultado` son obligatorios. `datosVerificados` es
+opcional y sólo debe contener evidencia mínima, sin secretos ni PII innecesaria.
+Para `APLICADO`, se requiere funcionalmente `datosVerificados` para confirmar
+una operación pendiente, aunque el campo sea opcional en la declaración del DTO.
+Los únicos resultados aceptados por runtime y contrato son `APLICADO`,
+`NO_APLICADO`, `DESCONOCIDO` e `INCONSISTENTE`; los valores ingleses se
+rechazan. La identidad del consumidor se deriva de `x-id-consumidor`. No se
+aceptan `idOperacion`, `motivo` ni correlación en el body de este DTO.
 
-El mapeo de resultado es determinista: `APLICADO` transiciona a `CONFIRMADA` y
-crea el evento histórico si todavía no existe; `NO_APLICADO` transiciona a
-`CANCELADA`; `DESCONOCIDO` conserva `REQUIERE_RECONCILIACION`; e
-`INCONSISTENTE` transiciona a `INCONSISTENTE`, conserva toda la evidencia y
-requiere incidente operativo. Si ya existe un evento histórico confirmado, la
-reconciliación no lo duplica ni lo modifica.
+Comportamiento implementado:
 
-**Respuesta exitosa:** HTTP `200`, con una transición idempotente y sin
-modificar un evento histórico ya confirmado.
+| Resultado recibido | Estado previo y efecto |
+| --- | --- |
+| `APLICADO` | Desde `PENDIENTE` o `REQUIERE_RECONCILIACION`, confirma y crea un solo evento histórico. Si ya está `CONFIRMADA`, devuelve el evento existente sin duplicarlo. |
+| `NO_APLICADO` | Desde `PENDIENTE` o `REQUIERE_RECONCILIACION`, cancela. Si ya está `CANCELADA`, no agrega otra transición. Si ya está `CONFIRMADA`, marca `INCONSISTENTE`. |
+| `DESCONOCIDO` | Desde `PENDIENTE` o `EXPIRADA`, transiciona a `REQUIERE_RECONCILIACION`; si ya está en ese estado, no agrega transición. No confirma ni cancela. |
+| `INCONSISTENTE` | Desde `REQUIERE_RECONCILIACION`, marca `INCONSISTENTE` y requiere incidente. Si ya está `INCONSISTENTE`, no agrega transición. Desde estados incompatibles se rechaza. |
+
+Las transiciones se validan contra la máquina de estados, se persisten con
+motivos en español y son append-only. `DESCONOCIDO` no es terminal; el consumidor
+conserva su journal/evidencia y consulta su sistema de negocio antes de enviar
+una conclusión. Nunca debe inferir `APLICADO` o `NO_APLICADO` sólo por timeout.
+
+**Respuesta exitosa:** HTTP `200`. El mapper expone `estadoAuditoria`,
+`estadoCambio`, fechas, `historialTransiciones` y, cuando existe, `idBitacora`;
+la envoltura corporativa se agrega en la frontera HTTP. Los reintentos
+compatibles no deben crear eventos ni transiciones duplicadas.
 
 ```json
 {
@@ -1120,17 +1144,17 @@ modificar un evento histórico ya confirmado.
   "resultado": {
     "idOperacion": "op-sintetica-001",
     "claveIdempotencia": "siex-campos-001",
-    "estado": "INCONSISTENTE",
-    "estadoCambio": "CAMBIO_INCONSISTENTE",
+    "estadoAuditoria": "INCONSISTENTE",
+    "estadoCambio": "CAMBIO_PENDIENTE",
     "requiereIncidente": true
   }
 }
 ```
 
-Una repetición con el mismo resultado y motivo devuelve `200` sin duplicar la
-transición. Un resultado incompatible con un estado terminal devuelve `409` y
-requiere decisión operativa; `400` aplica a valores no soportados. Este
-endpoint puede devolver además `401`, `403`, `404`, `500` o `503`.
+Valores fuera del enum o payload inválido responden `400`; operación inexistente
+`404`; transición incompatible `409`; autorización `401/403`; y persistencia o
+coordinación no disponible `503`. Para resolver el resultado de una llamada
+ambigua, primero consultar por la misma `claveIdempotencia`.
 
 Los cinco endpoints comparten el presupuesto de timeout definido en 8.6.1.
 El consumidor debe conservar su evidencia local y aplicar la política de
@@ -1292,9 +1316,9 @@ después de consultar el estado y confirmar que es idempotente y válida.
 
 ## 12. Reconciliación
 
-La siguiente matriz queda propuesta para aprobación funcional, de operación y
-del owner de Bitácora. La reconciliación no infiere el resultado a partir de
-un timeout ni modifica evidencia histórica; compara tres fuentes usando
+La siguiente matriz describe el comportamiento del caso de uso Nest actual. La
+reconciliación no infiere el resultado a partir de un timeout ni modifica
+evidencia histórica; el consumidor compara las fuentes disponibles usando
 `idConsumidor + claveIdempotencia`:
 
 1. el estado de coordinación en Bitácora mediante la API interna autorizada;
@@ -1307,34 +1331,39 @@ conoce si su cambio de negocio se aplicó. Bitácora es dueña del estado centra
 de `historialTransiciones` y de la operación idempotente; el consumidor no
 accede directamente a MongoDB.
 
-### 12.1 Matriz general
+### 12.1 Matriz implementada
 
-| Estado SIEX / consumidor | Estado Bitácora | Acción operativa | Resultado esperado |
-| ------------------------ | --------------- | ---------------- | ------------------ |
-| No aplicado              | `PENDIENTE`     | Cancelar mediante la API interna, de forma idempotente | `CANCELADA` / `AUDITORIA_CANCELADA` |
-| Aplicado                 | `PENDIENTE`     | Confirmar mediante la API interna, de forma idempotente | `CONFIRMADA` / `AUDITORIA_CONFIRMADA` |
-| Aplicado                 | `CONFIRMADA`    | Cerrar como confirmado; no escribir otro evento | `AUDITORIA_CONFIRMADA` |
-| No aplicado              | `CONFIRMADA`    | Marcar `INCONSISTENTE`, conservar evidencia y abrir incidente crítico | `CAMBIO_INCONSISTENTE` |
-| Desconocido              | Cualquiera      | Mantener reconciliación pendiente; no confirmar ni cancelar por inferencia | `REQUIERE_RECONCILIACION` |
+| `resultado` verificado | Estado previo en Bitácora | Acción de Bitácora | Resultado técnico |
+| --- | --- | --- | --- |
+| `APLICADO` | `PENDIENTE` o `REQUIERE_RECONCILIACION` | Confirma y crea un solo evento histórico | `CONFIRMADA` |
+| `APLICADO` | `CONFIRMADA` | Devuelve evento existente sin duplicarlo | `CONFIRMADA` |
+| `NO_APLICADO` | `PENDIENTE` o `REQUIERE_RECONCILIACION` | Cancela sin crear evento histórico | `CANCELADA` |
+| `NO_APLICADO` | `CONFIRMADA` | Marca contradicción e incidente | `INCONSISTENTE` |
+| `DESCONOCIDO` | `PENDIENTE` o `EXPIRADA` | Registra incertidumbre | `REQUIERE_RECONCILIACION` |
+| `DESCONOCIDO` | `REQUIERE_RECONCILIACION` | Respuesta idempotente, sin transición nueva | `REQUIERE_RECONCILIACION` |
+| `INCONSISTENTE` | `REQUIERE_RECONCILIACION` | Registra contradicción e incidente | `INCONSISTENTE` |
+| Cualquier otro resultado/estado incompatible | Estado incompatible | Rechaza la transición; requiere consulta y decisión operativa | HTTP `409` o validación `400` |
 
 El caso “No aplicado + `CONFIRMADA`” es una contradicción. La auditoría no se
 borra ni se modifica para ocultar el problema. El consumidor verifica el dato
-real y reporta `INCONSISTENTE` mediante el endpoint de reconciliación, con
-`idCorrelacion` y sin incluir secretos, headers, cuerpos completos ni PII
-innecesaria.
+real y reporta `NO_APLICADO`; la implementación de Bitácora transiciona la
+operación a `INCONSISTENTE`. El resultado `INCONSISTENTE` se usa para pasar de
+`REQUIERE_RECONCILIACION` a `INCONSISTENTE`. El consumidor conserva localmente la
+evidencia verificada, con correlación de request y sin secretos, headers,
+cuerpos completos ni PII innecesaria.
 
 Reglas de decisión:
 
-- Una respuesta `APLICADO` sólo puede producir `CONFIRMADA` si la operación
-  central todavía permite la transición o si la reconciliación explícita está
-  autorizada para cerrar `REQUIERE_RECONCILIACION`. El evento histórico se crea
-  una sola vez.
-- Una respuesta `NO_APLICADO` sólo puede producir `CANCELADA` cuando no existe
-  cambio efectivo y la reserva no está en un estado incompatible. Si la reserva
-  ya expiró, se conserva `REQUIERE_RECONCILIACION` hasta la decisión explícita.
-- Una respuesta `DESCONOCIDO` no es una decisión de negocio ni un estado
-  terminal. Se conserva en el journal local y se siguen los horarios de
-  reconciliación definidos en la sección 11.
+- `APLICADO` confirma desde `PENDIENTE` o `REQUIERE_RECONCILIACION`; una
+  confirmación ya persistida se devuelve sin crear otro evento.
+- `NO_APLICADO` cancela desde `PENDIENTE` o `REQUIERE_RECONCILIACION`. Si la
+  operación ya está `CONFIRMADA`, Bitácora registra `INCONSISTENTE`; no modifica
+  el evento histórico ya creado.
+- `DESCONOCIDO` desde `PENDIENTE` o `EXPIRADA` transiciona a
+  `REQUIERE_RECONCILIACION`. No es una decisión de negocio ni un estado
+  terminal; el consumidor conserva su evidencia y vuelve a consultar.
+- `INCONSISTENTE` puede marcar una operación en `REQUIERE_RECONCILIACION`.
+  Estados incompatibles se rechazan y no deben resolverse mediante retry ciego.
 - El consumidor debe conservar el resultado de cada consulta y la evidencia
   mínima para repetir la reconciliación con la misma clave. No se genera una
   nueva clave para resolver una discrepancia.
@@ -1734,8 +1763,15 @@ sequenceDiagram
     C->>A: CONFIRMAR(identificadorOperacion, claveIdempotencia)
     A->>T: Actualizar operación
     A--xC: Timeout o respuesta desconocida
-    C->>A: REPORTAR_RECONCILIACION(claveIdempotencia)
-    A->>T: Registrar REQUIERE_RECONCILIACION
+    C->>A: CONSULTAR(claveIdempotencia)
+    A->>T: Leer estado central
+    T-->>A: Estado persistido
+    A-->>C: PENDIENTE, CONFIRMADA, CANCELADA o EXPIRADA
+    C->>D: Verificar resultado del cambio
+    alt Resultado todavía desconocido y estado PENDIENTE o EXPIRADA
+        C->>A: RECONCILIAR(claveIdempotencia, DESCONOCIDO)
+        A->>T: Transicionar a REQUIERE_RECONCILIACION
+    end
     C->>C: Registrar evidencia local si existe
     C-->>C: Responder 503 sin éxito
 
@@ -1751,9 +1787,9 @@ sequenceDiagram
     else Cambio no aplicado y Bitácora PENDIENTE
         R->>A: CANCELAR de forma idempotente
         A->>T: PENDIENTE → CANCELADA
-    else Estado contradictorio
-        R->>A: REPORTAR_RECONCILIACION(INCONSISTENTE)
-        A->>T: Registrar INCONSISTENTE
+    else Bitácora CONFIRMADA y cambio no aplicado
+        R->>A: RECONCILIAR(claveIdempotencia, NO_APLICADO)
+        A->>T: CONFIRMADA → INCONSISTENTE
         R->>R: Abrir incidente crítico
     end
 ```
@@ -1802,6 +1838,8 @@ sequenceDiagram
 
     R->>D: Verificar cambio real
     D-->>R: Cambio no aplicado
+    R->>A: RECONCILIAR(claveIdempotencia, NO_APLICADO)
+    A->>T: CONFIRMADA → INCONSISTENTE
     R->>R: Marcar INCONSISTENTE en su operación
     R->>O: Abrir incidente crítico con idCorrelacion
     R-->>R: Conservar auditoría histórica sin modificarla
@@ -1822,11 +1860,13 @@ stateDiagram-v2
     PENDIENTE --> EXPIRADA: fecha de expiración cumplida
     CONFIRMADA --> CONFIRMADA: confirmar repetido
     CANCELADA --> CANCELADA: cancelar repetido
-    EXPIRADA --> REQUIERE_RECONCILIACION: consumidor reporta cambio incierto
-    PENDIENTE --> REQUIERE_RECONCILIACION: timeout o caída
-    REQUIERE_RECONCILIACION --> CONFIRMADA: reconciliación aplicada
-    REQUIERE_RECONCILIACION --> CANCELADA: reconciliación aplicada
-    REQUIERE_RECONCILIACION --> INCONSISTENTE: estados contradictorios
+    PENDIENTE --> REQUIERE_RECONCILIACION: resultado DESCONOCIDO
+    EXPIRADA --> REQUIERE_RECONCILIACION: resultado DESCONOCIDO
+    REQUIERE_RECONCILIACION --> REQUIERE_RECONCILIACION: DESCONOCIDO repetido
+    REQUIERE_RECONCILIACION --> CONFIRMADA: APLICADO
+    REQUIERE_RECONCILIACION --> CANCELADA: NO_APLICADO
+    REQUIERE_RECONCILIACION --> INCONSISTENTE: INCONSISTENTE
+    CONFIRMADA --> INCONSISTENTE: NO_APLICADO verificado
     INCONSISTENTE --> [*]: incidente y corrección aprobada
     CONFIRMADA --> [*]
     CANCELADA --> [*]

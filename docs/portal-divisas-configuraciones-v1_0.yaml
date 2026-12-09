@@ -461,9 +461,17 @@ x-reconciliation:
       action: mark-INCONSISTENTE-and-open-critical-incident
       expected-result: CAMBIO_INCONSISTENTE
     - consumer-state: DESCONOCIDO
-      bitacora-state: any
-      action: keep-reconciliation-pending
+      bitacora-state: PENDIENTE-or-EXPIRADA
+      action: post-reconciliation-result-DESCONOCIDO
       expected-result: REQUIERE_RECONCILIACION
+    - consumer-state: DESCONOCIDO
+      bitacora-state: REQUIERE_RECONCILIACION
+      action: idempotent-no-op
+      expected-result: REQUIERE_RECONCILIACION
+    - consumer-state: INCONSISTENTE
+      bitacora-state: REQUIERE_RECONCILIACION
+      action: post-reconciliation-result-INCONSISTENTE-and-open-incident
+      expected-result: INCONSISTENTE
   rules:
     direct-database-access-from-consumer: forbidden
     unknown-is-terminal: false
@@ -739,8 +747,8 @@ x-persistence:
         required-item-fields:
           - estadoAnterior
           - estadoNuevo
-          - codigoMotivo
-          - fechaTransicion
+          - motivo
+          - fecha
         overwrite-or-delete: forbidden
       indexes:
         - name: ux_operacionesAuditoria_idConsumidor_claveIdempotencia
@@ -914,8 +922,11 @@ paths:
         - Coordinación de auditoría
       summary: Confirmar una operación de auditoría
       description: |-
-        Confirma únicamente una operación PENDIENTE y crea un único evento
-        histórico. Una repetición compatible devuelve el mismo idBitacora.
+        Confirma una operación PENDIENTE o REQUIERE_RECONCILIACION; para ello
+        requiere datosVerificados aunque sea opcional en el DTO. Crea un único
+        evento histórico. Una
+        repetición compatible devuelve el mismo idBitacora. El motivo
+        CAMBIO_APLICADO se genera en Bitácora; no se envía en el body.
         Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
       parameters:
         - $ref: '#/parameters/Token'
@@ -979,6 +990,8 @@ paths:
       description: |-
         Cancela únicamente una operación PENDIENTE cuando no hubo cambio
         efectivo. No borra la operación ni crea un evento histórico.
+        Acepta motivo y datosVerificados; la correlación proviene del
+        contexto/header, no del body.
         Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
       parameters:
         - $ref: '#/parameters/Token'
@@ -1040,9 +1053,16 @@ paths:
         - Coordinación de auditoría
       summary: Reportar el resultado de una reconciliación
       description: |-
-        Endpoint incluido en la versión 1.0 para cerrar REQUIERE_RECONCILIACION
-        o registrar INCONSISTENTE. Es idempotente y no altera un evento histórico
-        confirmado. Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
+        Implementación NestJS: recibe el resultado verificado por el consumidor.
+        No ejecuta el cambio de negocio. Usa resultado; sólo acepta APLICADO,
+        NO_APLICADO, DESCONOCIDO o INCONSISTENTE. La identidad del consumidor y
+        correlación provienen de los headers/contexto, no del body. Timeout de
+        conexión: 500 ms. Timeout de llamada: 2 s.
+      x-runtime-result-transitions:
+        APLICADO: PENDIENTE-o-REQUIERE_RECONCILIACION-a-CONFIRMADA
+        NO_APLICADO: PENDIENTE-o-REQUIERE_RECONCILIACION-a-CANCELADA; CONFIRMADA-a-INCONSISTENTE
+        DESCONOCIDO: PENDIENTE-o-EXPIRADA-a-REQUIERE_RECONCILIACION
+        INCONSISTENTE: REQUIERE_RECONCILIACION-a-INCONSISTENTE
       parameters:
         - $ref: '#/parameters/Token'
         - $ref: '#/parameters/AccessId'
@@ -1303,9 +1323,6 @@ definitions:
       claveIdempotencia:
         type: string
         maxLength: 255
-      idCorrelacion:
-        type: string
-        maxLength: 255
       idModulo:
         type: string
         maxLength: 255
@@ -1332,41 +1349,22 @@ definitions:
     type: object
     additionalProperties: false
     required:
-      - idOperacion
       - claveIdempotencia
-      - motivo
     properties:
-      idOperacion:
-        type: string
-        maxLength: 255
       claveIdempotencia:
         type: string
         maxLength: 255
-      idCorrelacion:
-        type: string
-        maxLength: 255
-      motivo:
-        type: string
-        enum:
-          - CAMBIO_APLICADO
-      datosActuales:
+      datosVerificados:
         $ref: '#/definitions/DocumentoAuditoria'
 
   CancelarAuditoriaDTO:
     type: object
     additionalProperties: false
     required:
-      - idOperacion
       - claveIdempotencia
       - motivo
     properties:
-      idOperacion:
-        type: string
-        maxLength: 255
       claveIdempotencia:
-        type: string
-        maxLength: 255
-      idCorrelacion:
         type: string
         maxLength: 255
       motivo:
@@ -1375,26 +1373,23 @@ definitions:
           - CAMBIO_NO_APLICADO
           - DUPLICADO_SIN_CAMBIO
           - VALIDACION_NEGOCIO
+      datosVerificados:
+        $ref: '#/definitions/DocumentoAuditoria'
 
   ReconciliarAuditoriaDTO:
     type: object
     additionalProperties: false
+    description: DTO implementado por ReconcileAuditDto. No incluye idOperacion, motivo ni idCorrelacion en el body.
     required:
-      - idOperacion
       - claveIdempotencia
-      - resultadoReconciliacion
+      - resultado
     properties:
-      idOperacion:
-        type: string
-        maxLength: 255
       claveIdempotencia:
         type: string
         maxLength: 255
-      idCorrelacion:
+      resultado:
         type: string
-        maxLength: 255
-      resultadoReconciliacion:
-        type: string
+        description: Resultado verificado del cambio en la persistencia del consumidor; no se infiere a partir de un timeout.
         enum:
           - APLICADO
           - NO_APLICADO
