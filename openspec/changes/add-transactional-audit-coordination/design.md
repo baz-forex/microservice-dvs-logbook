@@ -65,9 +65,11 @@ además de las restricciones funcionales anteriores:
    fixtures y documentación dentro del alcance aprobado. No se hará dual-write,
    backfill, cambio de esquema, creación/modificación de índices o validadores
    productivos, ni cutover sin aprobación explícita.
-5. **Bounded contexts:** `src/modules/catalogs/` y sus contratos quedan fuera
-   del cambio; no se retirarán ni se reutilizarán modelos, providers,
-   repositorios o tokens internos de `catalogs`.
+5. **Límite de servicio:** Catálogos pertenece a un servicio externo y no existe
+   como módulo funcional en este repositorio. No se creará ni incorporará un
+   módulo local de Catálogos, ni se reutilizarán código, modelos, providers,
+   repositorios o tokens internos de ese servicio. Sus contratos legacy solo
+   pueden consultarse como referencia externa.
 
 La revisión final debe presentar evidencia de cada punto; si una decisión de
 implementación contradice esta sección, se detiene el workflow y se actualiza

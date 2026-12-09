@@ -25,10 +25,10 @@ requeridos el token de proxy configurado, `x-id-acceso` y
 
 ### Requirement: Autenticación corporativa obligatoria
 
-El sistema SHALL autenticar mediante la credencial recibida en el header de
-proxy configurado todas las operaciones protegidas de Catálogos y Bitácora
-antes de validar el acceso corporativo, autorizar al consumidor o ejecutar el
-controller.
+Este microservicio SHALL autenticar mediante la credencial recibida en el
+header de proxy configurado todas sus operaciones protegidas de Bitácora antes
+de validar el acceso corporativo, autorizar al consumidor o ejecutar el
+controller. Catálogos es un servicio externo y no forma parte de este cambio.
 
 #### Scenario: Token válido
 
@@ -54,9 +54,9 @@ controller.
 
 ### Requirement: Validación corporativa de acceso
 
-El sistema SHALL validar `x-id-acceso` mediante el servicio corporativo de
-seguridad después de autenticar el token y antes de autorizar al consumidor o
-ejecutar cualquier operación protegida de Catálogos o Bitácora.
+Este microservicio SHALL validar `x-id-acceso` mediante el servicio corporativo
+de seguridad después de autenticar el token y antes de autorizar al consumidor
+o ejecutar cualquier operación protegida de Bitácora.
 
 #### Scenario: Identificador de acceso válido
 

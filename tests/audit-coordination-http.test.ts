@@ -1,6 +1,13 @@
 import { validate } from 'class-validator';
-import { AuditCoordinationOperation } from '../src/modules/logbook/domain/audit-coordination';
-import { PrepareAuditDto } from '../src/modules/logbook/presentation/audit-coordination.dto';
+import {
+  AuditCoordinationOperation,
+  RECONCILIATION_RESULTS
+} from '../src/modules/logbook/domain/audit-coordination';
+import {
+  CancelAuditDto,
+  PrepareAuditDto,
+  ReconcileAuditDto
+} from '../src/modules/logbook/presentation/audit-coordination.dto';
 import { LogbookController } from '../src/modules/logbook/presentation/logbook.controller';
 import type { AuditRequest } from '../src/modules/logbook/infrastructure/audit-consumer.guard';
 
@@ -16,6 +23,38 @@ function validPrepareDto(): PrepareAuditDto {
 }
 
 describe('audit coordination HTTP boundary', () => {
+  it('accepts only canonical Spanish cancellation reasons', async () => {
+    for (const motivo of ['CAMBIO_NO_APLICADO', 'DUPLICADO_SIN_CAMBIO', 'VALIDACION_NEGOCIO']) {
+      const dto = Object.assign(new CancelAuditDto(), {
+        claveIdempotencia: 'key-http',
+        motivo
+      });
+      expect(await validate(dto)).toHaveLength(0);
+    }
+    const legacyDto = Object.assign(new CancelAuditDto(), {
+      claveIdempotencia: 'key-http',
+      motivo: 'CHANGE_NOT_APPLIED'
+    });
+    expect(await validate(legacyDto)).not.toHaveLength(0);
+  });
+
+  it('accepts only canonical Spanish reconciliation results', async () => {
+    for (const resultado of RECONCILIATION_RESULTS) {
+      const dto = Object.assign(new ReconcileAuditDto(), {
+        claveIdempotencia: 'key-http',
+        resultado
+      });
+      expect(await validate(dto)).toHaveLength(0);
+    }
+    for (const resultado of ['APPLIED', 'NOT_APPLIED', 'UNKNOWN', 'INCONSISTENT']) {
+      const dto = Object.assign(new ReconcileAuditDto(), {
+        claveIdempotencia: 'key-http',
+        resultado
+      });
+      expect(await validate(dto)).not.toHaveLength(0);
+    }
+  });
+
   it('rejects extra identity fields before a use case can run', async () => {
     const dto = Object.assign(validPrepareDto(), { idConsumidor: 'spoofed-consumer' });
     const errors = await validate(dto, {

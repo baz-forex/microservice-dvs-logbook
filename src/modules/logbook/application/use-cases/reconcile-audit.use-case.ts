@@ -34,8 +34,8 @@ export class ReconcileAuditUseCase {
     ensureEnabled(this.policy);
     const current = await this.repository.findByKey(command.consumerId, command.idempotencyKey);
     if (!current) throw new CoordinationNotFoundError();
-    if (command.result === 'APPLIED') {
-      if (current.state === 'CONFIRMED' && current.auditEventId) {
+    if (command.result === 'APLICADO') {
+      if (current.state === 'CONFIRMADA' && current.auditEventId) {
         return { operation: current, auditEventId: current.auditEventId, eventCreated: false };
       }
       return this.confirm.execute({
@@ -45,34 +45,34 @@ export class ReconcileAuditUseCase {
         ...(command.correlationId === undefined ? {} : { correlationId: command.correlationId })
       });
     }
-    if (command.result === 'NOT_APPLIED') {
-      if (current.state === 'CONFIRMED') {
+    if (command.result === 'NO_APLICADO') {
+      if (current.state === 'CONFIRMADA') {
         const inconsistent = current.markInconsistent(this.clock.now(), command.correlationId);
         return this.repository.transition(inconsistent, current.state);
       }
-      if (current.state === 'CANCELLED') return { operation: current, changed: false };
+      if (current.state === 'CANCELADA') return { operation: current, changed: false };
       return this.cancel.execute({
         idempotencyKey: command.idempotencyKey,
         consumerId: command.consumerId,
-        reason: 'CHANGE_NOT_APPLIED',
+        reason: 'CAMBIO_NO_APLICADO',
         ...(command.verifiedState === undefined ? {} : { verifiedState: command.verifiedState }),
         ...(command.correlationId === undefined ? {} : { correlationId: command.correlationId })
       });
     }
-    if (command.result === 'UNKNOWN') {
-      if (current.state === 'REQUIRES_RECONCILIATION') return { operation: current, changed: false };
-      if (current.state !== 'PENDING' && current.state !== 'EXPIRED') {
+    if (command.result === 'DESCONOCIDO') {
+      if (current.state === 'REQUIERE_RECONCILIACION') return { operation: current, changed: false };
+      if (current.state !== 'PENDIENTE' && current.state !== 'EXPIRADA') {
         throw new CoordinationStateConflictError();
       }
       const uncertain = current.requireReconciliation(
-        'RESULT_UNKNOWN',
+        'RESULTADO_DESCONOCIDO',
         this.clock.now(),
         command.correlationId
       ).withVerifiedState(command.verifiedState);
       return this.repository.transition(uncertain, current.state);
     }
-    if (current.state === 'INCONSISTENT') return { operation: current, changed: false };
-    if (current.state === 'CONFIRMED') {
+    if (current.state === 'INCONSISTENTE') return { operation: current, changed: false };
+    if (current.state === 'CONFIRMADA') {
       throw new CoordinationStateConflictError();
     }
     const inconsistent = current

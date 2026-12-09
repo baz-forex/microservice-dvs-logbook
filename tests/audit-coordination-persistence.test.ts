@@ -1,6 +1,7 @@
 import {
   AuditCoordinationOperation
 } from '../src/modules/logbook/domain/audit-coordination';
+import { toCoordinationResponse } from '../src/modules/logbook/presentation/audit-coordination-response.mapper';
 import {
   COORDINATION_UNIQUE_INDEX,
   fromAuditCoordinationDocument,
@@ -38,18 +39,64 @@ function operation() {
 
 describe('audit coordination persistence', () => {
   it('round-trips BSON dates, append-only history and sanitized optional documents', () => {
-    const original = operation();
+    const original = operation().confirm(clock.now());
     const restored = fromAuditCoordinationDocument(toAuditCoordinationDocument(original));
     expect(restored.toProperties()).toMatchObject({
       idOperacion: 'operation-map',
       consumerId: 'consumer-map',
       idempotencyKey: 'key-map',
-      state: 'PENDING',
+      state: 'CONFIRMADA',
       previousState: { active: false },
       currentState: { active: true }
     });
     expect(toAuditCoordinationDocument(original).fechaCreacion).toBeInstanceOf(Date);
-    expect(toAuditCoordinationDocument(original).historialTransiciones).toHaveLength(1);
+    expect(toAuditCoordinationDocument(original).historialTransiciones).toMatchObject([
+      { estadoAnterior: 'INICIADA', estadoNuevo: 'PENDIENTE', motivo: 'RESERVA_CREADA' },
+      { estadoAnterior: 'PENDIENTE', estadoNuevo: 'CONFIRMADA', motivo: 'CAMBIO_APLICADO' }
+    ]);
+    expect(toCoordinationResponse(restored)).toMatchObject({
+      estadoAuditoria: 'CONFIRMADA',
+      historialTransiciones: [
+        { estadoAnterior: 'INICIADA', estadoNuevo: 'PENDIENTE', motivo: 'RESERVA_CREADA' },
+        { estadoAnterior: 'PENDIENTE', estadoNuevo: 'CONFIRMADA', motivo: 'CAMBIO_APLICADO' }
+      ]
+    });
+  });
+
+  it('rejects persisted states and transition reasons outside the canonical set', () => {
+    const document = toAuditCoordinationDocument(operation());
+    expect(() => fromAuditCoordinationDocument({
+      ...document,
+      estadoAuditoria: 'PENDING'
+    })).toThrow();
+    expect(() => fromAuditCoordinationDocument({
+      ...document,
+      historialTransiciones: [{
+        ...document.historialTransiciones[0],
+        motivo: 'RESERVATION_CREATED'
+      }]
+    })).toThrow();
+  });
+
+  it('persists canonical motives for cancellation, expiration and reconciliation paths', () => {
+    const prepared = operation();
+    const cancellationReasons = [
+      'CAMBIO_NO_APLICADO',
+      'DUPLICADO_SIN_CAMBIO',
+      'VALIDACION_NEGOCIO'
+    ] as const;
+    for (const reason of cancellationReasons) {
+      expect(toAuditCoordinationDocument(prepared.cancel(reason, clock.now()))
+        .historialTransiciones.at(-1)?.motivo).toBe(reason);
+    }
+    expect(toAuditCoordinationDocument(prepared.expire(clock.now()))
+      .historialTransiciones.at(-1)?.motivo).toBe('RESERVA_EXPIRADA');
+    expect(toAuditCoordinationDocument(prepared.requireReconciliation(
+      'RESULTADO_DESCONOCIDO',
+      clock.now()
+    )).historialTransiciones.at(-1)?.motivo).toBe('RESULTADO_DESCONOCIDO');
+    expect(toAuditCoordinationDocument(prepared.confirm(clock.now()).markInconsistent(clock.now()))
+      .historialTransiciones.at(-1)?.motivo).toBe('RESULTADO_INCONSISTENTE');
   });
 
   it('exposes the approved unique coordination index without creating it', () => {

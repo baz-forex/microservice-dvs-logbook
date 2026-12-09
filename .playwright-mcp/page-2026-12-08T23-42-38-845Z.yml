@@ -1,0 +1,167 @@
+- generic [ref=e3]:
+  - link "Skip to operations" [ref=e4] [cursor=pointer]:
+    - /url: "#operations"
+  - banner [ref=e5]:
+    - button "Switch to dark mode" [ref=e45] [cursor=pointer]
+  - generic [ref=e49]:
+    - generic [ref=e53]:
+      - heading "Logbook Divisas 1.0 OAS 3.0" [level=1] [ref=e55]:
+        - text: Logbook Divisas
+        - generic [ref=e56]:
+          - generic [ref=e57]: "1.0"
+          - generic [ref=e59]: OAS 3.0
+      - paragraph [ref=e63]: Portal-Divisas audit and logbook API
+    - generic [ref=e65]:
+      - generic [ref=e67]:
+        - text: Servers
+        - combobox [ref=e70]:
+          - option "http://localhost:5051/portal-divisas/configuraciones/bitacora/v1" [selected]
+      - button "Authorize" [ref=e72] [cursor=pointer]
+    - main [ref=e76]:
+      - generic [ref=e79]:
+        - generic [ref=e81]:
+          - heading [level=3] [ref=e82] [cursor=pointer]:
+            - link "Salud" [ref=e83]:
+              - /url: "#/Salud"
+            - button "Collapse operation" [expanded] [ref=e84]
+          - generic [ref=e91] [cursor=pointer]:
+            - button "GET /portal-divisas/configuraciones/bitacora/v1/health Este servicio verifica el estado del microservicio." [ref=e92]:
+              - generic [ref=e93]: GET
+              - generic [ref=e94]:
+                - link "/portal-divisas/configuraciones/bitacora/v1/health" [ref=e96]:
+                  - /url: "#/Salud/HealthController_healthService_v1"
+                - generic [ref=e98]: Este servicio verifica el estado del microservicio.
+            - generic "Copy path to clipboard":
+              - button "Copy path to clipboard"
+            - button "get /portal-divisas/configuraciones/bitacora/v1/health" [ref=e99]
+        - generic [ref=e103]:
+          - heading [level=3] [ref=e104] [cursor=pointer]:
+            - link "Estatus" [ref=e105]:
+              - /url: "#/Estatus"
+            - button "Collapse operation" [expanded] [ref=e106]
+          - generic [ref=e113] [cursor=pointer]:
+            - button "GET /portal-divisas/configuraciones/bitacora/v1/status Este servicio verifica el estado del microservicio." [ref=e114]:
+              - generic [ref=e115]: GET
+              - generic [ref=e116]:
+                - link "/portal-divisas/configuraciones/bitacora/v1/status" [ref=e118]:
+                  - /url: "#/Estatus/StatusController_getStatus_v1"
+                - generic [ref=e120]: Este servicio verifica el estado del microservicio.
+            - generic "Copy path to clipboard":
+              - button "Copy path to clipboard"
+            - button "get /portal-divisas/configuraciones/bitacora/v1/status" [ref=e121]
+        - generic [ref=e125]:
+          - heading [level=3] [ref=e339] [cursor=pointer]:
+            - link "Logbook" [ref=e127]:
+              - /url: "#/Logbook"
+            - button "Collapse operation" [expanded] [active] [ref=e340]
+          - generic [ref=e344]:
+            - generic [ref=e347] [cursor=pointer]:
+              - button "POST /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria Registra un evento de auditoría servicio-a-servicio" [ref=e348]:
+                - generic [ref=e349]: POST
+                - generic [ref=e350]:
+                  - link "/portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria" [ref=e352]:
+                    - /url: "#/Logbook/LogbookController_registerAuditEvent_v1"
+                  - generic [ref=e354]: Registra un evento de auditoría servicio-a-servicio
+              - generic "Copy path to clipboard":
+                - button "Copy path to clipboard"
+              - button "authorization button unlocked" [ref=e355]
+              - button "post /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria" [ref=e358]
+            - generic [ref=e363] [cursor=pointer]:
+              - button "POST /portal-divisas/configuraciones/bitacora/v1/api/bitacora Devuelve los registros de la bitácora" [ref=e364]:
+                - generic [ref=e365]: POST
+                - generic [ref=e366]:
+                  - link "/portal-divisas/configuraciones/bitacora/v1/api/bitacora" [ref=e368]:
+                    - /url: "#/Logbook/LogbookController_queryAuditEvents_v1"
+                  - generic [ref=e370]: Devuelve los registros de la bitácora
+              - generic "Copy path to clipboard":
+                - button "Copy path to clipboard"
+              - button "authorization button unlocked" [ref=e371]
+              - button "post /portal-divisas/configuraciones/bitacora/v1/api/bitacora" [ref=e374]
+            - generic [ref=e379] [cursor=pointer]:
+              - 'button "GET /portal-divisas/configuraciones/bitacora/v1/api/bitacora/{idBitacora} Devuelve un registro de la bitácora por id" [ref=e380]':
+                - generic [ref=e381]: GET
+                - generic [ref=e382]:
+                  - 'link "/portal-divisas/configuraciones/bitacora/v1/api/bitacora/{idBitacora}" [ref=e384]':
+                    - /url: "#/Logbook/LogbookController_getAuditEvent_v1"
+                  - generic [ref=e386]: Devuelve un registro de la bitácora por id
+              - generic "Copy path to clipboard":
+                - button "Copy path to clipboard"
+              - button "authorization button unlocked" [ref=e387]
+              - 'button "get /portal-divisas/configuraciones/bitacora/v1/api/bitacora/{idBitacora}" [ref=e390]'
+            - generic [ref=e395] [cursor=pointer]:
+              - button "POST /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/preparar Prepara una auditoría coordinada" [ref=e396]:
+                - generic [ref=e397]: POST
+                - generic [ref=e398]:
+                  - link "/portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/preparar" [ref=e400]:
+                    - /url: "#/Logbook/LogbookController_prepareAudit_v1"
+                  - generic [ref=e402]: Prepara una auditoría coordinada
+              - generic "Copy path to clipboard":
+                - button "Copy path to clipboard"
+              - button "authorization button unlocked" [ref=e403]
+              - button "post /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/preparar" [ref=e406]
+            - generic [ref=e411] [cursor=pointer]:
+              - button "POST /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/confirmar Confirma una auditoría coordinada" [ref=e412]:
+                - generic [ref=e413]: POST
+                - generic [ref=e414]:
+                  - link "/portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/confirmar" [ref=e416]:
+                    - /url: "#/Logbook/LogbookController_confirmAudit_v1"
+                  - generic [ref=e418]: Confirma una auditoría coordinada
+              - generic "Copy path to clipboard":
+                - button "Copy path to clipboard"
+              - button "authorization button unlocked" [ref=e419]
+              - button "post /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/confirmar" [ref=e422]
+            - generic [ref=e427] [cursor=pointer]:
+              - button "POST /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/cancelar Cancela una auditoría coordinada" [ref=e428]:
+                - generic [ref=e429]: POST
+                - generic [ref=e430]:
+                  - link "/portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/cancelar" [ref=e432]:
+                    - /url: "#/Logbook/LogbookController_cancelAudit_v1"
+                  - generic [ref=e434]: Cancela una auditoría coordinada
+              - generic "Copy path to clipboard":
+                - button "Copy path to clipboard"
+              - button "authorization button unlocked" [ref=e435]
+              - button "post /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/cancelar" [ref=e438]
+            - generic [ref=e443] [cursor=pointer]:
+              - 'button "GET /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/{claveIdempotencia} Consulta una auditoría coordinada" [ref=e444]':
+                - generic [ref=e445]: GET
+                - generic [ref=e446]:
+                  - 'link "/portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/{claveIdempotencia}" [ref=e448]':
+                    - /url: "#/Logbook/LogbookController_getAuditCoordination_v1"
+                  - generic [ref=e450]: Consulta una auditoría coordinada
+              - generic "Copy path to clipboard":
+                - button "Copy path to clipboard"
+              - button "authorization button unlocked" [ref=e451]
+              - 'button "get /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/{claveIdempotencia}" [ref=e454]'
+            - generic [ref=e459] [cursor=pointer]:
+              - button "POST /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/reconciliacion Reconcilia una auditoría coordinada" [ref=e460]:
+                - generic [ref=e461]: POST
+                - generic [ref=e462]:
+                  - link "/portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/reconciliacion" [ref=e464]:
+                    - /url: "#/Logbook/LogbookController_reconcileAudit_v1"
+                  - generic [ref=e466]: Reconcilia una auditoría coordinada
+              - generic "Copy path to clipboard":
+                - button "Copy path to clipboard"
+              - button "authorization button unlocked" [ref=e467]
+              - button "post /portal-divisas/configuraciones/bitacora/v1/interno/eventos-de-auditoria/reconciliacion" [ref=e470]
+      - generic [ref=e265]:
+        - heading [level=4] [ref=e266] [cursor=pointer]:
+          - button "Schemas" [expanded] [ref=e267]
+        - generic [ref=e271]:
+          - button [ref=e274] [cursor=pointer]:
+            - strong [ref=e277]: HealthResponse
+          - button [ref=e281] [cursor=pointer]:
+            - strong [ref=e284]: Status
+          - button [ref=e288] [cursor=pointer]:
+            - strong [ref=e291]: StatusResponse
+          - button [ref=e295] [cursor=pointer]:
+            - strong [ref=e298]: CreateAuditEventDto
+          - button [ref=e302] [cursor=pointer]:
+            - strong [ref=e305]: AuditQueryDto
+          - button [ref=e309] [cursor=pointer]:
+            - strong [ref=e312]: PrepareAuditDto
+          - button [ref=e316] [cursor=pointer]:
+            - strong [ref=e319]: ConfirmAuditDto
+          - button [ref=e323] [cursor=pointer]:
+            - strong [ref=e326]: CancelAuditDto
+          - button [ref=e330] [cursor=pointer]:
+            - strong [ref=e333]: ReconcileAuditDto

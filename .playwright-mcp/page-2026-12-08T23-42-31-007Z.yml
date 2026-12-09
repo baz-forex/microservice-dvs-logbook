@@ -1,0 +1,77 @@
+- generic [ref=e3]:
+  - link "Skip to operations" [ref=e4] [cursor=pointer]:
+    - /url: "#operations"
+  - banner [ref=e5]:
+    - button "Switch to dark mode" [ref=e45] [cursor=pointer]
+  - generic [ref=e49]:
+    - generic [ref=e53]:
+      - heading "Logbook Divisas 1.0 OAS 3.0" [level=1] [ref=e55]:
+        - text: Logbook Divisas
+        - generic [ref=e56]:
+          - generic [ref=e57]: "1.0"
+          - generic [ref=e59]: OAS 3.0
+      - paragraph [ref=e63]: Portal-Divisas audit and logbook API
+    - generic [ref=e65]:
+      - generic [ref=e67]:
+        - text: Servers
+        - combobox [ref=e70]:
+          - option "http://localhost:5051/portal-divisas/configuraciones/bitacora/v1" [selected]
+      - button "Authorize" [ref=e72] [cursor=pointer]
+    - main [active] [ref=e76]:
+      - generic [ref=e79]:
+        - generic [ref=e81]:
+          - heading [level=3] [ref=e82] [cursor=pointer]:
+            - link "Salud" [ref=e83]:
+              - /url: "#/Salud"
+            - button "Collapse operation" [expanded] [ref=e84]
+          - generic [ref=e91] [cursor=pointer]:
+            - button "GET /portal-divisas/configuraciones/bitacora/v1/health Este servicio verifica el estado del microservicio." [ref=e92]:
+              - generic [ref=e93]: GET
+              - generic [ref=e94]:
+                - link "/portal-divisas/configuraciones/bitacora/v1/health" [ref=e96]:
+                  - /url: "#/Salud/HealthController_healthService_v1"
+                - generic [ref=e98]: Este servicio verifica el estado del microservicio.
+            - generic "Copy path to clipboard":
+              - button "Copy path to clipboard"
+            - button "get /portal-divisas/configuraciones/bitacora/v1/health" [ref=e99]
+        - generic [ref=e103]:
+          - heading [level=3] [ref=e104] [cursor=pointer]:
+            - link "Estatus" [ref=e105]:
+              - /url: "#/Estatus"
+            - button "Collapse operation" [expanded] [ref=e106]
+          - generic [ref=e113] [cursor=pointer]:
+            - button "GET /portal-divisas/configuraciones/bitacora/v1/status Este servicio verifica el estado del microservicio." [ref=e114]:
+              - generic [ref=e115]: GET
+              - generic [ref=e116]:
+                - link "/portal-divisas/configuraciones/bitacora/v1/status" [ref=e118]:
+                  - /url: "#/Estatus/StatusController_getStatus_v1"
+                - generic [ref=e120]: Este servicio verifica el estado del microservicio.
+            - generic "Copy path to clipboard":
+              - button "Copy path to clipboard"
+            - button "get /portal-divisas/configuraciones/bitacora/v1/status" [ref=e121]
+        - heading [level=3] [ref=e335] [cursor=pointer]:
+          - link "Logbook" [ref=e127]:
+            - /url: "#/Logbook"
+          - button "Expand operation" [ref=e336]
+      - generic [ref=e265]:
+        - heading [level=4] [ref=e266] [cursor=pointer]:
+          - button "Schemas" [expanded] [ref=e267]
+        - generic [ref=e271]:
+          - button [ref=e274] [cursor=pointer]:
+            - strong [ref=e277]: HealthResponse
+          - button [ref=e281] [cursor=pointer]:
+            - strong [ref=e284]: Status
+          - button [ref=e288] [cursor=pointer]:
+            - strong [ref=e291]: StatusResponse
+          - button [ref=e295] [cursor=pointer]:
+            - strong [ref=e298]: CreateAuditEventDto
+          - button [ref=e302] [cursor=pointer]:
+            - strong [ref=e305]: AuditQueryDto
+          - button [ref=e309] [cursor=pointer]:
+            - strong [ref=e312]: PrepareAuditDto
+          - button [ref=e316] [cursor=pointer]:
+            - strong [ref=e319]: ConfirmAuditDto
+          - button [ref=e323] [cursor=pointer]:
+            - strong [ref=e326]: CancelAuditDto
+          - button [ref=e330] [cursor=pointer]:
+            - strong [ref=e333]: ReconcileAuditDto

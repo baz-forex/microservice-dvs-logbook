@@ -57,17 +57,53 @@ export async function createApplication(options: AppModuleOptions = {}) {
       "proxy-access",
     )
     .build();
+  const openApiDocument = SwaggerModule.createDocument(app, document);
+  for (const pathItem of Object.values(openApiDocument.paths ?? {})) {
+    if (!pathItem) continue;
+    for (const operation of Object.values(pathItem)) {
+      if (
+        !operation
+        || typeof operation !== "object"
+        || !("tags" in operation)
+        || !Array.isArray(operation.tags)
+        || !operation.tags.includes("Logbook")
+      ) {
+        continue;
+      }
+
+      operation.parameters ??= [];
+      for (const headerName of [config.proxyHeaderName, config.securityHeaderName]) {
+        const existingParameter = operation.parameters.find(
+          (parameter: { in?: string; name?: string; required?: boolean }) => parameter.in
+            && parameter.in === "header"
+            && parameter.name?.toLowerCase() === headerName.toLowerCase(),
+        );
+        if (existingParameter) {
+          existingParameter.required = true;
+          continue;
+        }
+
+        operation.parameters.push({
+          name: headerName,
+          in: "header",
+          description: "Header corporativo requerido.",
+          required: true,
+          schema: { type: "string" },
+        });
+      }
+    }
+  }
 
   const swaggerPath = `${config.microservicePath.replace(/^\/+/, "")}/swagger`;
   SwaggerModule.setup(
     swaggerPath,
     app,
-    SwaggerModule.createDocument(app, document),
+    openApiDocument,
     {
       useGlobalPrefix: false,
     },
   );
-  return { app, config };
+  return { app, config, openApiDocument };
 }
 
 async function bootstrap(): Promise<void> {

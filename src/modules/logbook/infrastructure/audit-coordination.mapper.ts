@@ -3,6 +3,7 @@ import {
   AuditCoordinationOperation,
   AUDIT_CHANGE_STATES,
   AUDIT_COORDINATION_STATES,
+  AUDIT_TRANSITION_REASONS,
   type AuditChangeState,
   type AuditCoordinationOperationProperties,
   type AuditCoordinationState,
@@ -122,7 +123,7 @@ function fromTransition(value: unknown): AuditTransition {
   return {
     from: requiredState(transition.estadoAnterior),
     to: requiredState(transition.estadoNuevo),
-    reason: requiredString(transition.motivo, 'motivo'),
+    reason: requiredReason(transition.motivo),
     occurredAt: requiredDate(transition.fecha, 'fecha'),
     ...(typeof transition.idCorrelacion === 'string' ? { correlationId: transition.idCorrelacion } : {})
   };
@@ -154,6 +155,13 @@ function requiredChangeState(value: unknown): AuditChangeState {
     throw new Error('Invalid persisted change state');
   }
   return value as AuditChangeState;
+}
+
+function requiredReason(value: unknown): AuditTransition['reason'] {
+  if (typeof value !== 'string' || !AUDIT_TRANSITION_REASONS.includes(value as AuditTransition['reason'])) {
+    throw new Error('Invalid persisted coordination reason');
+  }
+  return value as AuditTransition['reason'];
 }
 
 function requiredAction(value: unknown): AuditAction {

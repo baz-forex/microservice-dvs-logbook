@@ -493,31 +493,59 @@ x-state-machine:
   compatibility:
     technical-field: estadoAuditoria
     functional-field: estadoCambio
-    rule: estadoAuditoria conserva los valores técnicos de Bitácora; estadoCambio expone la nomenclatura funcional CAMBIO_*.
+    rule: estadoAuditoria y estadoCambio usan valores canónicos en español; esta coordinación nueva no existe en Java legacy y se valida contra OpenSpec e implementación Nest.
   bitacora:
     database: MonitoreoClientes
     coordination-collection: operacionesAuditoria
     historical-collection: bitacoraPortalDivisas
     technical-field: estadoAuditoria
     functional-field: estadoCambio
-    initial: PENDIENTE
+    initial: INICIADA
     transitions:
+      - from: INICIADA
+        to: PENDIENTE
+        change-state: CAMBIO_PENDIENTE
+        reason: RESERVA_CREADA
       - from: PENDIENTE
-        to: CAMBIO_PENDIENTE
-        technical-state: PENDIENTE
+        to: CONFIRMADA
+        change-state: CAMBIO_CONFIRMADO
+        reason: CAMBIO_APLICADO
       - from: PENDIENTE
-        to: CAMBIO_CONFIRMADO
-        technical-state: CONFIRMADA
+        to: CANCELADA
+        change-state: CAMBIO_CANCELADO
+        reasons:
+          - CAMBIO_NO_APLICADO
+          - DUPLICADO_SIN_CAMBIO
+          - VALIDACION_NEGOCIO
       - from: PENDIENTE
-        to: CAMBIO_CANCELADO
-        technical-state: CANCELADA
+        to: EXPIRADA
+        reason: RESERVA_EXPIRADA
       - from: PENDIENTE
-        to: CAMBIO_EXPIRADO
-        technical-state: EXPIRADA
+        to: REQUIERE_RECONCILIACION
+        reason: RESULTADO_DESCONOCIDO
+      - from: CONFIRMADA
+        to: INCONSISTENTE
+        reason: RESULTADO_INCONSISTENTE
+      - from: EXPIRADA
+        to: REQUIERE_RECONCILIACION
+        reason: RESULTADO_DESCONOCIDO
+      - from: REQUIERE_RECONCILIACION
+        to: CONFIRMADA
+        change-state: CAMBIO_CONFIRMADO
+        reason: CAMBIO_APLICADO
+      - from: REQUIERE_RECONCILIACION
+        to: CANCELADA
+        change-state: CAMBIO_CANCELADO
+        reasons:
+          - CAMBIO_NO_APLICADO
+          - DUPLICADO_SIN_CAMBIO
+          - VALIDACION_NEGOCIO
+      - from: REQUIERE_RECONCILIACION
+        to: INCONSISTENTE
+        reason: RESULTADO_INCONSISTENTE
     terminal-technical-states:
-      - CONFIRMADA
       - CANCELADA
-      - EXPIRADA
+      - INCONSISTENTE
   consumer:
     initial: INICIADA
     normalized-states:
@@ -1355,7 +1383,6 @@ definitions:
       - idOperacion
       - claveIdempotencia
       - resultadoReconciliacion
-      - motivo
     properties:
       idOperacion:
         type: string
@@ -1373,9 +1400,6 @@ definitions:
           - NO_APLICADO
           - DESCONOCIDO
           - INCONSISTENTE
-      motivo:
-        type: string
-        maxLength: 4000
       datosVerificados:
         $ref: '#/definitions/DocumentoAuditoria'
 
@@ -1384,16 +1408,17 @@ definitions:
     required:
       - idOperacion
       - claveIdempotencia
-      - estado
+      - estadoAuditoria
       - estadoCambio
     properties:
       idOperacion:
         type: string
       claveIdempotencia:
         type: string
-      estado:
+      estadoAuditoria:
         type: string
         enum:
+          - INICIADA
           - PENDIENTE
           - CONFIRMADA
           - CANCELADA
@@ -1402,15 +1427,11 @@ definitions:
           - INCONSISTENTE
       estadoCambio:
         type: string
-        description: Estado funcional normalizado; estado conserva el valor técnico de Bitácora.
+        description: Estado del cambio coordinado; usa exclusivamente estados canónicos de la coordinación.
         enum:
-          - CAMBIO_INICIADO
-          - AUDITORIA_PREPARADA
-          - CAMBIO_APLICADO
-          - AUDITORIA_CONFIRMADA
-          - AUDITORIA_CANCELADA
-          - CAMBIO_REQUIERE_RECONCILIACION
-          - CAMBIO_INCONSISTENTE
+          - CAMBIO_PENDIENTE
+          - CAMBIO_CONFIRMADO
+          - CAMBIO_CANCELADO
       fechaExpiracion:
         type: string
         format: date-time
@@ -1430,15 +1451,28 @@ definitions:
     type: object
     required:
       - estadoNuevo
-      - codigoMotivo
+      - estadoAnterior
+      - motivo
+      - fecha
     properties:
       estadoAnterior:
         type: string
       estadoNuevo:
         type: string
-      codigoMotivo:
+      motivo:
         type: string
-      fechaTransicion:
+        enum:
+          - RESERVA_CREADA
+          - CAMBIO_APLICADO
+          - CAMBIO_NO_APLICADO
+          - DUPLICADO_SIN_CAMBIO
+          - VALIDACION_NEGOCIO
+          - RESERVA_EXPIRADA
+          - RESULTADO_DESCONOCIDO
+          - RESULTADO_INCONSISTENTE
+      idCorrelacion:
+        type: string
+      fecha:
         type: string
         format: date-time
 
