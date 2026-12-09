@@ -1,5 +1,9 @@
 # Spec Delta
 
+> Delta histórica del cambio archivado; no es la especificación normativa
+> vigente. Consulta `openspec/specs/logbook-audit/spec.md` para el comportamiento
+> actual.
+
 ## ADDED Requirements
 
 ### Requirement: Usar headers canónicos de Bitácora

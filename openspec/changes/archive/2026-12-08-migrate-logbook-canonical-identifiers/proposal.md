@@ -1,5 +1,9 @@
 # Proposal
 
+> Registro histórico del cambio archivado. Describe el estado y la propuesta
+> previos a la migración; el comportamiento vigente está en
+> `openspec/specs/logbook-audit/spec.md`.
+
 ## Why
 
 El contrato documenta `x-id-consumidor` y `x-id-correlacion`, pero el runtime
