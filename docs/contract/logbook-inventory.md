@@ -1,13 +1,12 @@
-# Bitácora: inventario AS-IS y contrato reconciliado
+# Bitácora: inventario AS-IS y contrato aprobado
 
-**Estado:** assessment AS-IS y contrato TO-BE del endpoint nuevo, con una
-propuesta de coordinación reutilizable para consumidores; no habilita cutover
+**Estado:** inventario AS-IS y contrato 1.0.0 aprobado para implementar
+consumidores. Esta aprobación no habilita tráfico productivo, cutover, dual-write
 ni escrituras de migración.
 
-**Publicación candidata:** contrato `Portal-Divisas-Configuraciones-Bitacora`
-v1.0.0, APROBADO.
+**Contrato aprobado:** `Portal-Divisas-Configuraciones-Bitacora` v1.0.0.
 
-**Fecha de evidencia:** 2026-11-28.
+**Fecha de evidencia y aprobación:** 2026-12-09.
 
 **Fuentes principales:**
 
@@ -20,11 +19,12 @@ v1.0.0, APROBADO.
 - `../coleccion-bruno-apd/LEGACY/BITACORA/`
 - `../coleccion-bruno-apd/BITÁCORA/RECONCILIACIONES/` (carpeta creada; los
   requests de los nuevos endpoints quedan pendientes de habilitación)
-- `docs/portal-divisas-configuraciones-v1_0.yaml` (contrato actual del
-  proyecto, Swagger/OpenAPI 2.0, `info.version: 1.0.0`)
-- `docs/siex-bitacora-audit-technical-functional-spec.md` (propuesta funcional
-  y técnica para la integración reutilizable; primer consumidor de referencia:
-  SIEX)
+- `docs/portal-divisas-configuraciones-v1_0.yaml` (contrato del proyecto,
+  Swagger/OpenAPI 2.0, `info.version: 1.0.0`)
+- `docs/bitacora-audit-technical-functional-spec.md` (especificación funcional
+  y técnica para la integración reutilizable)
+- Runtime de `src/modules/logbook/`, `src/config/config.ts`, `src/main.ts` y
+  pruebas HTTP/configuración bajo `tests/`.
 - MongoDB local, sólo lectura, base `MonitoreoClientes`.
 
 > Este documento no contiene tokens, credenciales, llaves, headers reales ni
@@ -48,7 +48,7 @@ nuevas y no se transforman.
 ### 0.0 Registro de aprobación y control de cambios
 
 Este inventario es el punto de aprobación del contrato versionado. La versión
-normativa candidata es:
+normativa aprobada es:
 
 | Campo                            | Valor                                                                 |
 | -------------------------------- | --------------------------------------------------------------------- |
@@ -56,18 +56,18 @@ normativa candidata es:
 | Versión                          | `1.0.0`                                                               |
 | Documento normativo              | `docs/contract/logbook-inventory.md`                                  |
 | Especificación de máquina        | `docs/portal-divisas-configuraciones-v1_0.yaml` (Swagger/OpenAPI 2.0) |
-| Especificación técnica funcional | `docs/siex-bitacora-audit-technical-functional-spec.md`               |
-| Estado                           | `CANDIDATA_PARA_APROBACION`                                           |
-| Aprobador funcional/técnico      | Pendiente de registro explícito en este documento                     |
-| Fecha de aprobación              | Pendiente                                                             |
+| Especificación técnica funcional | `docs/bitacora-audit-technical-functional-spec.md`                    |
+| Estado                           | `APROBADA PARA IMPLEMENTACIÓN DE CONSUMIDORES`                        |
+| Aprobador funcional/técnico      | Solicitante de la actualización; identidad omitida por privacidad      |
+| Fecha de aprobación              | 09/12/2026                                                            |
 
-La aprobación se registra agregando una entrada firmada por el responsable en
-la tabla siguiente. No se deben registrar nombres personales, correos,
+La aprobación se registra mediante una entrada explícita en la tabla siguiente.
+No se deben registrar nombres personales, correos,
 tokens, headers reales ni otra PII.
 
-| Versión | Decisión                | Fecha     | Referencia de decisión                  | Alcance                                                                                                                       |
-| ------- | ----------------------- | --------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `1.0.0` | Pendiente de aprobación | Pendiente | Pendiente de completar por el aprobador | Endpoints, modelos, headers, estados, errores, idempotencia, seguridad, compatibilidad y ejemplos sintéticos de este contrato |
+| Versión | Decisión | Fecha      | Referencia de decisión                                 | Alcance                                                                                                                       |
+| ------- | -------- | ---------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `1.0.0` | Aprobado para implementación de consumidores | 09/12/2026 | Aprobación explícita del solicitante después de revisar el inventario y el runtime | Endpoints, modelos, headers, estados, errores, idempotencia, seguridad, compatibilidad y ejemplos sintéticos; no autoriza habilitación productiva ni cutover |
 
 Después de aprobar `1.0.0`, cualquier cambio que altere rutas, métodos, casing,
 headers, modelos, envelope, estados, códigos HTTP, semántica de idempotencia,
@@ -88,15 +88,15 @@ rollback.
 
 | Elemento requerido  | Ubicación normativa                                         | Verificación                                                                                                                                    |
 | ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Endpoints           | Secciones 2.1, 2.5 y 2.6                                    | Métodos, rutas, casing, owner y estado vigente/propuesto están clasificados                                                                     |
+| Endpoints           | Secciones 2.1, 2.5 y 2.6                                    | Métodos, rutas, casing, owner y estado vigente/aprobado están clasificados                                                                     |
 | Modelos             | Secciones 2.1, 2.5 y YAML `definitions`                     | Requests, eventos, respuestas y envelope tienen nombres y ejemplos sintéticos                                                                   |
 | Headers             | Secciones 2.1, 2.5, 3 y YAML `x-security`                   | `token`, `x-id-acceso`, `x-id-consumidor`, `x-id-correlacion`, `x-id-solicitud` y `x-id-traza`; los nombres legacy sólo son evidencia histórica |
-| Estados             | Sección 2.2 y especificación SIEX, sección 5                | HTTP, estados de coordinación y transición terminal están descritos                                                                             |
-| Errores             | Sección 2.2 y especificación SIEX, sección 13.6             | Envelope, catálogo público, retry y reconciliación están definidos                                                                              |
-| Idempotencia        | Sección 2.5 y especificación SIEX, secciones 3 y 8          | Clave compuesta, huella, repetición compatible y conflicto están definidos                                                                      |
+| Estados             | Sección 2.2 y especificación técnica funcional, sección 5    | HTTP, estados de coordinación y transición terminal están descritos                                                                             |
+| Errores             | Sección 2.2 y especificación técnica funcional, sección 13.6 | Envelope, catálogo público, retry y reconciliación están definidos                                                                              |
+| Idempotencia        | Sección 2.5 y especificación técnica funcional, secciones 3 y 8 | Clave compuesta, huella, repetición compatible y conflicto están definidos                                                                   |
 | Seguridad           | Sección 3 y `docs/security/logbook-security-matrix.md`      | Autenticación, allowlist, orden de guards, redacción y prohibición de bypass                                                                    |
 | Compatibilidad      | Secciones 2.3, 4, 6 y 7                                     | Java/Bruno, casing, envelope, identificadores, gaps y rollback están clasificados                                                               |
-| Ejemplos sintéticos | Secciones 2.1 y 2.5, especificación SIEX sección 1.1 y YAML | No contienen tokens, headers reales, PII ni documentos de producción                                                                            |
+| Ejemplos sintéticos | Secciones 2.1 y 2.5, especificación técnica funcional sección 1.1 y YAML | No contienen tokens, headers reales, PII ni documentos de producción                                                                  |
 
 ### 0.1 Responsables
 
@@ -104,7 +104,7 @@ rollback.
 | ---------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Owner técnico de Bitácora                | Monitoreo de operaciones, Área del Corporativo                             | Declarado por el solicitante                                                                                                                                                                                   | La responsabilidad técnica y las decisiones de ownership deben coordinarse con esta área.                                                       |
 | Representantes de consumidores iniciales | Correo corporativo oficial con la designación de cada área o funcionalidad | Fuente declarada; nombres no replicados en el repositorio                                                                                                                                                      | El correo corporativo es la fuente de los representantes. Este repositorio no copia nombres, direcciones ni otra PII.                           |
-| Fuente oficial normativa del contrato    | OpenAPI v2.0 de Bitácora                                                   | La especificación actual del proyecto es `docs/portal-divisas-configuraciones-v1_0.yaml` (Swagger/OpenAPI 2.0, versión de información `1.0.0`); la versión normativa final aún requiere aprobación/publicación | La versión publicada y aprobada de OpenAPI v2.0 será la referencia única para rutas, esquemas, respuestas, seguridad y compatibilidad aprobada. |
+| Fuente oficial normativa del contrato    | Este inventario aprobado y OpenAPI v2.0 de Bitácora                       | La versión `1.0.0` queda aprobada para implementar consumidores. El YAML `docs/portal-divisas-configuraciones-v1_0.yaml` es la especificación de máquina y debe mantenerse alineada con este inventario y el runtime. | Este inventario registra la aprobación y clasifica las diferencias observadas; el YAML no sustituye las decisiones de compatibilidad legacy ni los gates de habilitación productiva. |
 
 El owner técnico es responsable de coordinar la reconciliación del contrato y
 de aprobar, junto con las áreas correspondientes, los cambios que afecten a
@@ -112,42 +112,39 @@ consumidores. La designación de representantes se conserva en el canal
 corporativo indicado; no se inventan ni se duplican identidades en el código,
 la documentación pública, fixtures o logs.
 
-El archivo `docs/portal-divisas-configuraciones-v1_0.yaml` es el contrato
-actual documentado del proyecto. Su existencia no cierra por sí sola la
-reconciliación contra Java/Bruno ni convierte las propuestas de coordinación
-en endpoints vigentes.
+El archivo `docs/portal-divisas-configuraciones-v1_0.yaml` es la especificación
+de máquina del contrato aprobado. La aprobación permite implementar
+consumidores de la API nueva de coordinación; no declara que esas rutas estén
+habilitadas en producción ni autoriza cutover. Las diferencias puntuales entre
+el YAML, Java/Bruno y el runtime se clasifican en este inventario y no deben
+resolverse mediante cambios silenciosos.
 
-La especificación técnica funcional de SIEX es una fuente de diseño y
-requisitos para el contrato reutilizable, pero permanece en estado de
-propuesta. No sustituye a Java/Bruno para el contrato vigente ni a OpenAPI
-v2.0 para la fuente normativa final.
+La especificación técnica funcional es una fuente de diseño del contrato
+reutilizable aprobado. No sustituye a Java/Bruno para las operaciones legacy ni
+a la especificación de máquina para los esquemas de la API nueva.
 
 ### 0.2 Separación de estados contractuales
 
-La documentación actual distingue los estados siguientes. Una decisión
-propuesta no se considera parte del contrato vigente hasta que sea validada
-contra Java/Bruno y quede incorporada en la versión publicada de OpenAPI v2.0.
+La documentación distingue las operaciones legacy de la API nueva. La paridad
+Java/Bruno aplica a las operaciones legacy; las rutas nuevas se rigen por el
+contrato aprobado, OpenSpec, OpenAPI, el runtime NestJS y sus pruebas.
 
 | Estado                   | Qué representa en este documento                                                                                                                                                                        | Fuente de evidencia o autoridad                                                                                                                                               |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Contrato vigente         | Las rutas y respuestas que los consumidores legacy esperan hoy, especialmente `POST /api/bitacora` y `GET /api/bitacora/{idBitacora}`.                                                                  | Java legacy, colección Bruno y evidencia de ejecución disponible.                                                                                                             |
-| Contrato propuesto       | La superficie NestJS y sus reglas de registro interno, seguridad, idempotencia, validación y persistencia descritas como TO-BE, incluyendo la propuesta de coordinación reutilizable para consumidores. | Secciones TO-BE de este inventario, la especificación técnica funcional de SIEX, OpenSpec y pruebas del microservicio; requiere reconciliación antes de declararse normativa. |
+| Contrato nuevo aprobado  | La superficie NestJS y sus reglas de registro interno y coordinación reutilizable para consumidores. La aprobación permite desarrollar consumidores; la habilitación operativa continúa sujeta a configuración y gates. | Este inventario, la especificación técnica funcional, OpenSpec y pruebas del microservicio. |
 | Compatibilidad histórica | Casing, envelope `Portal-Divisas-Configuraciones-Bitacora`, comportamiento de errores, identificadores y diferencias que deben preservarse o clasificarse durante coexistencia.                         | Java/Bruno, inventario AS-IS y gates operativos de migración.                                                                                                                 |
-| Decisiones pendientes    | Campos requeridos, shape final de respuestas, prefijo final, políticas operativas, convivencia del endpoint simple con el protocolo de coordinación y cualquier diferencia no aprobada.                 | Tabla de pendientes y aprobaciones explícitas del owner y de las áreas responsables.                                                                                          |
+| Decisiones operativas    | Configuración por ambiente, allowlist, creación/provisión de índices, pruebas de integración, observabilidad y aprobación de habilitación/cutover.                                                   | Gates operativos y de migración; no invalidan la aprobación para implementar consumidores.                                                                                     |
 
 ### 0.3 Criterio de cierre del issue
 
-Este issue queda cerrado para la fase de identificación de responsables y
-fuentes: existe un owner técnico declarado, existe una fuente corporativa para
-los representantes iniciales y se estableció OpenAPI v2.0 como fuente oficial
-objetivo. El cierre no implica que el archivo OpenAPI ya exista ni autoriza
-cutover, dual-write, backfill o la creación del skill del consumidor.
-
-Antes de implementar el consumidor debe quedar aprobada la versión normativa
-final de OpenAPI v2.0, con sus decisiones pendientes resueltas o clasificadas;
-el YAML actual del proyecto es la base contractual existente, no sustituye esa
-aprobación. Las aprobaciones corporativas que contengan nombres o datos de
-contacto permanecen fuera del repositorio.
+El contrato 1.0.0 queda aprobado para iniciar la implementación de consumidores.
+Antes de dirigir tráfico al runtime deben completarse los controles operativos
+aplicables, incluyendo configuración de allowlist, seguridad, persistencia,
+idempotencia, rollback y cutover. La aprobación no autoriza dual-write,
+backfill, cambio de ownership ni exposición productiva de rutas coordinadas.
+Las aprobaciones corporativas que contengan nombres o datos de contacto
+permanecen fuera del repositorio.
 
 ### 0.4 Nombres canónicos aprobados
 
@@ -160,7 +157,7 @@ nomenclatura para el contrato nuevo:
 | Campo del consumidor       | `idConsumidor`      | `consumerId` en persistencia o índices históricos; no se agrega al payload cuando el header lo transporta. |
 | Header de correlación      | `x-id-correlacion`  | `x-correlation-id` sólo como evidencia histórica; no es entrada válida.                                    |
 | Campo de correlación       | `idCorrelacion`     | `correlationId` sólo como evidencia histórica; no se lee ni se escribe.                                    |
-| Descripción                | `descripcionAccion` | `descripcion` en el request actual del endpoint simple.                                                    |
+| Descripción                | `descripcionAccion` | Campo de coordinación/persistencia; `descripcion` es el nombre de transporte del endpoint simple.          |
 | Identificador de operación | `idOperacion`       | Nombre nuevo del protocolo de coordinación.                                                                |
 | Clave de idempotencia      | `claveIdempotencia` | Nombre canónico desde el contrato de registro interno.                                                     |
 
@@ -169,19 +166,43 @@ histórica no autoriza leer, escribir, convertir o eliminar documentos legacy.
 El despliegue debe ser observable y compatible con rollback de código e índices,
 sin revertir documentos.
 
+### 0.5 Snapshot del runtime NestJS
+
+La siguiente descripción refleja el código y las pruebas del microservicio al
+09/12/2026; complementa el contrato legacy y no convierte las rutas nuevas en
+rutas Java:
+
+| Tema | Comportamiento implementado |
+| --- | --- |
+| Rutas efectivas | `src/main.ts` aplica `MICROSERVICE_PREFIX` y versionado URI `v{MICROSERVICE_VERSION}` antes de las rutas de este inventario. El `.env.example` produce `/v1` por defecto; el `basePath` publicado requiere configurar el prefijo `/portal-divisas/configuraciones/bitacora` y versión `1`. Las rutas de las secciones siguientes son sufijos lógicos, salvo cuando se identifican explícitamente como rutas Java legacy. |
+| Guardas y headers | `ProxyAuthGuard` protege el controller. Cada operación usa `AuditConsumerGuard` y `UseEncryptionV2`; los headers corporativos predeterminados son `token` y `x-id-acceso`, ambos configurables. El header fijo `x-id-consumidor` se compara exactamente contra `LOGBOOK_ALLOWED_CONSUMERS`. |
+| Validación HTTP | `ValidationPipe` transforma DTOs, elimina propiedades no declaradas y rechaza propiedades desconocidas, valores desconocidos y errores antes del caso de uso. Las validaciones de dominio también aplican longitudes, formato, seguridad de documentos y límites de tamaño/profundidad. |
+| Correlación | Se acepta `x-id-correlacion`; si falta, se genera un UUID. `x-id-solicitud` y `x-id-traza` se propagan o derivan en middleware. Los aliases históricos no son fallback. |
+| Respuestas | Las respuestas exitosas se envuelven como `mensaje`, `folio` y `resultado`, sin `codigo`; los errores usan `codigo`, `mensaje`, `folio`, `info` y `detalle`, además de headers públicos correspondientes. El status HTTP se conserva (por ejemplo, `201`, `409`, `410` y `503`). |
+| Persistencia | `NODE_ENV=test` o `USE_IN_MEMORY=true` usa memoria. En los demás casos se selecciona MongoDB o DocumentDB por `DATABASE_ENGINE`. El evento histórico se guarda en `LOGBOOK_DB.LOGBOOK_COLLECTION`; la coordinación usa `LOGBOOK_COORDINATION_COLLECTION`. |
+| Índices | El adaptador de eventos asegura al iniciar un índice único parcial `{ idConsumidor: 1, claveIdempotencia: 1 }`. El índice único de coordinación sólo se crea al iniciar cuando `LOGBOOK_COORDINATION_INDEX_MANAGEMENT=true`; de lo contrario debe estar provisionado antes de habilitar coordinación persistente. |
+| Coordinación | Las cinco rutas están implementadas, pero `LOGBOOK_COORDINATION_ENABLED` debe ser `true`. Fuera de `test`, también se requieren los seis gates `security,data,persistence,idempotency,rollback,cutover`. El valor predeterminado es `false`; la reserva predeterminada es 120,000 ms. |
+| Límites de lectura | La consulta filtrada y la consulta por ID requieren consumidor autorizado, pero el repositorio no agrega `idConsumidor` al filtro histórico; la consulta por lista filtra por módulo/usuario/rango y por existencia de `idConsumidor`/`idCorrelacion`, y el lookup individual busca por ObjectId y existencia de esos campos. No hay aislamiento de lectura por consumidor en estas dos operaciones; la coordinación sí limita la clave a `idConsumidor`. |
+| Confirmación coordinada | La confirmación crea el evento histórico y actualiza la operación de coordinación en llamadas de persistencia separadas; no usa una transacción distribuida. La combinación consumidor/clave y la recuperación de duplicados protegen las repeticiones, pero no equivalen a atomicidad entre colecciones. |
+
+La aprobación de este inventario permite que los consumidores implementen contra
+el contrato 1.0.0. Las rutas de coordinación permanecen cerradas por defecto en
+el runtime y su habilitación requiere que se satisfagan las condiciones de
+configuración y despliegue anteriores.
+
 ## 1. Inventario funcional y técnico
 
 ### 1.1 Componentes
 
 | Componente          | Hecho                                                                                                                                                                                    | Evidencia                                                                                                                       | Interpretación                                                                                                                                                   | Hipótesis                                                                                                                                                             | Decisión pendiente                                                                                                                                | Impacto                                                                                    |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Controller          | Expone una consulta por rango/filtros y una consulta por identificador.                                                                                                                  | `BitacoraController.java:28-79`                                                                                                 | La superficie HTTP legacy central de Bitácora es de lectura.                                                                                                     | Las consultas se conservarán durante coexistencia y el registro nuevo vivirá bajo una ruta interna NestJS.                                                            | Confirmar prefijo final del gateway y política de autorización por operación.                                                                     | Alta: cualquier cambio de casing rompe consumidores legacy.                                |
-| Application/service | Registra eventos y transforma consultas a `ResponseApi`.                                                                                                                                 | `BitacoraServiceImpl.java:34-239`                                                                                               | Registro y consulta están acoplados en un servicio síncrono.                                                                                                     | El futuro caso de uso separará registro, consultas y política de auditoría.                                                                                           | Aprobar si cada consumidor requiere auditoría obligatoria o degradable.                                                                           | Alta: una falla puede afectar la operación que la invoca.                                  |
-| Persistence         | Inserta, consulta por filtros y obtiene por `_id`.                                                                                                                                       | `BitacoraDao.java:35-227`                                                                                                       | Se usa el driver nativo y POJO codec, no Spring Data.                                                                                                            | El baseline de documento puede mapearse sin cambiar la colección.                                                                                                     | Validar compatibilidad de consultas con DocumentDB en el entorno objetivo.                                                                        | Alta: el orden y los filtros son parte del contrato.                                       |
-| Model               | El evento contiene identidad, módulo, acción, descripción y documentos opcionales anterior/actual.                                                                                       | `Bitacora.java:14-108`                                                                                                          | El modelo expone más datos en consulta individual que en lista.                                                                                                  | La respuesta futura debe mantener minimización explícita.                                                                                                             | Aprobar clasificación campo por campo y retención.                                                                                                | Alta: riesgo de PII en respuestas y registros.                                             |
-| Actions             | Las acciones observadas son `CONSULTAR`, `REGISTRAR`, `EDITAR` y `ELIMINAR`.                                                                                                             | `AccionBitacora.java:8-10`                                                                                                      | Existe allowlist de acciones en código, pero no de módulos.                                                                                                      | La acción será un value object/enumeración de dominio.                                                                                                                | Definir catálogo de módulos válidos.                                                                                                              | Media: un módulo vacío evita persistencia y cambia la trazabilidad.                        |
-| Tests               | Hay pruebas unitarias de controller, service y DAO con mocks.                                                                                                                            | `src/test/java/com/baz/divisas/api/bitacora/`                                                                                   | No prueban paridad endpoint a endpoint ni DocumentDB.                                                                                                            | Se requiere una suite nueva aislada y otra de contrato.                                                                                                               | Definir ambientes y datos sintéticos para paridad.                                                                                                | Alta: no hay evidencia suficiente para cutover.                                            |
-| Operation           | La auditoría legacy es síncrona y no hay evidencia de outbox, cola durable ni reintento transaccional. La especificación funcional propone coordinación explícita para los consumidores. | Llamadas directas a `bitacora.registrar(...)`; `docs/siex-bitacora-audit-technical-functional-spec.md`, secciones 4, 8, 9 y 11. | La consistencia y la latencia dependen del proceso solicitante; la propuesta agrega estados `PENDIENTE`, `CONFIRMADA`, `CANCELADA`, `EXPIRADA` y reconciliación. | La política inicial propone conexión `500 ms`, llamada `2 s`, operación `5–8 s`, reserva `2 min`, máximo de dos reintentos adicionales con backoff y sin retry ciego. | Aprobar la política de la sección 11 y su representación en `x-timeout-retry-expiration-policy`; revisar p95/p99 antes de habilitación operativa. | Alta: evitar bypass, duplicidad, expiración indebida o pérdida silenciosa de trazabilidad. |
+| Controller          | Java legacy expone consulta por rango/filtros y por identificador; NestJS implementa esas consultas, registro servicio-a-servicio y cinco operaciones de coordinación.                    | Java `BitacoraController.java:28-79`; Nest `src/modules/logbook/presentation/logbook.controller.ts` | La superficie HTTP legacy central es de lectura; el registro y la coordinación son capacidades nuevas de NestJS.                                                   | Las consultas se conservan durante coexistencia; el contrato 1.0.0 aprobado permite implementar consumidores de las rutas nuevas.                                     | Configurar prefijo/versionado del gateway y completar gates operativos antes de habilitar tráfico.                                               | Alta: cualquier cambio de casing legacy rompe consumidores.                                |
+| Application/service | Java registra eventos y transforma consultas a `ResponseApi`; NestJS separa casos de uso para registro, consulta, lookup y coordinación. | Java `BitacoraServiceImpl.java:34-239`; Nest `src/modules/logbook/application/use-cases/` | NestJS coordina puertos y mantiene las reglas fuera del controller. | Los consumidores deben tratar la auditoría coordinada como parte de su operación de negocio, no como acceso directo a persistencia. | Definir para cada consumidor si la auditoría es obligatoria o degradable antes de habilitación. | Alta: una falla puede afectar la operación que la invoca. |
+| Persistence         | NestJS selecciona memoria, MongoDB o DocumentDB; inserta, consulta por filtros, obtiene por ObjectId y persiste coordinación separada. | `src/modules/logbook/infrastructure/*repository.ts`, `audit.persistence.ts` | Los mappers separan documentos de persistencia de modelos de dominio; la confirmación no es transaccional entre colecciones. | El baseline de documento canónico usa `_id` BSON `ObjectId`; los documentos legacy con `_id` string quedan fuera de consultas nuevas. | Validar compatibilidad de consultas, índices y errores con DocumentDB en el entorno objetivo. | Alta: el orden, filtros e idempotencia son parte del contrato. |
+| Model               | El evento contiene identidad, módulo, acción, descripción y documentos opcionales anterior/actual; la coordinación agrega estados, fingerprint y transiciones. | `src/modules/logbook/domain/audit-event.ts`, `audit-coordination.ts` | La lista minimiza documentos y el lookup individual los devuelve; coordinación conserva historial de transiciones. | Los consumidores deben minimizar PII antes de enviar documentos de negocio. | Aprobar clasificación campo por campo, retención y exposición de detalle individual. | Alta: riesgo de PII en respuestas y registros. |
+| Actions             | Las acciones permitidas son `CONSULTAR`, `REGISTRAR`, `EDITAR` y `ELIMINAR`.                                                                                                             | Java `AccionBitacora.java:8-10`; Nest `src/modules/logbook/domain/audit-event.ts`                                              | Nest valida la acción y el formato de módulo; no existe catálogo global de módulos.                                                                             | Cada consumidor conserva el significado funcional de su módulo.                                                                                                       | Definir catálogo de módulos válidos si se requiere interoperabilidad adicional.                                                                    | Media: un módulo inválido evita persistencia y cambia la trazabilidad.                     |
+| Tests               | Java tiene pruebas unitarias con mocks; NestJS tiene pruebas de dominio, casos de uso, persistencia, seguridad y HTTP para Logbook y coordinación. | Java `src/test/java/com/baz/divisas/api/bitacora/`; Nest `tests/logbook-*.test.ts`, `tests/audit-coordination*.test.ts`, `tests/http.test.ts` | Las pruebas Nest son evidencia del runtime; no prueban paridad end-to-end con Java ni certifican el ambiente DocumentDB. | Mantener pruebas sintéticas y agregar integración controlada por ambiente antes de cutover.                                                                 | Ejecutar pruebas de contrato/paridad y validación DocumentDB en el ambiente objetivo antes de dirigir tráfico.                                    | Alta: las pruebas del repositorio no bastan por sí solas para cutover.                      |
+| Operation           | La auditoría legacy es síncrona, sin evidencia de outbox o cola durable. NestJS implementa registro simple y coordinación; el adaptador del registro simple usa `audit-required`, `block`, timeout `1,000 ms` y un intento. | Llamadas Java a `bitacora.registrar(...)`; `src/modules/logbook/infrastructure/audit-policy.adapter.ts`; especificación funcional, secciones 4, 8, 9 y 11. | La coordinación maneja estados `PENDIENTE`, `CONFIRMADA`, `CANCELADA`, `EXPIRADA`, `REQUIERE_RECONCILIACION` e `INCONSISTENTE`; no hay atomicidad distribuida entre colecciones. | Los timeouts y reintentos del consumidor deben considerar el timeout real y reutilizar la clave para reintentos seguros.                                                 | Medir p95/p99 y acordar timeouts del cliente antes de habilitación; no asumir que valores propuestos son configuración runtime.                    | Alta: evitar bypass, duplicidad, expiración indebida o pérdida silenciosa de trazabilidad. |
 
 ### 1.2 Consumidores de `BitacoraServiceImpl`
 
@@ -211,7 +232,7 @@ las colecciones de clientes, configuración, divisas, límites, regiones,
 segmentos, spots, cotizaciones o usuarios.  
 **Impacto:** no se debe cambiar el contrato de registro ni eliminar el
 servicio legacy mientras existan estas referencias. La integración de SIEX es
-el primer consumidor de referencia para el contrato reutilizable propuesto; no
+el primer consumidor de referencia para el contrato reutilizable aprobado; no
 limita el alcance a ese bounded context.
 
 ## 2. Contrato HTTP reconciliado
@@ -221,7 +242,7 @@ limita el alcance a ese bounded context.
 | Método | Ruta legacy exacta           | Operación             | Request                                                   | Respuesta                                                                                                   |
 | ------ | ---------------------------- | --------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `POST` | `/api/bitacora`              | `getBitacoraPorFecha` | JSON `BitacoraRequest`                                    | Envelope `ResponseApi` con lista de eventos sin documentos anterior/actual; `detalle=true` cuando existían. |
-| `GET`  | `/api/bitacora/{idBitacora}` | `getBitacoraPorId`    | `idBitacora` string hexadecimal de 24 caracteres en TO-BE | Envelope `ResponseApi` con el evento completo cuando existe.                                                |
+| `GET`  | `/api/bitacora/{idBitacora}` | `getBitacoraPorId`    | `idBitacora` string hexadecimal de 24 caracteres en NestJS | Envelope `ResponseApi` con el evento completo cuando existe.                                                |
 
 El casing observado es `/api/bitacora` en minúsculas y `idBitacora` con `B`
 mayúscula. No se debe normalizar a otra variante.
@@ -229,7 +250,7 @@ mayúscula. No se debe normalizar a otra variante.
 En el microservicio NestJS, ambas consultas requieren `token`, `x-id-acceso` y
 `x-id-consumidor`. `ProxyAuthGuard` autentica `token`; `UseEncryptionV2` ejecuta
 `KeysGuard` y valida `x-id-acceso` mediante el servicio corporativo antes de
-leer o autorizar `consumerId`. Una ausencia, rechazo, timeout o error de red
+autorizar `x-id-consumidor`. Una ausencia, rechazo, timeout o error de red
 en cualquiera de los dos controles corporativos responde `401` sin bypass. El
 valor de `x-id-consumidor` debe coincidir exactamente con un identificador configurado en
 `LOGBOOK_ALLOWED_CONSUMERS`; ausencia o falta de pertenencia responde `403` sin
@@ -246,24 +267,24 @@ consultar Bitácora.
 }
 ```
 
-El contrato actual del proyecto (`docs/portal-divisas-configuraciones-v1_0.yaml`)
-declara el body como requerido, exige `idModulo`, limita los campos no
-conocidos (`additionalProperties: false`) y restringe `idModulo` e `idUsuario`
-para impedir caracteres de control y operadores NoSQL. `fechaInicio` y
-`fechaFin` son opcionales individualmente, pero el YAML exige que se envíen
-juntos cuando se utilice el rango. Las fechas usan `YYYY-MM-DD`.
+El runtime declara el body requerido, limita propiedades desconocidas
+(`whitelist: true`, `forbidNonWhitelisted: true`) y valida `idModulo`,
+`idUsuario` y fechas. `idModulo` es obligatorio semánticamente; `fechaInicio` y
+`fechaFin` son opcionales individualmente, pero el caso de uso rechaza que sólo
+se envíe una. Las fechas deben tener forma `YYYY-MM-DD`; no se valida aquí que
+sean una fecha calendario existente.
 
 La evidencia legacy de Java y Bruno difiere: Bruno envía `{}` y el DAO invoca
-`isEmpty()` sobre los cuatro valores. Por ello el comportamiento histórico y
-el contrato actual del proyecto aún requieren reconciliación contra Java antes
-de declarar estas validaciones como compatibilidad legacy definitiva.
+`isEmpty()` sobre los cuatro valores. NestJS requiere `idModulo` y responde
+`400` si falta. Esta diferencia queda clasificada como incompatibilidad legacy;
+no se cambia el requisito aprobado del runtime ni se atribuye paridad inexistente.
 
 #### Filtros y orden
 
 - El contrato actual exige `idModulo` y siempre se agrega igualdad por ese campo.
 - El rango se aplica sólo cuando ambas fechas están presentes; el YAML exige
   que se envíen juntas.
-- En TO-BE, el rango se convierte a límites `ObjectId` con inicio inclusivo
+- En NestJS, el rango se convierte a límites `ObjectId` con inicio inclusivo
   (`$gte`, medianoche UTC) y día siguiente exclusivo (`$lt`).
 - Las consultas agregan una condición BSON `_id` de tipo `objectId`; documentos
   legacy cuyo `_id` es string quedan excluidos.
@@ -271,12 +292,12 @@ de declarar estas validaciones como compatibilidad legacy definitiva.
 - La consulta conserva el orden descendente por `_id`.
 - No hay paginación, límite explícito ni cursor documentado.
 
-#### Representación de identificadores AS-IS y TO-BE
+#### Representación de identificadores AS-IS y NestJS
 
 La evidencia AS-IS de Java y de la colección histórica describe
 `idBitacora`/`_id` como string; algunos documentos legacy pueden contener
 timestamps serializados. Esa representación se conserva sin modificar, pero no
-es compatible con la lectura del contrato TO-BE. Por ello no existe un registro
+es compatible con la lectura del contrato NestJS. Por ello no existe un registro
 compartido local confiable para comparar resultados no vacíos, ordenamiento y
 filtros entre ambas implementaciones.
 
@@ -305,14 +326,15 @@ corresponde y omiten `codigo`. Los errores incluyen `codigo`, `mensaje`,
 | -------------------------------------------------------- | ---------------------------: | ------------------------------------------------------------------------------------------------- |
 | Consulta con información                                 |                        `200` | `OK`; `resultado` contiene lista o evento.                                                        |
 | Consulta sin información                                 |                        `404` | `SIN_RESULTADOS`; detalle público equivalente a “No existe información.”                          |
-| Petición inválida                                        |                        `400` | Declarado en OpenAPI; la validación efectiva del body requiere reconciliación.                    |
-| `token` ausente o inválido                               |                        `401` | `ProxyAuthGuard` rechaza antes de leer `consumerId`; el envelope público no revela causa interna. |
+| Petición inválida                                        |                        `400` | Runtime validado con `ValidationPipe`, DTOs y reglas de dominio; propiedades desconocidas se rechazan. |
+| `token` ausente o inválido                               |                        `401` | `ProxyAuthGuard` rechaza antes de leer `x-id-consumidor`; el envelope público no revela causa interna. |
 | `x-id-acceso` ausente, inválido o servicio no disponible |                        `401` | `KeysGuard` rechaza sin bypass ni ejecución del caso de uso.                                      |
-| `consumerId` ausente o no permitido                      |                        `403` | La allowlist local rechaza antes de ejecutar consultas o escrituras.                              |
+| `x-id-consumidor` ausente o no permitido                 |                        `403` | La allowlist local rechaza antes de ejecutar consultas o escrituras.                              |
 | Falla no controlada                                      |                        `500` | Declarado en OpenAPI y sujeto al handler global.                                                  |
+| Coordinación deshabilitada o persistencia no disponible  |                        `503` | Las operaciones coordinadas fallan cerradas; no hay bypass hacia registro simple.                 |
 
 El catálogo operativo aprobado para errores y reintentos está en la sección
-13.6 de `docs/siex-bitacora-audit-technical-functional-spec.md` y en
+13.6 de `docs/bitacora-audit-technical-functional-spec.md` y en
 `x-error-catalog` del OpenAPI. Un timeout sin respuesta concluyente devuelve
 `503` sin éxito, conserva la misma clave de idempotencia y lleva la operación a
 `REQUIERE_RECONCILIACION`; una confirmación repetida y compatible devuelve
@@ -324,7 +346,7 @@ El catálogo operativo aprobado para errores y reintentos está en la sección
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Java mapping                                    | `GET /api/bitacora/{idBitacora}` y `POST /api/bitacora`.                                                                                                                                                  | No hay endpoint de registro HTTP.                                                                                    |
 | OpenAPI legacy de referencia                    | Declara `200/400/401/403/404/500` para ambas consultas y seguridad `Bearer`.                                                                                                                              | No fija completamente campos requeridos ni el shape concreto de `resultado`.                                         |
-| `docs/portal-divisas-configuraciones-v1_0.yaml` | Declara Swagger/OpenAPI 2.0, base path `/portal-divisas/configuraciones/bitacora/v1`, headers `token`, `x-id-acceso`, `x-id-consumidor` y `x-id-correlacion`; fija schemas y errores del contrato actual. | Su `info.version` es `1.0.0`; todavía debe reconciliarse contra Java/Bruno y aprobarse como versión normativa final. |
+| `docs/portal-divisas-configuraciones-v1_0.yaml` | Declara Swagger/OpenAPI 2.0, base path `/portal-divisas/configuraciones/bitacora/v1`, headers `token`, `x-id-acceso`, `x-id-consumidor` y `x-id-correlacion`; contiene schemas para las rutas legacy y nuevas. | `info.version` es `1.0.0`. El YAML conserva metadatos de estado candidato y declara `descripcionAccion` en el DTO simple, mientras el runtime exige `descripcion`; esta divergencia debe resolverse antes de generación automática de clientes. La aprobación para implementar consumidores queda registrada en este inventario. |
 | Bruno                                           | `LEGACY/BITACORA/004-getBitacoraPorId.yml` y `005-getBitacoraPorFecha.yml`; usa `Authorization: Bearer {{jwt}}` como variable.                                                                            | La consulta por fecha envía `{}`, lo que contradice el uso de `isEmpty()` sin null-check en DAO.                     |
 | Consumidores internos                           | Invocan métodos Java directamente.                                                                                                                                                                        | No existe contrato HTTP legacy para reemplazar esas llamadas.                                                        |
 
@@ -342,13 +364,11 @@ No se encontró `@PostMapping` de registro ni una ruta Bruno para registrar.
 Estas llamadas no son evidencia de un contrato HTTP legacy y no se deben
 reemplazar automáticamente durante la coexistencia.
 
-### 2.5 Registro nuevo TO-BE del microservicio NestJS
+### 2.5 Registro nuevo del microservicio NestJS
 
-Este endpoint simple representa la propuesta TO-BE actualmente documentada para
-registrar un evento final. La especificación técnica funcional de SIEX propone
-conservarlo y agregar un protocolo reutilizable de coordinación; por lo tanto,
-los endpoints de coordinación descritos a continuación no se consideran parte
-del contrato vigente ni están habilitados por esta documentación.
+Este endpoint está implementado en NestJS y forma parte del contrato nuevo
+aprobado para consumidores. Java legacy no tiene una ruta HTTP de registro.
+Conserva semántica de registro final, independiente del protocolo de coordinación.
 
 Esta ruta es una capacidad nueva del microservicio y **no representa una ruta
 existente de Java**:
@@ -365,7 +385,7 @@ existente de Java**:
   "idUsuario": "synthetic-user",
   "idModulo": "TEF/DIVISAS",
   "tipoAccion": "EDITAR",
-  "descripcionAccion": "Cambio sintético de estado",
+  "descripcion": "Cambio sintético de estado",
   "nombre": "Synthetic",
   "apellidoPaterno": "Tester",
   "datosAnteriores": { "active": false },
@@ -375,8 +395,7 @@ existente de Java**:
 
 Contrato de entrada:
 
-- `claveIdempotencia`, `idUsuario`, `idModulo`, `tipoAccion` y
-  `descripcionAccion`
+- `claveIdempotencia`, `idUsuario`, `idModulo`, `tipoAccion` y `descripcion`
   son obligatorios.
 - `tipoAccion` se limita a `CONSULTAR`, `REGISTRAR`, `EDITAR` y `ELIMINAR`.
 - `datosAnteriores` y `datosActuales` son documentos opcionales y no tienen un
@@ -391,8 +410,10 @@ Contrato de entrada:
   persistencia e idempotencia; no se recibe `idConsumidor` en el body.
 - `id` no se recibe: MongoDB/DocumentDB genera `_id` y el servicio devuelve su
   representación hexadecimal.
-- Límites iniciales: textos hasta 4,000 caracteres, documentos hasta 65,536
-  caracteres serializados, profundidad máxima 8 y hasta 1,000 campos/items.
+- Límites runtime: identificadores, módulos, usuario y nombres hasta 255
+  caracteres; `descripcion` hasta 4,000; documentos hasta 65,536 caracteres
+  serializados, profundidad máxima 8, y hasta 1,000 campos/items. Se rechazan
+  claves peligrosas/de PII, operadores NoSQL, ciclos y valores no JSON.
 
 #### Response y errores
 
@@ -403,7 +424,7 @@ Contrato de entrada:
 | Credencial ausente o inválida                    | `401` | El guard corporativo rechaza antes de leer `x-id-consumidor` y antes del caso de uso.                                                 |
 | `x-id-consumidor` ausente o no autorizado        | `403` | La allowlist local rechaza sin consultar ni modificar datos.                                                                          |
 | `idConsumidor + claveIdempotencia` ya utilizados | `409` | No crea una segunda escritura; conserva trazabilidad del conflicto.                                                                   |
-| Falla de persistencia                            | `500` | Error interno compatible sin detalles de infraestructura.                                                                             |
+| Falla de persistencia                            | `500` | Error interno compatible sin detalles de infraestructura; fallo de auditoría requerida se devuelve `503`.                             |
 | Servicio no disponible/timeout                   | `503` | Respuesta operativa compatible; no habilita bypass del consumidor.                                                                    |
 
 #### Idempotencia, PII y seguridad
@@ -413,7 +434,7 @@ combinación no genera una segunda escritura y responde `409`; la misma clave
 puede usarse por consumidores autorizados distintos.
 
 Sólo microservicios registrados y autorizados por el mecanismo corporativo
-pueden invocar la ruta. Las tres operaciones de Bitácora requieren `token`,
+pueden invocar las rutas. Todas las operaciones de Bitácora requieren `token`,
 `x-id-acceso` y el header canónico `x-id-consumidor`; el contrato actual también
 documenta el header opcional `x-id-correlacion`. Los dos primeros controles son
 corporativos y el último es autorización local; su valor se compara exactamente contra
@@ -428,11 +449,12 @@ queda bloqueado como gate de seguridad. Se conservan únicamente metadatos
 correlacionables derivados de `idCorrelacion`, `x-id-solicitud` y `x-id-traza`;
 el runtime no acepta los aliases históricos.
 
-### 2.6 Protocolo de coordinación TO-BE para consumidores
+### 2.6 Protocolo de coordinación aprobado para consumidores
 
-La especificación técnica funcional de SIEX define el siguiente contrato
-reutilizable para que cada consumidor aplique su cambio de negocio y Bitácora
-confirme, cancele o reconcilie la auditoría sin acceso directo a MongoDB:
+El contrato 1.0.0 aprobado define la siguiente API reutilizable para que cada
+consumidor aplique su cambio de negocio y Bitácora confirme, cancele o
+reconcilie la auditoría sin acceso directo a MongoDB. Las cinco rutas también
+están implementadas en NestJS:
 
 ```text
 POST /interno/eventos-de-auditoria/preparar
@@ -441,6 +463,20 @@ POST /interno/eventos-de-auditoria/cancelar
 POST /interno/eventos-de-auditoria/reconciliacion
 GET  /interno/eventos-de-auditoria/{claveIdempotencia}
 ```
+
+| Operación | Status runtime de éxito | Request y comportamiento runtime |
+| --- | ---: | --- |
+| `preparar` | `201` | Requiere `idOperacion`, `claveIdempotencia`, `idModulo`, `idUsuario`, `tipoAccion` y `descripcionAccion`; documentos anterior/actual son opcionales. Guarda `PENDIENTE` con fingerprint; repetición compatible devuelve la operación existente, y contenido distinto con la misma clave devuelve `409`. |
+| `confirmar` | `200` | Requiere `claveIdempotencia` y `datosVerificados` para confirmar. Crea el evento histórico y devuelve su `idBitacora`; una repetición compatible devuelve el existente. |
+| `cancelar` | `200` | Requiere `claveIdempotencia` y `motivo` (`CAMBIO_NO_APLICADO`, `DUPLICADO_SIN_CAMBIO` o `VALIDACION_NEGOCIO`); `datosVerificados` es opcional. |
+| `reconciliacion` | `200` | Requiere `claveIdempotencia` y `resultado` (`APLICADO`, `NO_APLICADO`, `DESCONOCIDO` o `INCONSISTENTE`); `datosVerificados` es opcional. |
+| Consulta de coordinación | `200` | Busca por `claveIdempotencia` dentro del `idConsumidor` autorizado; una operación de otro consumidor no se revela y responde `404`. |
+
+Las respuestas de éxito están envueltas como `mensaje`, `folio` y `resultado`.
+Los errores de transición usan `409`, una reserva expirada `410`, una operación
+inexistente `404`, un payload inválido `400` y una coordinación deshabilitada o
+no disponible `503`. La preparación responde `201` también en repetición
+compatible porque el status está fijado en el handler.
 
 El contrato define `idOperacion`, `claveIdempotencia` e `idCorrelacion` como
 conceptos distintos; `idCorrelacion` no puede sustituir a la clave de
@@ -463,7 +499,7 @@ LOGBOOK_COORDINATION_COLLECTION=operacionesAuditoria
 `operacionesAuditoria`. No deben escribirse en `bitacoraPortalDivisas`, que
 conserva únicamente el evento histórico final.
 
-La matriz de reconciliación propuesta compara el estado central mediante API,
+La matriz de reconciliación aprobada compara el estado central mediante API,
 la persistencia de negocio del consumidor y, si existe, su journal local. La
 combinación `No aplicado + PENDIENTE` cancela; `Aplicado + PENDIENTE`
 confirma; `Aplicado + CONFIRMADA` cierra como confirmado; `No aplicado +
@@ -472,23 +508,24 @@ resultado desconocido mantiene `REQUIERE_RECONCILIACION`. El consumidor es
 responsable de conocer el resultado de negocio y Bitácora conserva el estado
 central y el historial de transiciones.
 
-Este protocolo queda definido como contrato TO-BE candidato a la versión 1.0,
-pero no está habilitado para tráfico productivo. Antes de su implementación o
-consumo por SIEX deben cerrarse los siguientes gates:
+El contrato está aprobado para que los consumidores inicien implementación.
+Esto no habilita tráfico productivo. Para habilitar la coordinación en
+ambientes distintos de test se requiere `LOGBOOK_COORDINATION_ENABLED=true` y
+que `LOGBOOK_COORDINATION_GATES` contenga los seis gates requeridos:
+`security,data,persistence,idempotency,rollback,cutover`. En cualquier ambiente
+el feature flag debe ser explícito; su valor predeterminado es `false`.
 
-- payloads, respuestas, códigos y errores de cada operación;
-  - adopción de `x-id-consumidor` como header canónico y su mapeo con el proxy
-    corporativo; `consumerId` queda sólo como evidencia histórica rechazada;
-- estados persistentes, transiciones, expiración, reconciliación y política de
-  idempotencia;
-- matriz operativa de reconciliación, fuentes de evidencia, ownership y
-  tratamiento de estados desconocidos;
-- estrategia y matriz de pruebas CT-01 a CT-14, con datos sintéticos,
-  comparación Java/Bruno y gates de redacción;
-- ownership, índice único y retención de `operacionesAuditoria`;
-- política por consumidor y caso de uso (`AUDITORIA_OBLIGATORIA`,
-  `AUDITORIA_DEGRADABLE` o `SIN_AUDITORIA`);
-- publicación y aprobación de estos elementos en OpenAPI v2.0.
+Antes de habilitar persistencia coordinada, debe existir el índice único
+`{ idConsumidor: 1, claveIdempotencia: 1 }` en
+`LOGBOOK_COORDINATION_COLLECTION`. El runtime sólo intenta crearlo al iniciar
+si `LOGBOOK_COORDINATION_INDEX_MANAGEMENT=true`; la colección comparte
+`LOGBOOK_DB` con la colección histórica.
+
+Los consumidores deben completar sus pruebas de integración, persistir su propio
+resultado de negocio/journal cuando aplique, reutilizar `claveIdempotencia` en
+reintentos y no acceder directamente a las colecciones. La política de timeout
+y retry del cliente debe considerar que el registro simple usa `1,000 ms` y un
+intento, y que la reserva coordinada predeterminada dura `120,000 ms`.
 
 ## 3. Seguridad AS-IS y trazabilidad
 
@@ -502,8 +539,8 @@ consumo por SIEX deben cerrarse los siguientes gates:
 | CORS/CSRF/sesión        | CORS wildcard con credenciales, CSRF deshabilitado, sesión stateless.                                                  | Es evidencia AS-IS, no una decisión TO-BE. Cualquier endurecimiento requiere aprobación.                   |
 | Headers/logs            | `LogApp` limpia caracteres de control, pero el flujo legacy debe revisarse para evitar cuerpos, PII o credenciales.    | No copiar logs reales; conservar sólo `x-id-traza`/`x-id-solicitud` e identificadores funcionales mínimos. |
 
-El destino conserva los headers corporativos configurables `token` y
-`x-id-acceso`, y agrega el contrato fijo de `x-id-consumidor`. Se acepta como premisa
+Todas las rutas de Logbook conservan los headers corporativos configurables `token` y
+`x-id-acceso`, y agregan el contrato fijo de `x-id-consumidor`. Se acepta como premisa
 aprobada que el proxy elimina cualquier valor entrante de ese header, autentica
 al consumidor y lo reinserta posteriormente. El repositorio no configura ni
 verifica esa conducta. `AuditConsumerGuard` autentica primero y sólo después
@@ -559,7 +596,7 @@ reinterpretación silenciosa del contrato en esta fase.
 | Identidad mínima       | Usar identificador técnico mínimo; nombres y apellidos requieren justificación funcional.                                                                           |
 | Descripción            | Allowlist y límite antes de persistir; nunca incluir tokens, credenciales, llaves o headers.                                                                        |
 | Estado anterior/actual | BSON estructurado, minimizado por caso de uso y sin claves de operador; no incluir secretos ni PII innecesaria.                                                     |
-| Respuestas             | La lista no expone documentos de detalle; el detalle individual requiere aprobación de exposición.                                                                  |
+| Respuestas             | La lista no expone documentos de detalle; el endpoint individual NestJS sí los devuelve cuando existen. La clasificación de exposición y soporte queda como gate de datos. |
 | Logs/métricas/trazas   | Sólo metadatos derivados de `x-id-traza`/`x-id-solicitud`, operación, estado y latencia; nunca cuerpos completos, tokens, credenciales, headers o PII no necesaria. |
 | Fixtures               | Datos sintéticos y marcadores no reales; prohibidos secretos, headers reales y PII real.                                                                            |
 | Retención              | No hay TTL ni política cuantitativa demostrada; mantener como gate de Datos/Auditoría antes de persistir nuevos flujos.                                             |
@@ -626,7 +663,7 @@ terminar la prueba:
 
 - la inserción sin `_id` generó `ObjectId` y valores hexadecimales de 24
   caracteres;
-- el índice único compuesto histórico `consumerId + claveIdempotencia` permitió la misma
+- el índice único compuesto runtime `idConsumidor + claveIdempotencia` permitió la misma
   clave para consumidores distintos;
 - el mismo consumidor y clave produjo el error de clave duplicada;
 - la colección histórica `MonitoreoClientes.bitacoraPortalDivisas` sólo se
@@ -646,7 +683,8 @@ histórica `MonitoreoClientes.bitacoraPortalDivisas`.
 1. Owner formal y ACL de `MonitoreoClientes.bitacoraPortalDivisas`.
 2. Inventario operativo y transición coordinada de consumidores hacia el header
    canónico `x-id-consumidor`; `consumerId` no es aceptado por el runtime nuevo.
-3. Requisitos efectivos de `BitacoraRequest` y divergencia del body `{}` de Bruno.
+3. Sincronización del YAML con el DTO runtime del registro simple:
+   transporte `descripcion` y persistencia `descripcionAccion`.
 4. Clasificación de operaciones audit-required/no críticas y aprobación de la
    política de timeout, expiración, reconciliación y retry de la sección 11.
 5. Política aprobada de PII, retención, detalle individual y purga.
