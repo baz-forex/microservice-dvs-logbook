@@ -1,5 +1,9 @@
 # Design
 
+> Registro histórico del cambio archivado. Las referencias al “runtime actual”
+> describen el estado previo a esta migración, no el runtime vigente. Consulta
+> `openspec/specs/logbook-audit/spec.md` para el comportamiento actual.
+
 ## Context
 
 El runtime actual mezcla nombres contractuales y legacy. El guard de Bitácora
