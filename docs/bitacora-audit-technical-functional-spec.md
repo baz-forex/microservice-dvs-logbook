@@ -20,10 +20,10 @@ superficie pública.
 La plantilla reutilizable para implementar el lado consumidor está en
 `docs/consumers/AI-PROMPT-audit-coordination.md`.
 
-El header contractual de correlación es `x-id-correlacion`. El runtime actual
-todavía lee `x-correlation-id`; esa diferencia queda clasificada como migración
-de implementación pendiente y no autoriza a nuevos consumidores a publicar el
-nombre anterior como contrato.
+El header contractual de correlación es `x-id-correlacion`, que es el único
+header de correlación que lee el runtime. Si no se envía, el servicio genera
+uno y lo propaga. `x-correlation-id` se conserva únicamente como evidencia
+histórica: no funciona como alias ni como valor de fallback.
 
 ### Estado de implementación de la coordinación
 
@@ -60,17 +60,17 @@ Esta sección congela la evidencia disponible para separar el contrato actual de
 las propuestas de coordinación descritas más adelante. Los valores de
 identidad, correlación, tokens y documentos de ejemplo son sintéticos.
 
-| Elemento solicitado | Evidencia vigente | Resultado del levantamiento |
-| -------------------- | ----------------- | --------------------------- |
-| Controllers y DTOs actuales de Bitácora | NestJS: `src/modules/logbook/presentation/logbook.controller.ts`, `audit-event.dto.ts`, `audit-query.dto.ts` y `audit-response.mapper.ts`. Java legacy: `BitacoraController.java`, `BitacoraRequest` y `BitacoraServiceImpl` en el repositorio hermano `api-portal-divisas`. | NestJS expone `POST /interno/eventos-de-auditoria`, `POST /api/bitacora` y `GET /api/bitacora/:idBitacora`. Java legacy sólo expone las dos consultas HTTP; el registro se invoca internamente. |
-| OpenAPI/Swagger | `docs/portal-divisas-configuraciones-v1_0.yaml`. | Swagger/OpenAPI 2.0, `info.version: 1.0.0`, base path `/portal-divisas/configuraciones/bitacora/v1`. Es el contrato actual documentado del proyecto, pendiente de aprobación como versión normativa final. |
-| Clientes Java | Invocaciones estáticas a `BitacoraServiceImpl.registrar(...)` y `registrarCambioEstatus(...)` en 23 archivos productivos, agrupados en `Catalogos`, `Core`, `Digital`, `SIEX`, `TEF` y `Usuarios`. | No existe un cliente HTTP Java para registrar eventos ni un endpoint legacy de escritura que los consumidores deban invocar. Los consumidores llaman al servicio del monolito y conservan ownership de sus datos. |
-| Colecciones y documentos existentes | La persistencia histórica declarada es `MonitoreoClientes.bitacoraPortalDivisas`. | No hay documentos producidos por los nuevos endpoints HTTP en Legacy Java porque el registro ocurría mediante servicio interno. Cualquier documento histórico existente en la colección no se toma como respuesta de endpoint ni como fixture de paridad; no se modifica ni se copia. |
-| Colección Bruno | `../coleccion-bruno-apd/LEGACY/BITACORA/004-getBitacoraPorId.yml` y `005-getBitacoraPorFecha.yml`. | La carpeta `../coleccion-bruno-apd/BITÁCORA/RECONCILIACIONES/` ya existe, pero al levantar este contrato sólo contiene `folder.yml`; los requests de los nuevos endpoints aún están pendientes de habilitación. |
-| Consumidores productivos | Inventario de `BitacoraServiceImpl` y sección 2 de este documento. | El alcance incluye todos los bounded contexts ya documentados; SIEX es el primer consumidor de referencia, no el único consumidor productivo. |
-| Respuestas reales anonimizadas | `tests/http.test.ts`, `tests/error-filter.test.ts`, `tests/contract/negative-matrix.test.ts` y `tests/fixtures/java-responses.json`. | Hay evidencia HTTP sintética y anonimizada de `201`, `200`, `400`, `401`, `403`, `404` y `409`; no se publican tokens, PII, headers reales ni documentos de negocio. La cobertura de respuestas no vacías Java/Nest sigue limitada por la diferencia histórica de identificadores. |
-| Headers requeridos actualmente | `docs/portal-divisas-configuraciones-v1_0.yaml`, `src/main.ts`, `src/config/config.ts`, guards y pruebas HTTP. | `token` y `x-id-acceso` son configurables y requeridos por la seguridad corporativa; el runtime actual usa `consumerId` para autorización local. El nombre canónico aprobado para el contrato nuevo es `x-id-consumidor`; su migración de runtime queda pendiente. `x-id-correlacion` es opcional y se genera/propaga para trazabilidad cuando no se envía. La colección Bruno legacy usa `Authorization: Bearer` y no representa por sí sola el contrato NestJS actual. |
-| Envelope de Portal-Divisas-Configuraciones-Bitacora | `src/common/response.ts`, `response.interceptor.ts`, `all-exceptions.filter.ts` y `docs/portal-divisas-configuraciones-v1_0.yaml`. | El envelope contiene `codigo`, `mensaje`, `folio` y opcionalmente `info`, `detalles` y `resultado`; usa códigos `{status}.Portal-Divisas-Configuraciones-Bitacora.{status}`. El registro `201` devuelve `resultado.id` dentro del envelope exitoso. |
+| Elemento solicitado                                 | Evidencia vigente                                                                                                                                                                                                                                                            | Resultado del levantamiento                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Controllers y DTOs actuales de Bitácora             | NestJS: `src/modules/logbook/presentation/logbook.controller.ts`, `audit-event.dto.ts`, `audit-query.dto.ts` y `audit-response.mapper.ts`. Java legacy: `BitacoraController.java`, `BitacoraRequest` y `BitacoraServiceImpl` en el repositorio hermano `api-portal-divisas`. | NestJS expone `POST /interno/eventos-de-auditoria`, `POST /api/bitacora` y `GET /api/bitacora/:idBitacora`. Java legacy sólo expone las dos consultas HTTP; el registro se invoca internamente.                                                                                                                                                                                                                                      |
+| OpenAPI/Swagger                                     | `docs/portal-divisas-configuraciones-v1_0.yaml`.                                                                                                                                                                                                                             | Swagger/OpenAPI 2.0, `info.version: 1.0.0`, base path `/portal-divisas/configuraciones/bitacora/v1`. Es el contrato actual documentado del proyecto, pendiente de aprobación como versión normativa final.                                                                                                                                                                                                                           |
+| Clientes Java                                       | Invocaciones estáticas a `BitacoraServiceImpl.registrar(...)` y `registrarCambioEstatus(...)` en 23 archivos productivos del monolito, agrupados en los contextos legacy `Catalogos`, `Core`, `Digital`, `SIEX`, `TEF` y `Usuarios`.                                         | No existe un cliente HTTP Java para registrar eventos ni un endpoint legacy de escritura que los consumidores deban invocar. Estas referencias describen llamadas internas al servicio del monolito; no representan módulos locales ni integraciones HTTP actuales de este microservicio. Los consumidores conservan ownership de sus datos.                                                                                         |
+| Colecciones y documentos existentes                 | La persistencia histórica declarada es `MonitoreoClientes.bitacoraPortalDivisas`.                                                                                                                                                                                            | No hay documentos producidos por los nuevos endpoints HTTP en Legacy Java porque el registro ocurría mediante servicio interno. Cualquier documento histórico existente en la colección no se toma como respuesta de endpoint ni como fixture de paridad; no se modifica ni se copia.                                                                                                                                                |
+| Colección Bruno                                     | `../coleccion-bruno-apd/LEGACY/BITACORA/004-getBitacoraPorId.yml` y `005-getBitacoraPorFecha.yml`.                                                                                                                                                                           | La carpeta `../coleccion-bruno-apd/BITÁCORA/RECONCILIACIONES/` ya existe, pero al levantar este contrato sólo contiene `folder.yml`; los requests de los nuevos endpoints aún están pendientes de habilitación.                                                                                                                                                                                                                      |
+| Consumidores productivos                            | Inventario de `BitacoraServiceImpl` y sección 2 de este documento.                                                                                                                                                                                                           | El alcance incluye todos los bounded contexts ya documentados; SIEX es el primer consumidor de referencia, no el único consumidor productivo.                                                                                                                                                                                                                                                                                        |
+| Respuestas reales anonimizadas                      | `tests/http.test.ts`, `tests/error-filter.test.ts`, `tests/contract/negative-matrix.test.ts` y `tests/fixtures/java-responses.json`.                                                                                                                                         | Hay evidencia HTTP sintética y anonimizada de `201`, `200`, `400`, `401`, `403`, `404` y `409`; no se publican tokens, PII, headers reales ni documentos de negocio. La cobertura de respuestas no vacías Java/Nest sigue limitada por la diferencia histórica de identificadores.                                                                                                                                                   |
+| Headers requeridos actualmente                      | `docs/portal-divisas-configuraciones-v1_0.yaml`, `src/main.ts`, `src/config/config.ts`, guards y pruebas HTTP.                                                                                                                                                               | `token` y `x-id-acceso` son configurables y requeridos por la seguridad corporativa; el runtime usa `x-id-consumidor` para autorización local. `x-id-correlacion` es opcional y se genera/propaga para trazabilidad cuando no se envía. `consumerId` y `x-correlation-id` son nombres históricos, no aliases aceptados. La colección Bruno legacy usa `Authorization: Bearer` y no representa por sí sola el contrato NestJS actual. |
+| Envelope de Portal-Divisas-Configuraciones-Bitacora | `src/common/response.ts`, `response.interceptor.ts`, `all-exceptions.filter.ts` y `docs/portal-divisas-configuraciones-v1_0.yaml`.                                                                                                                                           | El envelope contiene `codigo`, `mensaje`, `folio` y opcionalmente `info`, `detalles` y `resultado`; usa códigos `{status}.Portal-Divisas-Configuraciones-Bitacora.{status}`. El registro `201` devuelve `resultado.id` dentro del envelope exitoso.                                                                                                                                                                                  |
 
 #### Respuestas sintéticas de referencia
 
@@ -129,25 +129,25 @@ Bitácora mediante correo corporativo. El correo es la evidencia de aprobación;
 no se copian al repositorio nombres, direcciones, tokens, headers reales ni
 otros datos de identidad.
 
-| Concepto | Nombre canónico aprobado | Ubicación y regla |
-|---|---|---|
-| Header del consumidor | `x-id-consumidor` | Header HTTP requerido del contrato nuevo. No se recibe `idConsumidor` dentro del payload. |
-| Identificador del consumidor | `idConsumidor` | Campo canónico de persistencia y coordinación; su valor se obtiene del header `x-id-consumidor`. |
-| Correlación | `idCorrelacion` | Campo contractual para correlación de consumidor, Bitácora y coordinación. |
-| Identificador de solicitud | `x-id-solicitud` | Header HTTP opcional para diagnóstico de una solicitud específica. |
-| Identificador de traza | `x-id-traza` | Header HTTP opcional para diagnóstico de una traza distribuida. |
-| Descripción | `descripcionAccion` | Campo contractual de la acción auditada, tanto en coordinación como en el evento histórico nuevo. |
-| Identificador de operación | `idOperacion` | Identifica la operación de coordinación en el consumidor; no sustituye a la clave de idempotencia. |
-| Clave de idempotencia | `claveIdempotencia` | Identifica de forma idempotente la operación dentro de `idConsumidor`; participa en la unicidad compuesta. |
+| Concepto                     | Nombre canónico aprobado | Ubicación y regla                                                                                          |
+| ---------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Header del consumidor        | `x-id-consumidor`        | Header HTTP requerido del contrato nuevo. No se recibe `idConsumidor` dentro del payload.                  |
+| Identificador del consumidor | `idConsumidor`           | Campo canónico de persistencia y coordinación; su valor se obtiene del header `x-id-consumidor`.           |
+| Correlación                  | `idCorrelacion`          | Campo contractual para correlación de consumidor, Bitácora y coordinación.                                 |
+| Identificador de solicitud   | `x-id-solicitud`         | Header HTTP opcional para diagnóstico de una solicitud específica.                                         |
+| Identificador de traza       | `x-id-traza`             | Header HTTP opcional para diagnóstico de una traza distribuida.                                            |
+| Descripción                  | `descripcionAccion`      | Campo contractual de la acción auditada, tanto en coordinación como en el evento histórico nuevo.          |
+| Identificador de operación   | `idOperacion`            | Identifica la operación de coordinación en el consumidor; no sustituye a la clave de idempotencia.         |
+| Clave de idempotencia        | `claveIdempotencia`      | Identifica de forma idempotente la operación dentro de `idConsumidor`; participa en la unicidad compuesta. |
 
 #### Nombres anteriores conservados únicamente por compatibilidad
 
-| Nombre anterior | Equivalencia | Tratamiento |
-|---|---|---|
-| `consumerId` | `x-id-consumidor` / `idConsumidor` | Nombre usado por el runtime NestJS actual y por evidencia histórica; no es el nombre canónico del contrato nuevo. Puede aceptarse solo durante una transición versionada y no debe coexistir ambiguamente en una misma operación. |
-| `idCorrelacion` | `idCorrelacion` | Nombre canónico del contrato; el cambio del nombre interno en runtime requiere un cambio OpenSpec controlado. |
-| `descripcion` | `descripcionAccion` | Nombre del request actual del endpoint simple; se conserva solo para compatibilidad de la versión existente mientras el contrato nuevo usa `descripcionAccion`. |
-| `Authorization: Bearer` | `token` | Forma observada en Bruno/Java legacy; se conserva como evidencia histórica de autenticación y no cambia el nombre canónico configurable del proxy NestJS. |
+| Nombre anterior         | Equivalencia                       | Tratamiento                                                                                                                                                                                                                       |
+| ----------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `consumerId`            | `x-id-consumidor` / `idConsumidor` | Nombre usado por el runtime NestJS actual y por evidencia histórica; no es el nombre canónico del contrato nuevo. Puede aceptarse solo durante una transición versionada y no debe coexistir ambiguamente en una misma operación. |
+| `idCorrelacion`         | `idCorrelacion`                    | Nombre canónico del contrato; el cambio del nombre interno en runtime requiere un cambio OpenSpec controlado.                                                                                                                     |
+| `descripcion`           | `descripcionAccion`                | Nombre del request actual del endpoint simple; se conserva solo para compatibilidad de la versión existente mientras el contrato nuevo usa `descripcionAccion`.                                                                   |
+| `Authorization: Bearer` | `token`                            | Forma observada en Bruno/Java legacy; se conserva como evidencia histórica de autenticación y no cambia el nombre canónico configurable del proxy NestJS.                                                                         |
 
 `idConsumidor` no debe agregarse al payload del consumidor: el proxy entrega
 `x-id-consumidor` y Bitácora deriva el campo de persistencia. La persistencia
@@ -156,8 +156,10 @@ coordinación o evento debe utilizar `idConsumidor` conforme a esta decisión.
 
 ## 2. Consumidores identificados en Legacy Java
 
-El inventario de `BitacoraServiceImpl` identificó 23 archivos productivos
-consumidores, agrupados en los siguientes bounded contexts:
+El inventario de `BitacoraServiceImpl` identificó 23 archivos productivos del
+monolito Java que invocan el servicio, agrupados en los siguientes contextos
+legacy. Esta clasificación no afirma que esos módulos existan en este
+microservicio ni que todos sean consumidores HTTP actuales de Logbook:
 
 | Contexto consumidor | Ejemplos observados                                                        | Uso principal                                                |
 | ------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -168,8 +170,9 @@ consumidores, agrupados en los siguientes bounded contexts:
 | `TEF`               | Regiones, segmentos, sucursales, límites, spreads y spots                  | Altas, actualizaciones, cambios de estatus y cargas.         |
 | `Usuarios`          | `UsuariosServiceImpl`                                                      | Actualizaciones de usuarios.                                 |
 
-Estos contextos son consumidores independientes. La integración de SIEX es el
-primer caso de implementación, no el límite del contrato.
+Estos contextos son consumidores independientes dentro del monolito Java
+observado. La integración de SIEX es el primer caso de implementación para el
+contrato reutilizable entre microservicios, no el límite del contrato.
 
 Cada consumidor conserva ownership de sus datos:
 
@@ -269,13 +272,13 @@ logs o respuestas públicas.
 
 #### Comportamiento ante repetición
 
-| Situación | Resultado recomendado | Escrituras permitidas |
-| --- | --- | --- |
-| Misma `idConsumidor + claveIdempotencia` y misma `huellaOperacion` | Repetición compatible. La coordinación devuelve el estado actual; el endpoint simple conserva el `409` histórico si así está congelado. | Cero escrituras nuevas. |
-| Misma clave con huella distinta | `409` `IDEMPOTENCY_CONFLICT`. No se modifica la operación ni el evento histórico. | Cero escrituras nuevas. |
-| Misma clave en consumidores distintos | Operaciones independientes. | Una escritura por consumidor. |
-| Clave ausente, vacía o fuera de límites | `400`. No se intenta generar una clave en Bitácora. | Cero escrituras. |
-| Reintento después de timeout sin respuesta concluyente | Consultar primero por `claveIdempotencia`; después repetir sólo la transición compatible. | Como máximo la escritura original. |
+| Situación                                                          | Resultado recomendado                                                                                                                   | Escrituras permitidas              |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Misma `idConsumidor + claveIdempotencia` y misma `huellaOperacion` | Repetición compatible. La coordinación devuelve el estado actual; el endpoint simple conserva el `409` histórico si así está congelado. | Cero escrituras nuevas.            |
+| Misma clave con huella distinta                                    | `409` `IDEMPOTENCY_CONFLICT`. No se modifica la operación ni el evento histórico.                                                       | Cero escrituras nuevas.            |
+| Misma clave en consumidores distintos                              | Operaciones independientes.                                                                                                             | Una escritura por consumidor.      |
+| Clave ausente, vacía o fuera de límites                            | `400`. No se intenta generar una clave en Bitácora.                                                                                     | Cero escrituras.                   |
+| Reintento después de timeout sin respuesta concluyente             | Consultar primero por `claveIdempotencia`; después repetir sólo la transición compatible.                                               | Como máximo la escritura original. |
 
 Para los endpoints de coordinación, una repetición compatible de `preparar`,
 `confirmar`, `cancelar` o `reconciliacion` puede responder `200` con el estado
@@ -424,12 +427,12 @@ PENDIENTE ────────────────> CAMBIO_PENDIENTE
   └── EXPIRADA ──────────> CAMBIO_PENDIENTE
 ```
 
-| Estado técnico de Bitácora | `estadoCambio` canónico | Quién lo produce | ¿Terminal? |
-| --- | --- | --- | --- |
-| `PENDIENTE` | `CAMBIO_PENDIENTE` | Preparación aceptada | No |
-| `CONFIRMADA` | `CAMBIO_CONFIRMADO` | Confirmación o reconciliación con cambio aplicado | Sí |
-| `CANCELADA` | `CAMBIO_CANCELADO` | Cancelación o reconciliación sin cambio aplicado | Sí |
-| `EXPIRADA` | `CAMBIO_PENDIENTE` | Expiración automática de la reserva; no cambia el estado funcional | Sí para transición normal; puede requerir reconciliación |
+| Estado técnico de Bitácora | `estadoCambio` canónico | Quién lo produce                                                   | ¿Terminal?                                               |
+| -------------------------- | ----------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| `PENDIENTE`                | `CAMBIO_PENDIENTE`      | Preparación aceptada                                               | No                                                       |
+| `CONFIRMADA`               | `CAMBIO_CONFIRMADO`     | Confirmación o reconciliación con cambio aplicado                  | Sí                                                       |
+| `CANCELADA`                | `CAMBIO_CANCELADO`      | Cancelación o reconciliación sin cambio aplicado                   | Sí                                                       |
+| `EXPIRADA`                 | `CAMBIO_PENDIENTE`      | Expiración automática de la reserva; no cambia el estado funcional | Sí para transición normal; puede requerir reconciliación |
 
 En cada documento de `operacionesAuditoria`, la fila correspondiente se
 representa como un par de campos: por ejemplo,
@@ -462,15 +465,15 @@ INCONSISTENTE               ──> CAMBIO_INCONSISTENTE
 se sustituye `SIEX` por su código aprobado, pero el estado funcional
 normalizado sigue siendo `CAMBIO_APLICADO`.
 
-| Estado del consumidor | Estado funcional normalizado | Transición esperada |
-| --- | --- | --- |
-| `INICIADA` | `CAMBIO_INICIADO` | Inicio del caso de uso antes de llamar a Bitácora |
-| `AUDITORIA_PREPARADA` | `AUDITORIA_PREPARADA` | Bitácora respondió `PENDIENTE` |
-| `CAMBIO_SIEX_APLICADO` | `CAMBIO_APLICADO` | SIEX confirmó escritura efectiva en su persistencia |
-| `AUDITORIA_CONFIRMADA` | `AUDITORIA_CONFIRMADA` | Bitácora respondió `CONFIRMADA` y existe evento histórico |
-| `AUDITORIA_CANCELADA` | `AUDITORIA_CANCELADA` | Bitácora respondió `CANCELADA` sin evento histórico |
-| `REQUIERE_RECONCILIACION` | `CAMBIO_REQUIERE_RECONCILIACION` | Timeout, respuesta inconclusa o estado no determinable |
-| `INCONSISTENTE` | `CAMBIO_INCONSISTENTE` | El dato del consumidor contradice el estado de Bitácora |
+| Estado del consumidor     | Estado funcional normalizado     | Transición esperada                                       |
+| ------------------------- | -------------------------------- | --------------------------------------------------------- |
+| `INICIADA`                | `CAMBIO_INICIADO`                | Inicio del caso de uso antes de llamar a Bitácora         |
+| `AUDITORIA_PREPARADA`     | `AUDITORIA_PREPARADA`            | Bitácora respondió `PENDIENTE`                            |
+| `CAMBIO_SIEX_APLICADO`    | `CAMBIO_APLICADO`                | SIEX confirmó escritura efectiva en su persistencia       |
+| `AUDITORIA_CONFIRMADA`    | `AUDITORIA_CONFIRMADA`           | Bitácora respondió `CONFIRMADA` y existe evento histórico |
+| `AUDITORIA_CANCELADA`     | `AUDITORIA_CANCELADA`            | Bitácora respondió `CANCELADA` sin evento histórico       |
+| `REQUIERE_RECONCILIACION` | `CAMBIO_REQUIERE_RECONCILIACION` | Timeout, respuesta inconclusa o estado no determinable    |
+| `INCONSISTENTE`           | `CAMBIO_INCONSISTENTE`           | El dato del consumidor contradice el estado de Bitácora   |
 
 La secuencia esperada del consumidor es:
 
@@ -498,14 +501,14 @@ no se resuelve ocultando o modificando el evento histórico.
 
 #### 5.4.3 Correlación entre ambas máquinas
 
-| Consumidor | Bitácora técnica | Resultado funcional |
-| --- | --- | --- |
-| `AUDITORIA_PREPARADA` | `PENDIENTE` | `CAMBIO_PENDIENTE` |
-| `CAMBIO_SIEX_APLICADO` | `PENDIENTE` | `CAMBIO_APLICADO`; todavía falta confirmar Bitácora |
-| `AUDITORIA_CONFIRMADA` | `CONFIRMADA` | `CAMBIO_CONFIRMADO` y `AUDITORIA_CONFIRMADA` |
-| `AUDITORIA_CANCELADA` | `CANCELADA` | `CAMBIO_CANCELADO` y `AUDITORIA_CANCELADA` |
-| `REQUIERE_RECONCILIACION` | `EXPIRADA` o estado no concluyente | `CAMBIO_REQUIERE_RECONCILIACION` |
-| `INCONSISTENTE` | Contradicción con cualquier estado | `CAMBIO_INCONSISTENTE` |
+| Consumidor                | Bitácora técnica                   | Resultado funcional                                 |
+| ------------------------- | ---------------------------------- | --------------------------------------------------- |
+| `AUDITORIA_PREPARADA`     | `PENDIENTE`                        | `CAMBIO_PENDIENTE`                                  |
+| `CAMBIO_SIEX_APLICADO`    | `PENDIENTE`                        | `CAMBIO_APLICADO`; todavía falta confirmar Bitácora |
+| `AUDITORIA_CONFIRMADA`    | `CONFIRMADA`                       | `CAMBIO_CONFIRMADO` y `AUDITORIA_CONFIRMADA`        |
+| `AUDITORIA_CANCELADA`     | `CANCELADA`                        | `CAMBIO_CANCELADO` y `AUDITORIA_CANCELADA`          |
+| `REQUIERE_RECONCILIACION` | `EXPIRADA` o estado no concluyente | `CAMBIO_REQUIERE_RECONCILIACION`                    |
+| `INCONSISTENTE`           | Contradicción con cualquier estado | `CAMBIO_INCONSISTENTE`                              |
 
 La matriz anterior es contractual para la coordinación; no autoriza acceso
 directo del consumidor a las colecciones de Bitácora.
@@ -618,10 +621,10 @@ bounded context consumidor.
 
 La persistencia propuesta separa dos responsabilidades que no deben mezclarse:
 
-| Colección | Responsabilidad | Retención funcional |
-| --- | --- | --- |
+| Colección                                 | Responsabilidad                                                         | Retención funcional                                                       |
+| ----------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `MonitoreoClientes.bitacoraPortalDivisas` | Evento histórico/final de auditoría consultable por el contrato legacy. | La define el owner de datos; no se elimina por expiración de una reserva. |
-| `MonitoreoClientes.operacionesAuditoria` | Estado de coordinación, idempotencia e historial de transiciones. | Conserva evidencia de la coordinación conforme a la retención aprobada. |
+| `MonitoreoClientes.operacionesAuditoria`  | Estado de coordinación, idempotencia e historial de transiciones.       | Conserva evidencia de la coordinación conforme a la retención aprobada.   |
 
 Bitácora es dueña de ambas colecciones, sus índices, mappers, reglas de
 retención y acceso. SIEX y los demás consumidores sólo invocan los endpoints
@@ -632,19 +635,19 @@ DocumentDB de Bitácora.
 
 Los nuevos eventos deben escribir los nombres canónicos siguientes:
 
-| Campo | Requerido para nuevos eventos | Regla |
-| --- | --- | --- |
-| `_id` | Sí, generado por MongoDB/DocumentDB | Identificador público hexadecimal de 24 caracteres en la respuesta. |
-| `idConsumidor` | Sí | Se deriva de `x-id-consumidor`; no se acepta desde el body. |
-| `claveIdempotencia` | Sí | Parte de la unicidad compuesta. |
-| `idModulo` | Sí | Módulo funcional del evento. |
-| `idUsuario` | Sí | Identidad funcional, distinta del consumidor técnico. |
-| `tipoAccion` | Sí | `CONSULTAR`, `REGISTRAR`, `EDITAR` o `ELIMINAR`. |
-| `descripcionAccion` | Sí | Descripción validada de la acción. |
-| `idCorrelacion` | Sí | Se obtiene del contexto o se genera en la frontera. |
-| `fechaEvento` | Sí para nuevos eventos | Fecha UTC de creación del evento histórico. |
-| `nombre`, `apellidoPaterno`, `apellidoMaterno` | No | Sólo cuando la clasificación y el caso de uso lo justifiquen. |
-| `datosAnteriores`, `datosActuales` | No | Documentos mínimos, validados y sin operadores NoSQL. |
+| Campo                                          | Requerido para nuevos eventos       | Regla                                                               |
+| ---------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------- |
+| `_id`                                          | Sí, generado por MongoDB/DocumentDB | Identificador público hexadecimal de 24 caracteres en la respuesta. |
+| `idConsumidor`                                 | Sí                                  | Se deriva de `x-id-consumidor`; no se acepta desde el body.         |
+| `claveIdempotencia`                            | Sí                                  | Parte de la unicidad compuesta.                                     |
+| `idModulo`                                     | Sí                                  | Módulo funcional del evento.                                        |
+| `idUsuario`                                    | Sí                                  | Identidad funcional, distinta del consumidor técnico.               |
+| `tipoAccion`                                   | Sí                                  | `CONSULTAR`, `REGISTRAR`, `EDITAR` o `ELIMINAR`.                    |
+| `descripcionAccion`                            | Sí                                  | Descripción validada de la acción.                                  |
+| `idCorrelacion`                                | Sí                                  | Se obtiene del contexto o se genera en la frontera.                 |
+| `fechaEvento`                                  | Sí para nuevos eventos              | Fecha UTC de creación del evento histórico.                         |
+| `nombre`, `apellidoPaterno`, `apellidoMaterno` | No                                  | Sólo cuando la clasificación y el caso de uso lo justifiquen.       |
+| `datosAnteriores`, `datosActuales`             | No                                  | Documentos mínimos, validados y sin operadores NoSQL.               |
 
 La colección histórica no debe contener `estadoAuditoria`,
 `historialTransiciones`, `fechaExpiracion` ni el journal de la coordinación.
@@ -715,13 +718,13 @@ previa para ocultar un timeout, un error o una inconsistencia.
 Los índices nuevos requieren aprobación del owner de datos y no deben crearse
 durante un assessment sin autorización explícita:
 
-| Colección | Índice | Propósito |
-| --- | --- | --- |
-| `operacionesAuditoria` | Único `{ idConsumidor: 1, claveIdempotencia: 1 }` | Garantiza una operación lógica por consumidor y clave. |
-| `operacionesAuditoria` | `{ idConsumidor: 1, idOperacion: 1 }` | Consulta segura por operación del consumidor; único si `idOperacion` es estable dentro del consumidor. |
-| `operacionesAuditoria` | `{ estadoAuditoria: 1, fechaExpiracion: 1 }` | Localiza reservas pendientes vencidas para el proceso de expiración. |
-| `bitacoraPortalDivisas` | Único `{ idConsumidor: 1, claveIdempotencia: 1 }` | Evita más de un evento histórico final por operación. Requiere reconciliar primero documentos legacy. |
-| `bitacoraPortalDivisas` | `{ idModulo: 1, fechaEvento: -1, idUsuario: 1 }` | Soporta las consultas funcionales por módulo, fecha y usuario. |
+| Colección               | Índice                                            | Propósito                                                                                              |
+| ----------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `operacionesAuditoria`  | Único `{ idConsumidor: 1, claveIdempotencia: 1 }` | Garantiza una operación lógica por consumidor y clave.                                                 |
+| `operacionesAuditoria`  | `{ idConsumidor: 1, idOperacion: 1 }`             | Consulta segura por operación del consumidor; único si `idOperacion` es estable dentro del consumidor. |
+| `operacionesAuditoria`  | `{ estadoAuditoria: 1, fechaExpiracion: 1 }`      | Localiza reservas pendientes vencidas para el proceso de expiración.                                   |
+| `bitacoraPortalDivisas` | Único `{ idConsumidor: 1, claveIdempotencia: 1 }` | Evita más de un evento histórico final por operación. Requiere reconciliar primero documentos legacy.  |
+| `bitacoraPortalDivisas` | `{ idModulo: 1, fechaEvento: -1, idUsuario: 1 }`  | Soporta las consultas funcionales por módulo, fecha y usuario.                                         |
 
 La existencia de un índice histórico equivalente con `consumerId` no autoriza
 a los consumidores a leer la colección. El adaptador de Bitácora debe resolver
@@ -751,15 +754,15 @@ aprobación independiente del owner de datos.
 
 La compatibilidad se implementa en el mapper de Bitácora, no en SIEX:
 
-| Nombre legacy | Nombre canónico nuevo | Regla |
-| --- | --- | --- |
-| `consumerId` | `idConsumidor` | Se lee y se mapea en la frontera; los nuevos documentos escriben `idConsumidor`. |
-| `idCorrelacion` | `idCorrelacion` | Los nuevos documentos usan el nombre canónico; la migración de documentos históricos requiere un cambio OpenSpec separado. |
-| `descripcion` | `descripcionAccion` | Se conserva sólo para lectura compatible del endpoint existente. |
-| `moduleId` | `idModulo` | Se mapea sólo cuando exista evidencia del documento legacy. |
-| `action` | `tipoAccion` | Se normaliza al enum contractual. |
-| `previousState` / `currentState` | `datosAnteriores` / `datosActuales` | Se transforman mediante mapper explícito. |
-| ausencia de `estadoAuditoria` | evento histórico final | No se inventa un estado de coordinación para un documento antiguo. |
+| Nombre legacy                    | Nombre canónico nuevo               | Regla                                                                                                                      |
+| -------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `consumerId`                     | `idConsumidor`                      | Se lee y se mapea en la frontera; los nuevos documentos escriben `idConsumidor`.                                           |
+| `idCorrelacion`                  | `idCorrelacion`                     | Los nuevos documentos usan el nombre canónico; la migración de documentos históricos requiere un cambio OpenSpec separado. |
+| `descripcion`                    | `descripcionAccion`                 | Se conserva sólo para lectura compatible del endpoint existente.                                                           |
+| `moduleId`                       | `idModulo`                          | Se mapea sólo cuando exista evidencia del documento legacy.                                                                |
+| `action`                         | `tipoAccion`                        | Se normaliza al enum contractual.                                                                                          |
+| `previousState` / `currentState` | `datosAnteriores` / `datosActuales` | Se transforman mediante mapper explícito.                                                                                  |
+| ausencia de `estadoAuditoria`    | evento histórico final              | No se inventa un estado de coordinación para un documento antiguo.                                                         |
 
 Los documentos antiguos se leen sin backfill ni reescritura automática. Las
 consultas legacy deben continuar devolviendo el envelope vigente. Todo evento
@@ -888,13 +891,13 @@ persistencia, pruebas de idempotencia y aprobación de cutover.
 
 Todas las rutas requieren HTTPS y los siguientes headers:
 
-| Header | Requerido | Regla |
-| --- | --- | --- |
-| `token` | Sí | Credencial del proxy corporativo. El servicio la valida antes de usar la identidad del consumidor. Nunca se registra su valor. |
-| `x-id-acceso` | Sí | Identificador de acceso validado por la capa corporativa. Nunca se registra su valor. |
-| `x-id-consumidor` | Sí | Identidad técnica inyectada por el proxy y validada contra `LOGBOOK_ALLOWED_CONSUMERS`. No se acepta desde el body. |
-| `x-id-correlacion` | No | Correlación del consumidor. Si falta, Bitácora genera una correlación y la devuelve en `folio`; nunca se usa como clave de idempotencia. |
-| `Content-Type: application/json` | Sí en POST | El body debe ser JSON UTF-8. |
+| Header                           | Requerido  | Regla                                                                                                                                    |
+| -------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`                          | Sí         | Credencial del proxy corporativo. El servicio la valida antes de usar la identidad del consumidor. Nunca se registra su valor.           |
+| `x-id-acceso`                    | Sí         | Identificador de acceso validado por la capa corporativa. Nunca se registra su valor.                                                    |
+| `x-id-consumidor`                | Sí         | Identidad técnica inyectada por el proxy y validada contra `LOGBOOK_ALLOWED_CONSUMERS`. No se acepta desde el body.                      |
+| `x-id-correlacion`               | No         | Correlación del consumidor. Si falta, Bitácora genera una correlación y la devuelve en `folio`; nunca se usa como clave de idempotencia. |
+| `Content-Type: application/json` | Sí en POST | El body debe ser JSON UTF-8.                                                                                                             |
 
 La autorización ocurre en este orden: autenticación de `token`, validación de
 `x-id-acceso`, extracción confiable de `x-id-consumidor`, comprobación de la
@@ -911,16 +914,16 @@ No se permiten reintentos ciegos.
 Los errores usan el envelope `Portal-Divisas-Configuraciones-Bitacora` con `codigo`, `mensaje`, `folio`
 y, cuando aplique, `info` y `detalles`. Los códigos públicos son:
 
-| HTTP | Uso |
-| ---: | --- |
+|  HTTP | Uso                                                                                        |
+| ----: | ------------------------------------------------------------------------------------------ |
 | `400` | JSON inválido, campos faltantes, estado o transición no válidos, o propiedad no permitida. |
-| `401` | `token` o autenticación corporativa ausente o inválida. |
-| `403` | `x-id-consumidor` ausente, no confiable o fuera de la allowlist. |
-| `404` | No existe una operación para la clave y consumidor indicados. |
-| `409` | Repetición incompatible con el estado actual o conflicto de idempotencia. |
-| `410` | La reserva expiró y ya no puede recibir una transición normal. |
-| `500` | Error interno no clasificable públicamente. |
-| `503` | Bitácora o una dependencia requerida no disponible. |
+| `401` | `token` o autenticación corporativa ausente o inválida.                                    |
+| `403` | `x-id-consumidor` ausente, no confiable o fuera de la allowlist.                           |
+| `404` | No existe una operación para la clave y consumidor indicados.                              |
+| `409` | Repetición incompatible con el estado actual o conflicto de idempotencia.                  |
+| `410` | La reserva expiró y ya no puede recibir una transición normal.                             |
+| `500` | Error interno no clasificable públicamente.                                                |
+| `503` | Bitácora o una dependencia requerida no disponible.                                        |
 
 Los bodies de error no contienen tokens, headers, documentos completos,
 credenciales, PII innecesaria ni detalles de persistencia. Un request repetido
@@ -1078,7 +1081,12 @@ estado actual y el historial de transiciones resumido.
     "estadoCambio": "CAMBIO_PENDIENTE",
     "fechaExpiracion": "2026-12-07T12:02:00.000Z",
     "historialTransiciones": [
-      { "estadoAnterior": "INICIADA", "estadoNuevo": "PENDIENTE", "motivo": "RESERVA_CREADA", "fecha": "2026-12-07T12:00:00.000Z" }
+      {
+        "estadoAnterior": "INICIADA",
+        "estadoNuevo": "PENDIENTE",
+        "motivo": "RESERVA_CREADA",
+        "fecha": "2026-12-07T12:00:00.000Z"
+      }
     ]
   }
 }
@@ -1119,12 +1127,12 @@ aceptan `idOperacion`, `motivo` ni correlación en el body de este DTO.
 
 Comportamiento implementado:
 
-| Resultado recibido | Estado previo y efecto |
-| --- | --- |
-| `APLICADO` | Desde `PENDIENTE` o `REQUIERE_RECONCILIACION`, confirma y crea un solo evento histórico. Si ya está `CONFIRMADA`, devuelve el evento existente sin duplicarlo. |
-| `NO_APLICADO` | Desde `PENDIENTE` o `REQUIERE_RECONCILIACION`, cancela. Si ya está `CANCELADA`, no agrega otra transición. Si ya está `CONFIRMADA`, marca `INCONSISTENTE`. |
-| `DESCONOCIDO` | Desde `PENDIENTE` o `EXPIRADA`, transiciona a `REQUIERE_RECONCILIACION`; si ya está en ese estado, no agrega transición. No confirma ni cancela. |
-| `INCONSISTENTE` | Desde `REQUIERE_RECONCILIACION`, marca `INCONSISTENTE` y requiere incidente. Si ya está `INCONSISTENTE`, no agrega transición. Desde estados incompatibles se rechaza. |
+| Resultado recibido | Estado previo y efecto                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APLICADO`         | Desde `PENDIENTE` o `REQUIERE_RECONCILIACION`, confirma y crea un solo evento histórico. Si ya está `CONFIRMADA`, devuelve el evento existente sin duplicarlo.         |
+| `NO_APLICADO`      | Desde `PENDIENTE` o `REQUIERE_RECONCILIACION`, cancela. Si ya está `CANCELADA`, no agrega otra transición. Si ya está `CONFIRMADA`, marca `INCONSISTENTE`.             |
+| `DESCONOCIDO`      | Desde `PENDIENTE` o `EXPIRADA`, transiciona a `REQUIERE_RECONCILIACION`; si ya está en ese estado, no agrega transición. No confirma ni cancela.                       |
+| `INCONSISTENTE`    | Desde `REQUIERE_RECONCILIACION`, marca `INCONSISTENTE` y requiere incidente. Si ya está `INCONSISTENTE`, no agrega transición. Desde estados incompatibles se rechaza. |
 
 Las transiciones se validan contra la máquina de estados, se persisten con
 motivos en español y son append-only. `DESCONOCIDO` no es terminal; el consumidor
@@ -1183,9 +1191,13 @@ concluyente, no debe responder éxito definitivo al negocio.
 Cada consumidor debe adaptar el paso 5 a su propia entidad y persistencia.
 Bitácora no debe conocer la implementación interna del cambio.
 
-## 10. Consumidores identificados y ejemplos
+## 10. Consumidores identificados y ejemplos (En Legacy Java)
 
 ### 10.1 Catalogos
+
+Esta sección describe el contexto y las llamadas observadas en el monolito Java.
+No documenta un módulo local de Catálogos ni una integración HTTP vigente con
+este microservicio.
 
 - Alta de divisas.
 - Referencias `idBitacoraAlta`.
@@ -1333,16 +1345,16 @@ accede directamente a MongoDB.
 
 ### 12.1 Matriz implementada
 
-| `resultado` verificado | Estado previo en Bitácora | Acción de Bitácora | Resultado técnico |
-| --- | --- | --- | --- |
-| `APLICADO` | `PENDIENTE` o `REQUIERE_RECONCILIACION` | Confirma y crea un solo evento histórico | `CONFIRMADA` |
-| `APLICADO` | `CONFIRMADA` | Devuelve evento existente sin duplicarlo | `CONFIRMADA` |
-| `NO_APLICADO` | `PENDIENTE` o `REQUIERE_RECONCILIACION` | Cancela sin crear evento histórico | `CANCELADA` |
-| `NO_APLICADO` | `CONFIRMADA` | Marca contradicción e incidente | `INCONSISTENTE` |
-| `DESCONOCIDO` | `PENDIENTE` o `EXPIRADA` | Registra incertidumbre | `REQUIERE_RECONCILIACION` |
-| `DESCONOCIDO` | `REQUIERE_RECONCILIACION` | Respuesta idempotente, sin transición nueva | `REQUIERE_RECONCILIACION` |
-| `INCONSISTENTE` | `REQUIERE_RECONCILIACION` | Registra contradicción e incidente | `INCONSISTENTE` |
-| Cualquier otro resultado/estado incompatible | Estado incompatible | Rechaza la transición; requiere consulta y decisión operativa | HTTP `409` o validación `400` |
+| `resultado` verificado                       | Estado previo en Bitácora               | Acción de Bitácora                                            | Resultado técnico             |
+| -------------------------------------------- | --------------------------------------- | ------------------------------------------------------------- | ----------------------------- |
+| `APLICADO`                                   | `PENDIENTE` o `REQUIERE_RECONCILIACION` | Confirma y crea un solo evento histórico                      | `CONFIRMADA`                  |
+| `APLICADO`                                   | `CONFIRMADA`                            | Devuelve evento existente sin duplicarlo                      | `CONFIRMADA`                  |
+| `NO_APLICADO`                                | `PENDIENTE` o `REQUIERE_RECONCILIACION` | Cancela sin crear evento histórico                            | `CANCELADA`                   |
+| `NO_APLICADO`                                | `CONFIRMADA`                            | Marca contradicción e incidente                               | `INCONSISTENTE`               |
+| `DESCONOCIDO`                                | `PENDIENTE` o `EXPIRADA`                | Registra incertidumbre                                        | `REQUIERE_RECONCILIACION`     |
+| `DESCONOCIDO`                                | `REQUIERE_RECONCILIACION`               | Respuesta idempotente, sin transición nueva                   | `REQUIERE_RECONCILIACION`     |
+| `INCONSISTENTE`                              | `REQUIERE_RECONCILIACION`               | Registra contradicción e incidente                            | `INCONSISTENTE`               |
+| Cualquier otro resultado/estado incompatible | Estado incompatible                     | Rechaza la transición; requiere consulta y decisión operativa | HTTP `409` o validación `400` |
 
 El caso “No aplicado + `CONFIRMADA`” es una contradicción. La auditoría no se
 borra ni se modifica para ocultar el problema. El consumidor verifica el dato
@@ -1377,13 +1389,13 @@ consultas de Bitácora. La implementación debe conservar el comportamiento
 heredado de los paquetes corporativos de seguridad; este documento no define
 un IdP, issuer, audience, algoritmo, scopes ni roles nuevos.
 
-| Control | Decisión |
-| --- | --- |
-| Autenticación | El proxy corporativo autentica el header `token` y valida `x-id-acceso` mediante los paquetes corporativos. La autenticación ocurre antes de leer o confiar en la identidad del consumidor. |
-| Autorización | Bitácora autoriza el consumidor técnico mediante el header confiable `x-id-consumidor` y la allowlist `LOGBOOK_ALLOWED_CONSUMERS`. No se autoriza por `idModulo`, nombre enviado en body ni `idUsuario`. |
-| Headers obligatorios | `token`, `x-id-acceso` y `x-id-consumidor`. `x-id-correlacion` es opcional; si falta, se genera un identificador correlacionable. |
-| Confianza del consumidor | El proxy debe eliminar cualquier valor entrante de `x-id-consumidor` y reinyectar el valor autenticado. El servicio no acepta `idConsumidor` desde el payload. |
-| Cifrado | El cifrado corporativo es independiente de autenticación y autorización. No se debe usar como sustituto de ninguno de esos controles. |
+| Control                  | Decisión                                                                                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Autenticación            | El proxy corporativo autentica el header `token` y valida `x-id-acceso` mediante los paquetes corporativos. La autenticación ocurre antes de leer o confiar en la identidad del consumidor.              |
+| Autorización             | Bitácora autoriza el consumidor técnico mediante el header confiable `x-id-consumidor` y la allowlist `LOGBOOK_ALLOWED_CONSUMERS`. No se autoriza por `idModulo`, nombre enviado en body ni `idUsuario`. |
+| Headers obligatorios     | `token`, `x-id-acceso` y `x-id-consumidor`. `x-id-correlacion` es opcional; si falta, se genera un identificador correlacionable.                                                                        |
+| Confianza del consumidor | El proxy debe eliminar cualquier valor entrante de `x-id-consumidor` y reinyectar el valor autenticado. El servicio no acepta `idConsumidor` desde el payload.                                           |
+| Cifrado                  | El cifrado corporativo es independiente de autenticación y autorización. No se debe usar como sustituto de ninguno de esos controles.                                                                    |
 
 El nombre histórico `consumerId` se conserva únicamente como compatibilidad
 documental/runtime durante una transición aprobada. El nombre canónico para el
@@ -1393,12 +1405,12 @@ contrato nuevo es `x-id-consumidor`.
 
 Se conserva la distinción de los paquetes corporativos:
 
-| Situación | Respuesta | Regla de procesamiento |
-| --- | ---: | --- |
-| `token` ausente, inválido, expirado o rechazado | `401` | No leer `x-id-consumidor`, no resolver identidad, no ejecutar el caso de uso y no consultar datos. |
-| `x-id-acceso` ausente, inválido o no validable por una dependencia corporativa | `401` | No hacer bypass ni degradar silenciosamente la autenticación. |
-| `x-id-consumidor` ausente, no confiable o fuera de allowlist | `403` | No consultar ni modificar Bitácora; no revelar si existen eventos. |
-| Consumidor autenticado pero sin permiso para la operación | `403` | Rechazar antes de resolver o persistir el evento. |
+| Situación                                                                      | Respuesta | Regla de procesamiento                                                                             |
+| ------------------------------------------------------------------------------ | --------: | -------------------------------------------------------------------------------------------------- |
+| `token` ausente, inválido, expirado o rechazado                                |     `401` | No leer `x-id-consumidor`, no resolver identidad, no ejecutar el caso de uso y no consultar datos. |
+| `x-id-acceso` ausente, inválido o no validable por una dependencia corporativa |     `401` | No hacer bypass ni degradar silenciosamente la autenticación.                                      |
+| `x-id-consumidor` ausente, no confiable o fuera de allowlist                   |     `403` | No consultar ni modificar Bitácora; no revelar si existen eventos.                                 |
+| Consumidor autenticado pero sin permiso para la operación                      |     `403` | Rechazar antes de resolver o persistir el evento.                                                  |
 
 Ambas respuestas usan el envelope `Portal-Divisas-Configuraciones-Bitacora`, con detalles públicos
 genéricos y sin causa interna, credenciales, headers ni datos del evento. Las
@@ -1439,14 +1451,14 @@ pueden ser nulos, contener sólo un lado del cambio o contener objetos de
 configuración completos. No existe un esquema común que permita asumir que un
 campo es seguro por pertenecer a un consumidor.
 
-| Consumidor/capacidad observada en Java | Contenido observado | Clasificación mínima | Regla para el contrato nuevo |
-| --- | --- | --- | --- |
-| `Catalogos` | Identificador de divisa, límites y datos de alta | Interno; potencialmente confidencial si incluye parametría monetaria | Enviar sólo identificadores funcionales, estado y límites estrictamente necesarios; no enviar objetos completos de catálogos. |
-| `Core` | Agrupación, bloqueos, configuraciones de cliente y parametría | Confidencial; puede contener PII y datos de riesgo | No enviar listas de clientes, identificadores oficiales ni atributos de riesgo; preferir conteos, identificadores tokenizados y cambios de estado. |
-| `Digital` | Parametría de operación, tipo de cambio, remesas y cotizaciones | Confidencial; puede contener datos financieros o de operación | Enviar sólo la parametría modificada y valores normalizados; excluir cuentas, montos de cliente y datos de cotización no requeridos. |
-| `SIEX` | Altas/bajas de campos restringidos y su configuración | Interno/confidencial según el campo | Enviar nombre técnico del campo, acción y estado; excluir valores de cliente o contenido restringido. |
-| `TEF` | Regiones, segmentos, sucursales, límites, spreads y spots | Confidencial de negocio; potencialmente financiero | Enviar identificadores de configuración, estado y parámetros aprobados; excluir cuentas, clientes, cargas completas y archivos. |
-| `Usuarios` | Actualización de usuario y atributos de identidad | Confidencial/PII | Enviar identificador técnico y campos modificados permitidos; no enviar nombres completos, credenciales, roles completos ni secretos. |
+| Consumidor/capacidad observada en Java | Contenido observado                                             | Clasificación mínima                                                 | Regla para el contrato nuevo                                                                                                                       |
+| -------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Catalogos` (Java legacy)              | Identificador de divisa, límites y datos de alta                | Interno; potencialmente confidencial si incluye parametría monetaria | Enviar sólo identificadores funcionales, estado y límites estrictamente necesarios; no enviar objetos completos de catálogos.                      |
+| `Core`                                 | Agrupación, bloqueos, configuraciones de cliente y parametría   | Confidencial; puede contener PII y datos de riesgo                   | No enviar listas de clientes, identificadores oficiales ni atributos de riesgo; preferir conteos, identificadores tokenizados y cambios de estado. |
+| `Digital`                              | Parametría de operación, tipo de cambio, remesas y cotizaciones | Confidencial; puede contener datos financieros o de operación        | Enviar sólo la parametría modificada y valores normalizados; excluir cuentas, montos de cliente y datos de cotización no requeridos.               |
+| `SIEX`                                 | Altas/bajas de campos restringidos y su configuración           | Interno/confidencial según el campo                                  | Enviar nombre técnico del campo, acción y estado; excluir valores de cliente o contenido restringido.                                              |
+| `TEF`                                  | Regiones, segmentos, sucursales, límites, spreads y spots       | Confidencial de negocio; potencialmente financiero                   | Enviar identificadores de configuración, estado y parámetros aprobados; excluir cuentas, clientes, cargas completas y archivos.                    |
+| `Usuarios`                             | Actualización de usuario y atributos de identidad               | Confidencial/PII                                                     | Enviar identificador técnico y campos modificados permitidos; no enviar nombres completos, credenciales, roles completos ni secretos.              |
 
 Reglas obligatorias para ambos campos:
 
@@ -1536,19 +1548,19 @@ patrón histórico `{status}.Portal-Divisas-Configuraciones-Bitacora.{status}`. 
 cuando se necesiten para operación, son códigos seguros y no causas de
 infraestructura, headers, credenciales ni datos del evento.
 
-| Situación | HTTP | Código público | Código interno | Mensaje público | ¿Reintentable? | ¿Reconciliación? | Información registrable |
-| --- | ---: | --- | --- | --- | --- | --- | --- |
-| Payload inválido o límite excedido | `400` | `400.Portal-Divisas-Configuraciones-Bitacora.400` | `VALIDATION_ERROR` | `Solicitud inválida.` | No, corregir request | No | Correlación, operación, status, categoría del campo, tamaño y latencia; nunca body completo |
-| Credencial ausente, inválida o expirada | `401` | `401.Portal-Divisas-Configuraciones-Bitacora.401` | `AUTHENTICATION_FAILED` | `Credenciales no válidas.` | Sólo al corregir credenciales | No | Correlación, operación, status y latencia; nunca token ni headers |
-| `x-id-acceso` ausente, inválido o no validable | `401` | `401.Portal-Divisas-Configuraciones-Bitacora.401` | `ACCESS_AUTHENTICATION_FAILED` | `Credenciales no válidas.` | Condicional, con backoff si fue una indisponibilidad temporal | No | Correlación, operación, dependencia abstracta, status y latencia |
-| Consumidor ausente o no autorizado | `403` | `403.Portal-Divisas-Configuraciones-Bitacora.403` | `CONSUMER_NOT_AUTHORIZED` | `Acceso denegado.` | No, requiere corregir autorización | No | Correlación, operación, status y latencia; nunca consumidor real ni allowlist |
-| Evento o recurso inexistente | `404` | `404.Portal-Divisas-Configuraciones-Bitacora.404` | `RESOURCE_NOT_FOUND` | `No existe información.` | No, salvo consistencia eventual documentada | No | Correlación, operación, tipo de consulta, status y latencia |
-| Misma clave con datos diferentes | `409` | `409.Portal-Divisas-Configuraciones-Bitacora.409` | `IDEMPOTENCY_CONFLICT` | `La clave de idempotencia ya fue utilizada con datos diferentes.` | No; detener reintentos automáticos | No | Correlación, operación, status y huella no reversible; nunca payload |
-| Transición incompatible con el estado existente | `409` | `409.Portal-Divisas-Configuraciones-Bitacora.409` | `STATE_TRANSITION_CONFLICT` | `La operación no puede cambiar desde su estado actual.` | No hasta leer el estado | Condicional si el estado no es concluyente | Correlación, operación, estado normalizado, transición y latencia |
-| Confirmación repetida compatible | `200` | `200.Portal-Divisas-Configuraciones-Bitacora.200` | `IDEMPOTENT_STATE_RETURNED` | `Operación ya confirmada.` | No requiere repetir | No | Correlación, operación, estado y latencia |
-| Bitácora no disponible antes de conocer el resultado | `503` | `503.Portal-Divisas-Configuraciones-Bitacora.503` | `AUDIT_SERVICE_UNAVAILABLE` | `Bitácora no disponible temporalmente.` | Sí, con backoff, límite y la misma clave | No si se sabe que no hubo escritura | Correlación, operación, dependencia abstracta, status, latencia e intento |
-| Timeout sin respuesta concluyente | `503` | `503.Portal-Divisas-Configuraciones-Bitacora.503` | `AUDIT_RESULT_UNKNOWN` | `No fue posible confirmar el resultado de la auditoría.` | Sí, primero consultar por `claveIdempotencia` | Sí; persistir `REQUIERE_RECONCILIACION` | Correlación, operación, timeout, latencia, intento y estado de reconciliación |
-| Falla interna no clasificada | `500` | `500.Portal-Divisas-Configuraciones-Bitacora.500` | `INTERNAL_ERROR` | `No fue posible completar la operación.` | Condicional | Condicional si la escritura pudo ocurrir | Correlación, operación, status, clase técnica sanitizada y latencia |
+| Situación                                            |  HTTP | Código público                                    | Código interno                 | Mensaje público                                                   | ¿Reintentable?                                                | ¿Reconciliación?                           | Información registrable                                                                     |
+| ---------------------------------------------------- | ----: | ------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Payload inválido o límite excedido                   | `400` | `400.Portal-Divisas-Configuraciones-Bitacora.400` | `VALIDATION_ERROR`             | `Solicitud inválida.`                                             | No, corregir request                                          | No                                         | Correlación, operación, status, categoría del campo, tamaño y latencia; nunca body completo |
+| Credencial ausente, inválida o expirada              | `401` | `401.Portal-Divisas-Configuraciones-Bitacora.401` | `AUTHENTICATION_FAILED`        | `Credenciales no válidas.`                                        | Sólo al corregir credenciales                                 | No                                         | Correlación, operación, status y latencia; nunca token ni headers                           |
+| `x-id-acceso` ausente, inválido o no validable       | `401` | `401.Portal-Divisas-Configuraciones-Bitacora.401` | `ACCESS_AUTHENTICATION_FAILED` | `Credenciales no válidas.`                                        | Condicional, con backoff si fue una indisponibilidad temporal | No                                         | Correlación, operación, dependencia abstracta, status y latencia                            |
+| Consumidor ausente o no autorizado                   | `403` | `403.Portal-Divisas-Configuraciones-Bitacora.403` | `CONSUMER_NOT_AUTHORIZED`      | `Acceso denegado.`                                                | No, requiere corregir autorización                            | No                                         | Correlación, operación, status y latencia; nunca consumidor real ni allowlist               |
+| Evento o recurso inexistente                         | `404` | `404.Portal-Divisas-Configuraciones-Bitacora.404` | `RESOURCE_NOT_FOUND`           | `No existe información.`                                          | No, salvo consistencia eventual documentada                   | No                                         | Correlación, operación, tipo de consulta, status y latencia                                 |
+| Misma clave con datos diferentes                     | `409` | `409.Portal-Divisas-Configuraciones-Bitacora.409` | `IDEMPOTENCY_CONFLICT`         | `La clave de idempotencia ya fue utilizada con datos diferentes.` | No; detener reintentos automáticos                            | No                                         | Correlación, operación, status y huella no reversible; nunca payload                        |
+| Transición incompatible con el estado existente      | `409` | `409.Portal-Divisas-Configuraciones-Bitacora.409` | `STATE_TRANSITION_CONFLICT`    | `La operación no puede cambiar desde su estado actual.`           | No hasta leer el estado                                       | Condicional si el estado no es concluyente | Correlación, operación, estado normalizado, transición y latencia                           |
+| Confirmación repetida compatible                     | `200` | `200.Portal-Divisas-Configuraciones-Bitacora.200` | `IDEMPOTENT_STATE_RETURNED`    | `Operación ya confirmada.`                                        | No requiere repetir                                           | No                                         | Correlación, operación, estado y latencia                                                   |
+| Bitácora no disponible antes de conocer el resultado | `503` | `503.Portal-Divisas-Configuraciones-Bitacora.503` | `AUDIT_SERVICE_UNAVAILABLE`    | `Bitácora no disponible temporalmente.`                           | Sí, con backoff, límite y la misma clave                      | No si se sabe que no hubo escritura        | Correlación, operación, dependencia abstracta, status, latencia e intento                   |
+| Timeout sin respuesta concluyente                    | `503` | `503.Portal-Divisas-Configuraciones-Bitacora.503` | `AUDIT_RESULT_UNKNOWN`         | `No fue posible confirmar el resultado de la auditoría.`          | Sí, primero consultar por `claveIdempotencia`                 | Sí; persistir `REQUIERE_RECONCILIACION`    | Correlación, operación, timeout, latencia, intento y estado de reconciliación               |
+| Falla interna no clasificada                         | `500` | `500.Portal-Divisas-Configuraciones-Bitacora.500` | `INTERNAL_ERROR`               | `No fue posible completar la operación.`                          | Condicional                                                   | Condicional si la escritura pudo ocurrir   | Correlación, operación, status, clase técnica sanitizada y latencia                         |
 
 Reglas de decisión:
 
@@ -1586,11 +1598,13 @@ Reglas de decisión:
 
 ## 15. Diagramas UML de interacción
 
-Los siguientes diagramas describen el contrato general entre cualquier
+Los siguientes diagramas describen el contrato general propuesto entre un
 microservicio consumidor —por ejemplo `microservice-dvs-siex`— y
-`microservice-dvs-logbook`. Los nombres de las colecciones representan
-ownership: el consumidor conserva sus datos de negocio y Bitácora conserva sus
-eventos y su transición de auditoría.
+`microservice-dvs-logbook`. Las etiquetas de contextos como `Catalogos`,
+`Core` o `TEF` son referencias al inventario del monolito Java legacy; no
+representan integraciones actualmente desplegadas con este microservicio. Los
+nombres de las colecciones representan ownership: el consumidor conserva sus
+datos de negocio y Bitácora conserva sus eventos y su transición de auditoría.
 
 Los diagramas utilizan Mermaid y se visualizan en editores Markdown
 compatibles.
@@ -1599,7 +1613,7 @@ compatibles.
 
 ```mermaid
 flowchart LR
-    catalogos[Catalogos]
+    catalogos[Catalogos - Java legacy]
     core[Core]
     digital[Digital]
     siex[SIEX]
@@ -1649,7 +1663,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     subgraph consumidores[Microservicios consumidores]
-        c1[Catalogos]
+        c1[Catalogos - Java legacy]
         c2[Core]
         c3[Digital]
         c4[SIEX]
@@ -1897,13 +1911,13 @@ legacy.
 
 ### 16.1 Capas y responsables
 
-| Capa | Alcance | Datos y dependencias | Criterio |
-| --- | --- | --- | --- |
-| Contrato local de Bitácora | Requests, responses, envelope, estados, idempotencia y errores | Repositorio en memoria, reloj controlado y datos sintéticos | Determinista, repetible y sin red externa |
-| Integración de persistencia | Unicidad, concurrencia, expiración lógica e historial append-only | MongoDB/DocumentDB de prueba y colección temporal | Nunca usa `MonitoreoClientes.bitacoraPortalDivisas` productiva |
-| Adaptador de SIEX | Aplicar cambio, consultar dato propio, journal y reconciliar | Doble de datos de negocio y journal sintético del consumidor | La decisión se toma con las tres fuentes definidas |
-| Compatibilidad legacy | `POST /api/bitacora` y `GET /api/bitacora/:idBitacora` | Java levantado, Bruno y fixtures sintéticos compatibles | Comparar status, envelope, resultado permitido, filtros, orden y errores |
-| Seguridad y observabilidad | 401/403, autorización, redacción y correlación | Headers sintéticos no sensibles y logger de captura | Nunca persiste ni publica secretos, headers reales o PII |
+| Capa                        | Alcance                                                           | Datos y dependencias                                         | Criterio                                                                 |
+| --------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Contrato local de Bitácora  | Requests, responses, envelope, estados, idempotencia y errores    | Repositorio en memoria, reloj controlado y datos sintéticos  | Determinista, repetible y sin red externa                                |
+| Integración de persistencia | Unicidad, concurrencia, expiración lógica e historial append-only | MongoDB/DocumentDB de prueba y colección temporal            | Nunca usa `MonitoreoClientes.bitacoraPortalDivisas` productiva           |
+| Adaptador de SIEX           | Aplicar cambio, consultar dato propio, journal y reconciliar      | Doble de datos de negocio y journal sintético del consumidor | La decisión se toma con las tres fuentes definidas                       |
+| Compatibilidad legacy       | `POST /api/bitacora` y `GET /api/bitacora/:idBitacora`            | Java levantado, Bruno y fixtures sintéticos compatibles      | Comparar status, envelope, resultado permitido, filtros, orden y errores |
+| Seguridad y observabilidad  | 401/403, autorización, redacción y correlación                    | Headers sintéticos no sensibles y logger de captura          | Nunca persiste ni publica secretos, headers reales o PII                 |
 
 La suite de Bitácora debe vivir en el repositorio de este servicio. La suite
 del consumidor debe vivir en el repositorio de SIEX y reutilizar los mismos
@@ -1914,22 +1928,22 @@ referencian endpoints y credenciales temporales fuera del repositorio.
 
 ### 16.2 Matriz mínima de escenarios
 
-| ID | Escenario | Preparación | Resultado/oráculo obligatorio |
-| --- | --- | --- | --- |
-| CT-01 | Preparación nueva | Clave y huella nuevas | `201`, operación `PENDIENTE`, una transición `INICIADA → PENDIENTE` |
-| CT-02 | Preparación repetida | Misma clave y misma huella | Estado existente, sin segunda operación ni transición duplicada |
-| CT-03 | Confirmación repetida | Confirmar dos veces una operación aplicada | Primera confirmación crea un evento; segunda devuelve estado existente sin nueva escritura |
-| CT-04 | Cancelación | Operación `PENDIENTE` sin cambio | `CANCELADA`, sin evento histórico final |
-| CT-05 | Cancelación posterior a confirmación | Cancelar una operación `CONFIRMADA` | `409`, sin modificar estado ni evento histórico |
-| CT-06 | Expiración | Reloj avanza más allá de `fechaExpiracion` | `PENDIENTE → EXPIRADA`, conserva operación e historial, sin TTL destructivo |
-| CT-07 | Consulta por idempotencia | Consultar con consumidor y clave autorizados | Devuelve únicamente la operación del consumidor y su estado persistido |
-| CT-08 | Consumidor no autorizado | Allowlist sin el consumidor solicitado | `403`, sin consulta, transición, escritura ni revelación de existencia |
-| CT-09 | Payload inválido | Campos faltantes, extra, límites excedidos y formatos inválidos | `400`, envelope corporativo y cero escrituras |
-| CT-10 | Duplicidad/concurrencia | Dos requests simultáneos con la misma clave | Una sola escritura; la otra respuesta es idempotente o conflicto según la huella |
-| CT-11 | Timeout | Adaptador remoto no responde o pierde respuesta | No éxito; consulta por clave, misma idempotencia y `REQUIERE_RECONCILIACION` si persiste la incertidumbre |
-| CT-12 | Reconciliación | Ejecutar las cinco combinaciones de la sección 12.1 | Acción exacta de cancelar, confirmar, cerrar, marcar inconsistencia o mantener pendiente |
-| CT-13 | Compatibilidad endpoint actual | Repetir requests Bruno contra Java y Nest | Paridad de status, envelope, casing, filtros, orden, errores y campos permitidos; diferencias aprobadas explícitas |
-| CT-14 | Ausencia de secretos en logs | Provocar 401/403/400/500/503 con valores sintéticos marcados | No aparecen tokens, credenciales, headers, bodies completos, PII ni stack traces; sólo metadatos correlacionables |
+| ID    | Escenario                            | Preparación                                                     | Resultado/oráculo obligatorio                                                                                      |
+| ----- | ------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| CT-01 | Preparación nueva                    | Clave y huella nuevas                                           | `201`, operación `PENDIENTE`, una transición `INICIADA → PENDIENTE`                                                |
+| CT-02 | Preparación repetida                 | Misma clave y misma huella                                      | Estado existente, sin segunda operación ni transición duplicada                                                    |
+| CT-03 | Confirmación repetida                | Confirmar dos veces una operación aplicada                      | Primera confirmación crea un evento; segunda devuelve estado existente sin nueva escritura                         |
+| CT-04 | Cancelación                          | Operación `PENDIENTE` sin cambio                                | `CANCELADA`, sin evento histórico final                                                                            |
+| CT-05 | Cancelación posterior a confirmación | Cancelar una operación `CONFIRMADA`                             | `409`, sin modificar estado ni evento histórico                                                                    |
+| CT-06 | Expiración                           | Reloj avanza más allá de `fechaExpiracion`                      | `PENDIENTE → EXPIRADA`, conserva operación e historial, sin TTL destructivo                                        |
+| CT-07 | Consulta por idempotencia            | Consultar con consumidor y clave autorizados                    | Devuelve únicamente la operación del consumidor y su estado persistido                                             |
+| CT-08 | Consumidor no autorizado             | Allowlist sin el consumidor solicitado                          | `403`, sin consulta, transición, escritura ni revelación de existencia                                             |
+| CT-09 | Payload inválido                     | Campos faltantes, extra, límites excedidos y formatos inválidos | `400`, envelope corporativo y cero escrituras                                                                      |
+| CT-10 | Duplicidad/concurrencia              | Dos requests simultáneos con la misma clave                     | Una sola escritura; la otra respuesta es idempotente o conflicto según la huella                                   |
+| CT-11 | Timeout                              | Adaptador remoto no responde o pierde respuesta                 | No éxito; consulta por clave, misma idempotencia y `REQUIERE_RECONCILIACION` si persiste la incertidumbre          |
+| CT-12 | Reconciliación                       | Ejecutar las cinco combinaciones de la sección 12.1             | Acción exacta de cancelar, confirmar, cerrar, marcar inconsistencia o mantener pendiente                           |
+| CT-13 | Compatibilidad endpoint actual       | Repetir requests Bruno contra Java y Nest                       | Paridad de status, envelope, casing, filtros, orden, errores y campos permitidos; diferencias aprobadas explícitas |
+| CT-14 | Ausencia de secretos en logs         | Provocar 401/403/400/500/503 con valores sintéticos marcados    | No aparecen tokens, credenciales, headers, bodies completos, PII ni stack traces; sólo metadatos correlacionables  |
 
 ### 16.3 Comparación contra Java y Bruno
 

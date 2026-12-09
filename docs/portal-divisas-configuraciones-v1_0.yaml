@@ -44,9 +44,10 @@ x-canonical-names:
   idempotency-key: claveIdempotencia
   historical-evidence-only:
     consumer-header: consumerId
+    consumer-runtime-action: reject-no-fallback
     correlation-header: x-correlation-id
     correlation-field: correlationId
-    runtime-action: reject-no-fallback
+    correlation-runtime-action: ignore-generate-canonical
   migration:
     fallback: false
     dual-write: false

@@ -187,12 +187,19 @@ los nombres legacy como transporte.
 - **THEN** el servicio SHALL generar una correlación en la frontera y SHALL
   propagarla como `x-id-correlacion` y `x-id-solicitud`
 
-#### Scenario: Header legacy como único transporte
+#### Scenario: Identificador de consumidor legacy sin el canónico
 
-- **WHEN** una solicitud contiene `consumerId` o `x-correlation-id` sin el
-  header canónico correspondiente
+- **WHEN** una solicitud contiene `consumerId` sin `x-id-consumidor`
 - **THEN** el servicio SHALL rechazarla y SHALL NOT ejecutar la operación de
   Bitácora
+
+#### Scenario: Correlación legacy sin la canónica
+
+- **WHEN** una solicitud autorizada contiene `x-correlation-id` pero no
+  contiene `x-id-correlacion`
+- **THEN** el servicio SHALL ignorar el valor legacy, generar una correlación
+  canónica y propagarla como `x-id-correlacion` y `x-id-solicitud`; el header
+  legacy SHALL NOT sustituir al canónico ni impedir la operación
 
 ### Requirement: Persistir identificadores canónicos
 
