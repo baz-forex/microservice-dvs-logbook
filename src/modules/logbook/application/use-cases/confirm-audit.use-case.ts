@@ -35,7 +35,7 @@ export class ConfirmAuditUseCase {
       throw new CoordinationPersistenceError();
     }
     if (!current) throw new CoordinationNotFoundError();
-    if (current.state === 'CONFIRMED' && current.auditEventId) {
+    if (current.state === 'CONFIRMADA' && current.auditEventId) {
       return { operation: current, auditEventId: current.auditEventId, eventCreated: false };
     }
     if (current.isExpired(this.clock.now())) {
@@ -47,7 +47,7 @@ export class ConfirmAuditUseCase {
       }
       throw new CoordinationExpiredError();
     }
-    if (current.state !== 'PENDING' && current.state !== 'REQUIRES_RECONCILIATION') {
+    if (current.state !== 'PENDIENTE' && current.state !== 'REQUIERE_RECONCILIACION') {
       throw new CoordinationStateConflictError();
     }
     if (command.verifiedState === undefined) {

@@ -43,7 +43,7 @@ export class CancelAuditUseCase {
       throw new CoordinationPersistenceError();
     }
     if (!current) throw new CoordinationNotFoundError();
-    if (current.state === 'CANCELLED') return { operation: current, changed: false };
+    if (current.state === 'CANCELADA') return { operation: current, changed: false };
     if (current.isExpired(this.clock.now())) {
       try {
         await this.repository.transition(
@@ -55,7 +55,7 @@ export class CancelAuditUseCase {
       }
       throw new CoordinationExpiredError();
     }
-    if (current.state !== 'PENDING' && current.state !== 'REQUIRES_RECONCILIATION') {
+    if (current.state !== 'PENDIENTE' && current.state !== 'REQUIERE_RECONCILIACION') {
       throw new CoordinationStateConflictError();
     }
     const updated = current.cancel(command.reason, this.clock.now(), command.correlationId);

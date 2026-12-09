@@ -7,42 +7,54 @@ import {
 } from './audit-event';
 
 export const AUDIT_COORDINATION_STATES = [
-  'INITIATED',
-  'PENDING',
-  'CONFIRMED',
-  'CANCELLED',
-  'EXPIRED',
-  'REQUIRES_RECONCILIATION',
-  'INCONSISTENT'
+  'INICIADA',
+  'PENDIENTE',
+  'CONFIRMADA',
+  'CANCELADA',
+  'EXPIRADA',
+  'REQUIERE_RECONCILIACION',
+  'INCONSISTENTE'
 ] as const;
 export type AuditCoordinationState = typeof AUDIT_COORDINATION_STATES[number];
 
 export const AUDIT_CHANGE_STATES = [
-  'CHANGE_PENDING',
-  'CHANGE_CONFIRMED',
-  'CHANGE_CANCELLED'
+  'CAMBIO_PENDIENTE',
+  'CAMBIO_CONFIRMADO',
+  'CAMBIO_CANCELADO'
 ] as const;
 export type AuditChangeState = typeof AUDIT_CHANGE_STATES[number];
 
+export const AUDIT_TRANSITION_REASONS = [
+  'RESERVA_CREADA',
+  'CAMBIO_APLICADO',
+  'CAMBIO_NO_APLICADO',
+  'DUPLICADO_SIN_CAMBIO',
+  'VALIDACION_NEGOCIO',
+  'RESERVA_EXPIRADA',
+  'RESULTADO_DESCONOCIDO',
+  'RESULTADO_INCONSISTENTE'
+] as const;
+export type AuditTransitionReason = typeof AUDIT_TRANSITION_REASONS[number];
+
 export const CANCELLATION_REASONS = [
-  'CHANGE_NOT_APPLIED',
-  'DUPLICATE_WITHOUT_CHANGE',
-  'BUSINESS_VALIDATION'
+  'CAMBIO_NO_APLICADO',
+  'DUPLICADO_SIN_CAMBIO',
+  'VALIDACION_NEGOCIO'
 ] as const;
 export type CancellationReason = typeof CANCELLATION_REASONS[number];
 
 export const RECONCILIATION_RESULTS = [
-  'APPLIED',
-  'NOT_APPLIED',
-  'UNKNOWN',
-  'INCONSISTENT'
+  'APLICADO',
+  'NO_APLICADO',
+  'DESCONOCIDO',
+  'INCONSISTENTE'
 ] as const;
 export type ReconciliationResult = typeof RECONCILIATION_RESULTS[number];
 
 export interface AuditTransition {
   readonly from: AuditCoordinationState;
   readonly to: AuditCoordinationState;
-  readonly reason: string;
+  readonly reason: AuditTransitionReason;
   readonly occurredAt: Date;
   readonly correlationId?: string;
 }
@@ -156,8 +168,8 @@ export class AuditCoordinationOperation {
     const now = copyDate(properties.now, 'now');
     return new AuditCoordinationOperation({
       ...properties,
-      state: 'INITIATED',
-      changeState: 'CHANGE_PENDING',
+      state: 'INICIADA',
+      changeState: 'CAMBIO_PENDIENTE',
       createdAt: now,
       updatedAt: now,
       transitions: []
@@ -169,12 +181,12 @@ export class AuditCoordinationOperation {
   }
 
   prepare(expirationAt: Date, correlationId?: string): AuditCoordinationOperation {
-    return this.transition('PENDING', 'RESERVATION_CREATED', expirationAt, correlationId);
+    return this.transition('PENDIENTE', 'RESERVA_CREADA', expirationAt, correlationId);
   }
 
   confirm(now: Date, correlationId?: string): AuditCoordinationOperation {
-    return this.transition('CONFIRMED', 'CHANGE_APPLIED', now, correlationId, {
-      changeState: 'CHANGE_CONFIRMED'
+    return this.transition('CONFIRMADA', 'CAMBIO_APLICADO', now, correlationId, {
+      changeState: 'CAMBIO_CONFIRMADO'
     });
   }
 
@@ -182,21 +194,21 @@ export class AuditCoordinationOperation {
     if (!CANCELLATION_REASONS.includes(reason)) {
       throw new InvalidAuditCoordinationError('Cancellation reason is not supported');
     }
-    return this.transition('CANCELLED', reason, now, correlationId, {
-      changeState: 'CHANGE_CANCELLED'
+    return this.transition('CANCELADA', reason, now, correlationId, {
+      changeState: 'CAMBIO_CANCELADO'
     });
   }
 
   expire(now: Date, correlationId?: string): AuditCoordinationOperation {
-    return this.transition('EXPIRED', 'RESERVATION_EXPIRED', now, correlationId);
+    return this.transition('EXPIRADA', 'RESERVA_EXPIRADA', now, correlationId);
   }
 
-  requireReconciliation(reason: string, now: Date, correlationId?: string): AuditCoordinationOperation {
-    return this.transition('REQUIRES_RECONCILIATION', reason, now, correlationId);
+  requireReconciliation(reason: AuditTransitionReason, now: Date, correlationId?: string): AuditCoordinationOperation {
+    return this.transition('REQUIERE_RECONCILIACION', reason, now, correlationId);
   }
 
   markInconsistent(now: Date, correlationId?: string): AuditCoordinationOperation {
-    return this.transition('INCONSISTENT', 'INCONSISTENT_RESULT', now, correlationId, {
+    return this.transition('INCONSISTENTE', 'RESULTADO_INCONSISTENTE', now, correlationId, {
       requiresIncident: true,
       incidentCode: 'AUDIT_OPERATION_INCONSISTENT'
     });
@@ -227,7 +239,7 @@ export class AuditCoordinationOperation {
   }
 
   isExpired(now: Date): boolean {
-    return this.state === 'PENDING' && now.getTime() >= this.expirationAt.getTime();
+    return this.state === 'PENDIENTE' && now.getTime() >= this.expirationAt.getTime();
   }
 
   toProperties(): AuditCoordinationOperationProperties {
@@ -258,7 +270,7 @@ export class AuditCoordinationOperation {
 
   private transition(
     nextState: AuditCoordinationState,
-    reason: string,
+    reason: AuditTransitionReason,
     occurredAt: Date,
     correlationId?: string,
     overrides: Partial<Pick<AuditCoordinationOperationProperties, 'changeState' | 'requiresIncident' | 'incidentCode'>> = {}
@@ -267,11 +279,14 @@ export class AuditCoordinationOperation {
     if (!isAllowedTransition(this.state, nextState)) {
       throw new InvalidAuditTransitionError(this.state, nextState);
     }
+    if (!AUDIT_TRANSITION_REASONS.includes(reason)) {
+      throw new InvalidAuditCoordinationError('motivo is not supported');
+    }
     const date = copyDate(occurredAt, 'occurredAt');
     const transition: AuditTransition = {
       from: this.state,
       to: nextState,
-      reason: requiredText(reason, 'reason', AUDIT_LIMITS.identifier),
+      reason,
       occurredAt: date,
       ...(correlationId === undefined ? {} : { correlationId: requiredText(correlationId, 'correlationId', AUDIT_LIMITS.identifier) })
     };
@@ -292,13 +307,13 @@ export function isAllowedTransition(
   to: AuditCoordinationState
 ): boolean {
   const allowed: Readonly<Record<AuditCoordinationState, readonly AuditCoordinationState[]>> = {
-    INITIATED: ['PENDING'],
-    PENDING: ['CONFIRMED', 'CANCELLED', 'EXPIRED', 'REQUIRES_RECONCILIATION'],
-    CONFIRMED: ['INCONSISTENT'],
-    CANCELLED: [],
-    EXPIRED: ['REQUIRES_RECONCILIATION'],
-    REQUIRES_RECONCILIATION: ['CONFIRMED', 'CANCELLED', 'INCONSISTENT'],
-    INCONSISTENT: []
+    INICIADA: ['PENDIENTE'],
+    PENDIENTE: ['CONFIRMADA', 'CANCELADA', 'EXPIRADA', 'REQUIERE_RECONCILIACION'],
+    CONFIRMADA: ['INCONSISTENTE'],
+    CANCELADA: [],
+    EXPIRADA: ['REQUIERE_RECONCILIACION'],
+    REQUIERE_RECONCILIACION: ['CONFIRMADA', 'CANCELADA', 'INCONSISTENTE'],
+    INCONSISTENTE: []
   };
   return allowed[from].includes(to);
 }
@@ -337,6 +352,11 @@ function cloneOptionalDocument(document: AuditDocument | undefined): AuditDocume
 }
 
 function copyTransition(transition: AuditTransition): AuditTransition {
+  if (!AUDIT_COORDINATION_STATES.includes(transition.from)
+    || !AUDIT_COORDINATION_STATES.includes(transition.to)
+    || !AUDIT_TRANSITION_REASONS.includes(transition.reason)) {
+    throw new InvalidAuditCoordinationError('historialTransiciones contains unsupported values');
+  }
   return Object.freeze({
     from: transition.from,
     to: transition.to,

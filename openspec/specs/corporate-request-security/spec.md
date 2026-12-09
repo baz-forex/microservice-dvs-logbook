@@ -8,28 +8,36 @@ Define el contrato de seguridad previo a los controllers para autenticar el toke
 
 ### Requirement: Autenticación corporativa obligatoria
 
-El sistema SHALL autenticar mediante la credencial recibida en el header de proxy configurado todas las operaciones protegidas de Catálogos y Bitácora antes de ejecutar el controller.
+Este microservicio SHALL autenticar mediante la credencial recibida en el header
+de proxy configurado todas sus operaciones protegidas de Bitácora antes de
+validar el acceso corporativo, autorizar al consumidor o ejecutar el
+controller. El servicio de Catálogos es externo y queda fuera de este contrato.
 
 #### Scenario: Token válido
 
 - **WHEN** una solicitud protegida contiene un token aceptado por el mecanismo corporativo configurado
-- **THEN** el sistema SHALL permitir que continúe con los controles de seguridad restantes
+- **THEN** el sistema SHALL permitir que continúe la validación de
+  `x-id-acceso`
 
 #### Scenario: Token ausente
 
 - **WHEN** una solicitud protegida no contiene el header de proxy configurado
 - **THEN** el sistema SHALL responder `401`
+- **AND** SHALL NOT validar `x-id-acceso`
 - **AND** SHALL NOT ejecutar el controller ni su caso de uso
 
 #### Scenario: Token inválido
 
 - **WHEN** una solicitud protegida contiene un token malformado, no verificable o firmado con una llave no autorizada
 - **THEN** el sistema SHALL responder `401`
+- **AND** SHALL NOT validar `x-id-acceso`
 - **AND** SHALL NOT ejecutar el controller ni su caso de uso
 
 ### Requirement: Validación corporativa de acceso
 
-El sistema SHALL validar `x-id-acceso` mediante el servicio corporativo de seguridad antes de ejecutar cualquier operación protegida de Catálogos o Bitácora.
+Este microservicio SHALL validar `x-id-acceso` mediante el servicio corporativo
+de seguridad después de autenticar el token y antes de autorizar al consumidor
+o ejecutar cualquier operación protegida de Bitácora.
 
 #### Scenario: Identificador de acceso válido
 
@@ -40,19 +48,38 @@ El sistema SHALL validar `x-id-acceso` mediante el servicio corporativo de segur
 
 - **WHEN** una solicitud autenticada no contiene `x-id-acceso`
 - **THEN** el sistema SHALL responder `401`
+- **AND** SHALL NOT autorizar al consumidor
 - **AND** SHALL NOT ejecutar el controller ni su caso de uso
 
 #### Scenario: Identificador de acceso rechazado
 
 - **WHEN** una solicitud autenticada contiene un `x-id-acceso` que el servicio corporativo rechaza
 - **THEN** el sistema SHALL responder `401`
+- **AND** SHALL NOT autorizar al consumidor
 - **AND** SHALL NOT ejecutar el controller ni su caso de uso
 
 #### Scenario: Servicio de seguridad no disponible
 
 - **WHEN** la validación de `x-id-acceso` falla por timeout, conectividad o respuesta no exitosa del servicio corporativo
 - **THEN** el sistema SHALL rechazar la solicitud sin hacer bypass
+- **AND** SHALL NOT autorizar al consumidor
 - **AND** SHALL NOT ejecutar el controller ni su caso de uso
+
+### Requirement: Documentación OpenAPI de seguridad corporativa
+
+El contrato OpenAPI de las operaciones de Bitácora MUST declarar como headers requeridos el token de proxy configurado, `x-id-acceso` y `x-id-consumidor`, sin exponer sus valores. Los headers corporativos SHALL aparecer como parámetros requeridos en cada operación, además de conservar sus esquemas de seguridad.
+
+#### Scenario: Headers visibles en todas las operaciones
+
+- **WHEN** se genera el documento OpenAPI de `LogbookController`
+- **THEN** cada operación de Bitácora SHALL declarar como parámetros requeridos el header de proxy configurado, `x-id-acceso` y `x-id-consumidor`
+- **AND** SHALL conservar los requisitos de seguridad para el token de proxy configurado y `x-id-acceso`
+
+#### Scenario: Nombres configurables
+
+- **WHEN** la configuración cambia los nombres de los headers corporativos
+- **THEN** el documento OpenAPI SHALL usar los nombres configurados en los parámetros de header y esquemas de seguridad correspondientes
+- **AND** SHALL NOT fijar nombres ni valores de credenciales en el código
 
 ### Requirement: Autorización posterior del consumidor de Bitácora
 
@@ -86,11 +113,6 @@ corporativa.
 El sistema MUST conservar las rutas, métodos, estados HTTP, autenticación,
 autorización y transformaciones de cifrado vigentes de Bitácora, actualizando
 únicamente su envelope público al contrato `Portal-Divisas-Configuraciones-Bitacora`.
-
-#### Scenario: Solicitud válida de Catálogos
-
-- **WHEN** una operación de Catálogos supera ambos controles corporativos
-- **THEN** el sistema SHALL conservar el método, ruta, status y respuesta definidos por su contrato vigente
 
 #### Scenario: Solicitud válida de Bitácora
 

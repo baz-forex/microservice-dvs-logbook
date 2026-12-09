@@ -3,9 +3,10 @@
 ## Alcance y evidencia
 
 Este documento define los controles para coexistir con Java y operar el
-bounded context `logbook`. La copia local de `catalogs` es únicamente referencia
-de implementación y no tiene cutover propio. No contiene tokens, credenciales, PII ni el
-contenido de comunicaciones corporativas.
+bounded context `logbook`. Catálogos pertenece a un servicio externo y no es
+parte de este microservicio; no existe aquí una copia funcional ni un cutover
+local de Catálogos. No contiene tokens, credenciales, PII ni el contenido de
+comunicaciones corporativas.
 
 - Java legacy: `http://localhost:8080/ApiPortalDivisas`.
 - Nest Logbook: `http://localhost:5051/portal-divisas/configuraciones/bitacora/v1`.
@@ -23,7 +24,7 @@ contenido de comunicaciones corporativas.
 | `POST /api/bitacora` de consulta | Sí, solo lectura | Comparar respuestas sin duplicar escrituras ni cambiar owner |
 | `GET /api/bitacora/:idBitacora` | Sí, solo lectura | Comparar respuestas sin leer colecciones ajenas |
 | `POST /interno/eventos-de-auditoria` | No por defecto | Requiere autorización separada; no se permite dual-write |
-| Copia local de `catalogs` | No | No es una capability runtime ni participa en shadow |
+| Servicio externo de Catálogos | No | Fuera del runtime y del shadow de este microservicio |
 
 Toda solicitud elegible debe conservar `x-id-correlacion`/`x-id-solicitud`,
 operación, ruta, status y latencia. Los cuerpos, credenciales, headers
@@ -192,9 +193,9 @@ hasta una aprobación explícita del gate de infraestructura. Si el índice
 canónico no puede crearse o presenta conflictos, se detiene el despliegue y se
 mantiene la versión anterior; no se ejecuta backfill ni dual-write.
 
-Estado actual del cutover de Logbook: **no ejecutado**. La limpieza de la copia
-local de `catalogs` es independiente de este gate y se verifica mediante
-compilación, pruebas y búsqueda de referencias runtime.
+Estado actual del cutover de Logbook: **no ejecutado**. Catálogos pertenece a
+un servicio externo y queda fuera de este gate; aquí no hay limpieza ni cutover
+local de Catálogos.
 
 ## 7.4 Aprobaciones
 
@@ -221,9 +222,9 @@ El cutover de Logbook solo puede iniciar cuando:
 5. no existan consumidores ni referencias activas de Logbook pendientes;
 6. las aprobaciones y la ventana de rollback estén registradas.
 
-La eliminación de la copia local de `catalogs` no requiere cutover de Catálogos:
-solo requiere demostrar que no existen dependencias runtime locales y que
-Logbook funciona de forma independiente.
+Catálogos no forma parte de este microservicio y no tiene cutover local. La
+exclusión de Catálogos aquí no representa el retiro ni un cambio de cutover de
+su servicio propietario.
 
 ## 7.5 Operación de coordinación de auditoría
 
@@ -256,3 +257,14 @@ El incidente `AUDIT_OPERATION_INCONSISTENT` requiere escalamiento al owner de
 Bitácora y al owner del consumidor. El rollback sólo deshabilita el feature
 gate o regresa el routing aprobado; no borra, transforma ni reescribe
 `operacionesAuditoria` o `bitacoraPortalDivisas`.
+
+La coordinación es una API nueva que no existe en Java legacy ni en sus
+fixtures Bruno; su contrato se valida contra OpenSpec y la implementación Nest,
+sin bloquear su evolución por una comparación legacy inexistente. Sus estados
+y motivos persistidos usan exclusivamente estos valores:
+
+| Campo | Valores canónicos |
+|---|---|
+| `estadoAuditoria` | `INICIADA`, `PENDIENTE`, `CONFIRMADA`, `CANCELADA`, `EXPIRADA`, `REQUIERE_RECONCILIACION`, `INCONSISTENTE` |
+| `estadoCambio` | `CAMBIO_PENDIENTE`, `CAMBIO_CONFIRMADO`, `CAMBIO_CANCELADO` |
+| `historialTransiciones.motivo` | `RESERVA_CREADA`, `CAMBIO_APLICADO`, `CAMBIO_NO_APLICADO`, `DUPLICADO_SIN_CAMBIO`, `VALIDACION_NEGOCIO`, `RESERVA_EXPIRADA`, `RESULTADO_DESCONOCIDO`, `RESULTADO_INCONSISTENTE` |

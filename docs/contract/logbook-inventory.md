@@ -6,7 +6,7 @@ ni escrituras de migración.
 **Publicación candidata:** contrato `Portal-Divisas-Configuraciones-Bitacora`
 v1.0.0, listo para aprobación explícita del owner y del solicitante en este
 documento. La aprobación documental no autoriza por sí misma despliegue,
-cutover, dual-write, backfill ni retiro de `catalogs`.
+cutover, dual-write, backfill ni retiro del servicio externo de Catálogos.
 **Fecha de evidencia:** 2026-11-28.  
 **Fuentes principales:**
 
@@ -654,9 +654,9 @@ histórica `MonitoreoClientes.bitacoraPortalDivisas`.
 
 No se autoriza dual-write, shadow con escrituras, cambio de owner ni cambio de
 seguridad hasta cerrar los gaps anteriores y obtener aprobación funcional,
-arquitectura, seguridad y datos. La copia local de `catalogs` no es un owner ni
-un consumidor y su limpieza se valida como una actividad independiente de
-composición local.
+arquitectura, seguridad y datos. Catálogos pertenece a un servicio externo y
+no es un owner ni un consumidor de este microservicio; no existe aquí un módulo
+local de Catálogos ni una actividad de cutover relacionada con ese servicio.
 
 ### Rollback
 

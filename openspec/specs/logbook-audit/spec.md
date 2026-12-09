@@ -152,17 +152,20 @@ El sistema SHALL coexistir temporalmente con el servicio Java, permitir comparac
 - **WHEN** los criterios de cutover incumplen el umbral aprobado
 - **THEN** el tráfico vuelve al servicio Java sin perder la capacidad de diagnóstico ni cambiar ownership de datos de forma irreversible
 
-### Requirement: Aislar el módulo de la copia de referencia de catálogos
+### Requirement: Mantener Catálogos fuera de este microservicio
 
-La implementación de `logbook` SHALL conservar un límite de módulo independiente y no SHALL importar, reutilizar ni componer modelos, repositorios, controladores o configuración de la copia local de `catalogs`.
+Este microservicio SHALL contener únicamente el módulo funcional `logbook`;
+Catálogos pertenece a un servicio externo. La implementación SHALL NOT crear un
+módulo local de Catálogos ni importar, reutilizar o componer código interno de
+ese servicio.
 
 #### Scenario: Composición independiente
 - **WHEN** se compone el módulo `logbook`
-- **THEN** sus capas pueden probarse y desplegarse sin depender de implementaciones internas de `catalogs`
+- **THEN** sus capas pueden probarse y desplegarse sin depender del servicio externo de Catálogos ni de código local de ese contexto
 
-#### Scenario: Limpieza de la copia local
-- **WHEN** se confirma que `logbook` compila y funciona sin imports, providers, rutas, configuración ni pruebas de la copia local
-- **THEN** la copia local de `catalogs` puede eliminarse de este repositorio sin representar el retiro del microservicio propietario ni un cutover de Catálogos
+#### Scenario: Sin módulo local de Catálogos
+- **WHEN** se compone o despliega este microservicio
+- **THEN** no se incorpora un módulo, rutas ni persistencia local de Catálogos, y esto no representa el retiro ni un cutover de su servicio propietario
 
 ### Requirement: Usar headers canónicos de Bitácora
 

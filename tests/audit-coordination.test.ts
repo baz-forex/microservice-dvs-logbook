@@ -1,6 +1,7 @@
 import {
   AuditCoordinationOperation,
-  InvalidAuditTransitionError
+  InvalidAuditTransitionError,
+  isAllowedTransition
 } from '../src/modules/logbook/domain/audit-coordination';
 import {
   calculateOperationFingerprint,
@@ -42,15 +43,33 @@ function createInitialOperation() {
 describe('audit coordination domain', () => {
   it('accepts only the documented transitions and appends history', () => {
     const pending = createInitialOperation().prepare(new Date(now.getTime() + 120_000));
-    expect(pending.state).toBe('PENDING');
+    expect(pending.state).toBe('PENDIENTE');
     expect(pending.transitions).toHaveLength(1);
     expect(() => pending.confirm(now)).not.toThrow();
-    expect(() => pending.cancel('CHANGE_NOT_APPLIED', now)).not.toThrow();
-    expect(() => pending.requireReconciliation('RESULT_UNKNOWN', now)).not.toThrow();
+    expect(() => pending.cancel('CAMBIO_NO_APLICADO', now)).not.toThrow();
+    expect(() => pending.requireReconciliation('RESULTADO_DESCONOCIDO', now)).not.toThrow();
     expect(() => pending.expire(now).confirm(now))
       .toThrow(InvalidAuditTransitionError);
-    expect(() => pending.confirm(now).cancel('CHANGE_NOT_APPLIED', now))
+    expect(() => pending.confirm(now).cancel('CAMBIO_NO_APLICADO', now))
       .toThrow(InvalidAuditTransitionError);
+  });
+
+  it('supports only the documented state transition graph', () => {
+    const allowed: Record<string, string[]> = {
+      INICIADA: ['PENDIENTE'],
+      PENDIENTE: ['CONFIRMADA', 'CANCELADA', 'EXPIRADA', 'REQUIERE_RECONCILIACION'],
+      CONFIRMADA: ['INCONSISTENTE'],
+      CANCELADA: [],
+      EXPIRADA: ['REQUIERE_RECONCILIACION'],
+      REQUIERE_RECONCILIACION: ['CONFIRMADA', 'CANCELADA', 'INCONSISTENTE'],
+      INCONSISTENTE: []
+    };
+    for (const [from, destinations] of Object.entries(allowed)) {
+      for (const to of Object.keys(allowed)) {
+        expect(isAllowedTransition(from as never, to as never))
+          .toBe(destinations.includes(to));
+      }
+    }
   });
 
   it('does not persist an unknown technical state', () => {
@@ -118,7 +137,7 @@ describe('audit coordination use cases', () => {
       datosActuales: { active: true }
     });
     expect(prepared.created).toBe(true);
-    expect(prepared.operation.state).toBe('PENDING');
+    expect(prepared.operation.state).toBe('PENDIENTE');
 
     const repeated = await prepare.execute({
       idOperacion: 'operation-1',
@@ -145,17 +164,17 @@ describe('audit coordination use cases', () => {
     const unknown = await reconcile.execute({
       idempotencyKey: 'key-1',
       consumerId: 'consumer-a',
-      result: 'UNKNOWN'
+      result: 'DESCONOCIDO'
     });
-    expect(unknown.operation.state).toBe('REQUIRES_RECONCILIATION');
+    expect(unknown.operation.state).toBe('REQUIERE_RECONCILIACION');
 
     const confirmed = await reconcile.execute({
       idempotencyKey: 'key-1',
       consumerId: 'consumer-a',
-      result: 'APPLIED',
+      result: 'APLICADO',
       verifiedState: { active: true }
     });
-    expect(confirmed.operation.state).toBe('CONFIRMED');
+    expect(confirmed.operation.state).toBe('CONFIRMADA');
     expect('auditEventId' in confirmed && confirmed.auditEventId)
       .toMatch(/^[0-9a-f]{24}$/u);
 
@@ -169,10 +188,10 @@ describe('audit coordination use cases', () => {
     const inconsistent = await reconcile.execute({
       idempotencyKey: 'key-1',
       consumerId: 'consumer-a',
-      result: 'NOT_APPLIED',
+      result: 'NO_APLICADO',
       verifiedState: { active: false }
     });
-    expect(inconsistent.operation.state).toBe('INCONSISTENT');
+    expect(inconsistent.operation.state).toBe('INCONSISTENTE');
 
     const cancellable = await prepare.execute({
       idOperacion: 'operation-2',
@@ -186,10 +205,10 @@ describe('audit coordination use cases', () => {
     const cancelled = await cancel.execute({
       idempotencyKey: 'key-2',
       consumerId: 'consumer-a',
-      reason: 'CHANGE_NOT_APPLIED'
+      reason: 'CAMBIO_NO_APLICADO'
     });
-    expect(cancellable.operation.state).toBe('PENDING');
-    expect(cancelled.operation.state).toBe('CANCELLED');
+    expect(cancellable.operation.state).toBe('PENDIENTE');
+    expect(cancelled.operation.state).toBe('CANCELADA');
     await expect(historical.findByFilters({ moduleId: 'TEF/DIVISAS' })).resolves.toHaveLength(1);
   });
 
@@ -210,5 +229,37 @@ describe('audit coordination use cases', () => {
       tipoAccion: 'EDITAR',
       descripcionAccion: 'No debe persistir'
     })).rejects.toBeInstanceOf(CoordinationFeatureDisabledError);
+  });
+
+  it('reconciles inconsistent results using the canonical Spanish value', async () => {
+    const repository = new InMemoryAuditCoordinationRepository(
+      new InMemoryAuditEventPersistenceAdapter()
+    );
+    const prepare = new PrepareAuditUseCase(repository, policy, clock);
+    const confirm = new ConfirmAuditUseCase(repository, policy, clock);
+    const cancel = new CancelAuditUseCase(repository, policy, clock);
+    const reconcile = new ReconcileAuditUseCase(repository, policy, clock, confirm, cancel);
+    await prepare.execute({
+      idOperacion: 'operation-inconsistent',
+      claveIdempotencia: 'key-inconsistent',
+      idConsumidor: 'consumer-a',
+      idModulo: 'TEF/DIVISAS',
+      idUsuario: 'user-1',
+      tipoAccion: 'EDITAR',
+      descripcionAccion: 'Reconciliación inconsistente'
+    });
+    await reconcile.execute({
+      idempotencyKey: 'key-inconsistent',
+      consumerId: 'consumer-a',
+      result: 'DESCONOCIDO'
+    });
+
+    const result = await reconcile.execute({
+      idempotencyKey: 'key-inconsistent',
+      consumerId: 'consumer-a',
+      result: 'INCONSISTENTE'
+    });
+    expect(result.operation.state).toBe('INCONSISTENTE');
+    expect(result.operation.transitions.at(-1)?.reason).toBe('RESULTADO_INCONSISTENTE');
   });
 });

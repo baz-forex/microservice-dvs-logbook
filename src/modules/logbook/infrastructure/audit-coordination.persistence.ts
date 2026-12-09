@@ -93,7 +93,7 @@ export class AuditCoordinationPersistenceOperations implements CoordinationRepos
   ): Promise<CoordinationConfirmationResult> {
     const current = await this.findByKey(operation.consumerId, operation.idempotencyKey);
     if (!current) throw new CoordinationNotFoundError();
-    if (current.state === 'CONFIRMED' && current.auditEventId) {
+    if (current.state === 'CONFIRMADA' && current.auditEventId) {
       return { operation: current, auditEventId: current.auditEventId, eventCreated: false };
     }
     if (current.state !== expectedState) throw new CoordinationStateConflictError();
@@ -133,7 +133,7 @@ export class AuditCoordinationPersistenceOperations implements CoordinationRepos
     );
     if (update.matchedCount === 0) {
       const latest = await this.findByKey(operation.consumerId, operation.idempotencyKey);
-      if (latest?.state === 'CONFIRMED' && latest.auditEventId) {
+      if (latest?.state === 'CONFIRMADA' && latest.auditEventId) {
         return { operation: latest, auditEventId: latest.auditEventId, eventCreated: false };
       }
       throw new CoordinationStateConflictError();

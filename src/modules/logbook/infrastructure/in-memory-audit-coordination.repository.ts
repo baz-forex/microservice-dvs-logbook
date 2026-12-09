@@ -60,7 +60,7 @@ export class InMemoryAuditCoordinationRepository implements CoordinationReposito
       const key = this.key(operation.consumerId, operation.idempotencyKey);
       const current = this.operations.get(key);
       if (!current) throw new CoordinationNotFoundError();
-      if (current.state === 'CONFIRMED' && current.auditEventId) {
+      if (current.state === 'CONFIRMADA' && current.auditEventId) {
         return { operation: current, auditEventId: current.auditEventId, eventCreated: false };
       }
       if (current.state !== expectedState) throw new CoordinationStateConflictError();

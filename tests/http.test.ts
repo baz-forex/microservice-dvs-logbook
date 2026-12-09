@@ -3,7 +3,6 @@ import { generateKeyPairSync } from 'node:crypto';
 import { KeysService } from '@gs/crypto';
 import { FailedProxyAuthException, ProxyAuthGuard } from '@gs/proxy';
 import { UnauthorizedCustomException } from '@gs/errors';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { createApplication } from '../src/main';
 
 const syntheticKeys = {
@@ -95,16 +94,9 @@ async function captureStdout<T>(action: () => Promise<T>): Promise<{
 
 describe('Logbook HTTP smoke', () => {
   it('protects and registers the new internal audit endpoint with idempotency', async () => {
-    const { app, config } = await createTestApplication();
+    const { app, config, openApiDocument } = await createTestApplication();
     await app.init();
 
-    const openApiDocument = SwaggerModule.createDocument(
-      app,
-      new DocumentBuilder()
-        .addApiKey({ type: 'apiKey', name: config.proxyHeaderName, in: 'header' }, 'proxy-token')
-        .addApiKey({ type: 'apiKey', name: config.securityHeaderName, in: 'header' }, 'proxy-access')
-        .build()
-    );
     const logbookOperations = Object.values(openApiDocument.paths)
       .flatMap((pathItem) => Object.values(pathItem ?? {}))
       .filter((operation): operation is NonNullable<typeof operation> =>
@@ -358,6 +350,90 @@ describe('Logbook HTTP smoke', () => {
       .expect(401);
 
     await app.close();
+  });
+
+  it('uses configured corporate header names in the generated OpenAPI document', async () => {
+    const originalProxyHeaderName = process.env.PROXY_HEADER_NAME;
+    const originalSecurityHeaderName = process.env.SECURITY_HEADER_NAME;
+    const proxyHeaderName = 'x-synthetic-proxy-token';
+    const securityHeaderName = 'x-synthetic-security-access';
+    let app: Awaited<ReturnType<typeof createTestApplication>>['app'] | undefined;
+
+    try {
+      process.env.PROXY_HEADER_NAME = proxyHeaderName;
+      process.env.SECURITY_HEADER_NAME = securityHeaderName;
+
+      const application = await createTestApplication();
+      app = application.app;
+      await app.init();
+
+      const { openApiDocument } = application;
+      expect(openApiDocument.components?.securitySchemes).toMatchObject({
+        'proxy-token': {
+          type: 'apiKey',
+          in: 'header',
+          name: proxyHeaderName
+        },
+        'proxy-access': {
+          type: 'apiKey',
+          in: 'header',
+          name: securityHeaderName
+        }
+      });
+      expect(openApiDocument.components?.schemas?.ReconcileAuditDto).toMatchObject({
+        properties: {
+          resultado: {
+            enum: ['APLICADO', 'NO_APLICADO', 'DESCONOCIDO', 'INCONSISTENTE']
+          }
+        }
+      });
+
+      const logbookOperations = Object.values(openApiDocument.paths)
+        .flatMap((pathItem) => Object.values(pathItem ?? {}))
+        .filter((operation): operation is NonNullable<typeof operation> =>
+          typeof operation === 'object' && operation !== null && 'tags' in operation
+          && operation.tags?.includes('Logbook') === true
+        );
+      expect(logbookOperations.length).toBeGreaterThan(0);
+      for (const operation of logbookOperations) {
+        expect(operation.security).toContainEqual({
+          'proxy-token': [],
+          'proxy-access': []
+        });
+        expect(operation.parameters).toEqual(expect.arrayContaining([
+          expect.objectContaining({
+            in: 'header',
+            name: proxyHeaderName,
+            required: true,
+            schema: { type: 'string' }
+          }),
+          expect.objectContaining({
+            in: 'header',
+            name: securityHeaderName,
+            required: true,
+            schema: { type: 'string' }
+          }),
+          expect.objectContaining({
+            in: 'header',
+            name: 'x-id-consumidor',
+            required: true
+          })
+        ]));
+        expect(operation.parameters?.filter((parameter: { in?: string; name?: string }) =>
+          parameter.in === 'header'
+          && (parameter.name === proxyHeaderName || parameter.name === securityHeaderName)
+        )).toHaveLength(2);
+      }
+    } finally {
+      try {
+        if (app) await app.close();
+      } finally {
+        if (originalProxyHeaderName === undefined) delete process.env.PROXY_HEADER_NAME;
+        else process.env.PROXY_HEADER_NAME = originalProxyHeaderName;
+        if (originalSecurityHeaderName === undefined) delete process.env.SECURITY_HEADER_NAME;
+        else process.env.SECURITY_HEADER_NAME = originalSecurityHeaderName;
+      }
+    }
   });
 
   it('rejects an authenticated but unregistered internal consumer', async () => {

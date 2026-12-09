@@ -108,8 +108,8 @@ La implementación SHALL cumplir de forma explícita `AGENTS.md`, apartado
 - no ejecutar durante el assessment, sin aprobación explícita, dual-write,
   backfill, cambios de esquema, creación o modificación de índices,
   validadores productivos ni cutover;
-- no retirar `src/modules/catalogs/` ni modificar su bounded context como parte
-  de esta coordinación.
+- no crear ni incorporar un módulo local de Catálogos; su servicio y bounded
+  context son externos y quedan fuera de esta coordinación.
 
 El cumplimiento se comprobará en revisión de código, `pnpm architecture`, las
 pruebas contractuales/parity y la evidencia de gates; una implementación que

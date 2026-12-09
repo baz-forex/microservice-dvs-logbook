@@ -2,7 +2,7 @@
 
 ## 0. Cumplimiento de reglas del repositorio
 
-- [x] 0.1 Revisar y registrar el cumplimiento de `AGENTS.md`, sección `6. Reglas de código y artefactos`, antes de implementar; verificar Clean Code, identificadores de código en inglés, separación de nombres contractuales mediante DTOs/mappers, y que `src/modules/catalogs/` permanezca fuera del alcance.
+- [x] 0.1 Revisar y registrar el cumplimiento de `AGENTS.md`, sección `6. Reglas de código y artefactos`, antes de implementar; verificar Clean Code, identificadores de código en inglés, separación de nombres contractuales mediante DTOs/mappers y que no se cree ni incorpore un módulo local de Catálogos, servicio externo a este repositorio.
 - [x] 0.2 Antes de modificar validación, errores, status o envelopes, revisar fixtures Java/Bruno y documentar la evidencia de paridad; verificar que se conserve el envelope y casing de `Portal-Divisas`.
 - [x] 0.3 Confirmar que `dist/` y `dist-tools/` sólo se generen mediante comandos del proyecto y que el assessment no incluya dual-write, backfill, cambios de esquema, índices, validadores productivos ni cutover sin aprobación explícita.
 
