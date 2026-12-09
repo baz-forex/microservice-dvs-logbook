@@ -1,4 +1,4 @@
-# Prompt para integrar un microservicio consumidor con Coordinación de auditoría.
+# Prompt para integrar un microservicio consumidor con Coordinación de auditoría
 
 Usa el siguiente prompt en la IA que trabajará sobre el repositorio de un
 microservicio consumidor. Es genérico: no asume lenguaje, framework, base de
