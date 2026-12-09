@@ -1,4 +1,4 @@
-# Prompt para integrar un microservicio consumidor con Coordinación de auditoría
+# Prompt para integrar un microservicio consumidor con Coordinación de auditoría.
 
 Usa el siguiente prompt en la IA que trabajará sobre el repositorio de un
 microservicio consumidor. Es genérico: no asume lenguaje, framework, base de
@@ -138,12 +138,12 @@ aclaración al owner antes de generar clientes o enviar tráfico.
 El consumidor debe enviar el estado que pudo verificar; Bitácora aplica estas
 transiciones:
 
-| `resultado` | Efecto principal en Bitácora |
-| --- | --- |
-| `APLICADO` | Confirma una operación `PENDIENTE` o `REQUIERE_RECONCILIACION` y crea un evento histórico único. Si ya está confirmada, devuelve el existente. |
-| `NO_APLICADO` | Cancela desde `PENDIENTE` o `REQUIERE_RECONCILIACION`. Si ya estaba confirmada, la marca inconsistente. |
-| `DESCONOCIDO` | Lleva `PENDIENTE` o `EXPIRADA` a `REQUIERE_RECONCILIACION`; no confirma ni cancela. |
-| `INCONSISTENTE` | Marca inconsistente desde `REQUIERE_RECONCILIACION`; desde estados incompatibles devuelve conflicto. |
+| `resultado`     | Efecto principal en Bitácora                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APLICADO`      | Confirma una operación `PENDIENTE` o `REQUIERE_RECONCILIACION` y crea un evento histórico único. Si ya está confirmada, devuelve el existente. |
+| `NO_APLICADO`   | Cancela desde `PENDIENTE` o `REQUIERE_RECONCILIACION`. Si ya estaba confirmada, la marca inconsistente.                                        |
+| `DESCONOCIDO`   | Lleva `PENDIENTE` o `EXPIRADA` a `REQUIERE_RECONCILIACION`; no confirma ni cancela.                                                            |
+| `INCONSISTENTE` | Marca inconsistente desde `REQUIERE_RECONCILIACION`; desde estados incompatibles devuelve conflicto.                                           |
 
 Estados técnicos de Bitácora:
 
