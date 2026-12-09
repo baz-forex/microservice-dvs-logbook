@@ -14,7 +14,7 @@ capacidad de **Coordinación de auditoría**. Implementa la integración siguien
 la arquitectura, convenciones, seguridad, pruebas y contratos existentes de
 este repositorio consumidor.
 
-### Objetivo y ownership
+### 1. Objetivo y ownership
 
 - Este microservicio consumidor es dueño de sus datos y del cambio de negocio.
 - Bitácora es dueña de `MonitoreoClientes.operacionesAuditoria` y
@@ -26,15 +26,15 @@ este repositorio consumidor.
 - El endpoint de reconciliación no ejecuta ni reintenta el cambio de negocio:
   recibe el resultado que el consumidor verificó en su propia persistencia.
 
-### Primero inspecciona; después propone e implementa
+### 2. Primero inspecciona; después propone e implementa
 
 1. Lee las instrucciones `AGENTS.md`, los documentos OpenSpec y la arquitectura
    del repositorio. Localiza los casos de uso de escritura, sus límites
    transaccionales, repositorios, manejo de errores, configuración HTTP,
    autenticación, logging, métricas y pruebas.
 2. Lee la versión vigente de
-   `docs/portal-divisas-configuraciones-v1_0.yaml` y esta guía del servicio
-   Bitácora: `docs/bitacora-audit-technical-functional-spec.md`.
+   `/Users/phinder2024/Devs/BAZ/backend/divisas/microservice-dvs-logbook/docs/portal-divisas-configuraciones-v1_0.yaml` y la guía del servicio
+   Bitácora: `/Users/phinder2024/Devs/BAZ/backend/divisas/microservice-dvs-logbook/docs/bitacora-audit-technical-functional-spec.md`.
 3. Confirma el contrato **del ambiente destino**: URL base, versión, headers
    corporativos, disponibilidad de la feature y esquema publicado. No inventes
    URLs, credenciales, nombres de headers configurables ni valores de
@@ -46,7 +46,7 @@ este repositorio consumidor.
    contrato (por ejemplo, nombres de propiedades). Reporta la diferencia y pide
    una decisión al owner en vez de adivinar o agregar aliases.
 
-### Contrato de Coordinación de auditoría
+### 3. Contrato de Coordinación de auditoría
 
 Rutas internas:
 
@@ -91,7 +91,7 @@ El YAML declara los mismos nombres y enums. Si el OpenAPI efectivamente
 publicado en el ambiente destino no coincide, detén la integración y solicita
 aclaración al owner antes de generar clientes o enviar tráfico.
 
-### Flujo recomendado por operación lógica
+### 4. Flujo recomendado por operación lógica
 
 1. Determina la política funcional de auditoría para el caso de uso. No
    conviertas una operación obligatoria en degradable sin aprobación.
@@ -132,7 +132,7 @@ aclaración al owner antes de generar clientes o enviar tráfico.
     ramas. Nunca borres ni sobrescribas un evento histórico para ocultar la
     contradicción.
 
-### Semántica de resultados de reconciliación
+### 5. Semántica de resultados de reconciliación
 
 El consumidor debe enviar el estado que pudo verificar; Bitácora aplica estas
 transiciones:
@@ -159,7 +159,7 @@ INCONSISTENTE
 Los estados funcionales del cambio y motivos del historial también usan los
 valores canónicos en español. El historial se agrega, no se reescribe.
 
-### Errores, resiliencia y seguridad
+### 6. Errores, resiliencia y seguridad
 
 - Respeta el envelope `Portal-Divisas-Configuraciones-[xxxxxxx]` (`codigo`, `mensaje`, `folio` y campos
   opcionales); trata el status HTTP y el código como señales distintas.
@@ -189,7 +189,7 @@ valores canónicos en español. El historial se agrega, no se reescribe.
 - Minimiza `datosAnteriores`, `datosActuales` y `datosVerificados`; no los uses
   como copia de documentos completos del negocio.
 
-### Entregables y validación
+### 7. Entregables y validación
 
 Después del análisis, entrega:
 
