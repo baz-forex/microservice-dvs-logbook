@@ -4,9 +4,10 @@
 **Regla:** esta matriz no selecciona IdP, issuer, audience, JWKS, scopes ni
 roles que no estén demostrados por el mecanismo corporativo aprobado.
 
-El header canónico del consumidor es `x-id-consumidor`. `consumerId` y
-`x-correlation-id` sólo aparecen como evidencia histórica; el runtime nuevo los
-rechaza y no implementa fallback.
+El header canónico del consumidor es `x-id-consumidor`; `consumerId` no
+autoriza al consumidor. El header canónico de correlación es
+`x-id-correlacion`; `x-correlation-id` se ignora y no funciona como alias ni
+fallback. Ambos nombres legacy sólo aparecen como evidencia histórica.
 
 ## Operaciones
 

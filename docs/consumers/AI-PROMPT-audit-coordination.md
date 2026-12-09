@@ -34,7 +34,7 @@ este repositorio consumidor.
    autenticación, logging, métricas y pruebas.
 2. Lee la versión vigente de
    `docs/portal-divisas-configuraciones-v1_0.yaml` y esta guía del servicio
-   Bitácora: `docs/siex-bitacora-audit-technical-functional-spec.md`.
+   Bitácora: `docs/bitacora-audit-technical-functional-spec.md`.
 3. Confirma el contrato **del ambiente destino**: URL base, versión, headers
    corporativos, disponibilidad de la feature y esquema publicado. No inventes
    URLs, credenciales, nombres de headers configurables ni valores de
@@ -61,14 +61,13 @@ POST /interno/eventos-de-auditoria/reconciliacion
 Las rutas son relativas a la base URL/version configurada del servicio. Los
 endpoints de coordinación usan autenticación/autorización de servicio a
 servicio. Los headers requeridos documentados son `token`, `x-id-acceso` y
-`x-id-consumidor`; `x-id-consumidor` debe ser una identidad confiable inyectada
-por el proxy, no un valor controlado por el body del consumidor. La correlación
-se envía mediante el header contractual `x-id-correlacion` y no sustituye a la
-clave de idempotencia. La documentación de este servicio registra que el
-middleware/runtime actual todavía lee `x-correlation-id`; confirma el mapeo del
-gateway y el header aceptado en el ambiente destino antes de integrar. No
-publiques el alias histórico como contrato nuevo sin aprobación. No pongas
-secretos en código, fixtures, logs ni ejemplos.
+`x-id-consumidor`. Este último debe ser una identidad confiable inyectada por el
+proxy, no un valor controlado por el body del consumidor. La correlación se
+envía mediante el header contractual `x-id-correlacion` y no sustituye a la
+clave de idempotencia. El runtime lee únicamente `x-id-correlacion`; si falta,
+genera y propaga una correlación canónica. Confirma que el gateway propague el
+header canónico en el ambiente destino. No pongas secretos en código, fixtures,
+logs ni ejemplos.
 
 El body no debe contener `idConsumidor`. Los DTOs de coordinación implementados
 son:
@@ -162,7 +161,7 @@ valores canónicos en español. El historial se agrega, no se reescribe.
 
 ### Errores, resiliencia y seguridad
 
-- Respeta el envelope `Portal-Divisas` (`codigo`, `mensaje`, `folio` y campos
+- Respeta el envelope `Portal-Divisas-Configuraciones-[xxxxxxx]` (`codigo`, `mensaje`, `folio` y campos
   opcionales); trata el status HTTP y el código como señales distintas.
 - `400`: payload inválido o enum no soportado; no reintentar sin corregir la
   solicitud.

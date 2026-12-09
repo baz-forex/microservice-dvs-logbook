@@ -3,10 +3,11 @@
 ## Alcance y evidencia
 
 Este documento define los controles para coexistir con Java y operar el
-bounded context `logbook`. Catálogos pertenece a un servicio externo y no es
-parte de este microservicio; no existe aquí una copia funcional ni un cutover
-local de Catálogos. No contiene tokens, credenciales, PII ni el contenido de
-comunicaciones corporativas.
+bounded context `logbook`. Las menciones a Catálogos se refieren exclusivamente
+al servicio externo y al contexto del monolito Java legacy; no describen un
+módulo local, una integración actual de este microservicio ni un cutover local.
+No contiene tokens, credenciales, PII ni el contenido de comunicaciones
+corporativas.
 
 - Java legacy: `http://localhost:8080/ApiPortalDivisas`.
 - Nest Logbook: `http://localhost:5051/portal-divisas/configuraciones/bitacora/v1`.
@@ -24,7 +25,7 @@ comunicaciones corporativas.
 | `POST /api/bitacora` de consulta | Sí, solo lectura | Comparar respuestas sin duplicar escrituras ni cambiar owner |
 | `GET /api/bitacora/:idBitacora` | Sí, solo lectura | Comparar respuestas sin leer colecciones ajenas |
 | `POST /interno/eventos-de-auditoria` | No por defecto | Requiere autorización separada; no se permite dual-write |
-| Servicio externo de Catálogos | No | Fuera del runtime y del shadow de este microservicio |
+| Servicio externo de Catálogos (contexto Java legacy) | No | Fuera del runtime y del shadow de este microservicio |
 
 Toda solicitud elegible debe conservar `x-id-correlacion`/`x-id-solicitud`,
 operación, ruta, status y latencia. Los cuerpos, credenciales, headers
@@ -193,9 +194,9 @@ hasta una aprobación explícita del gate de infraestructura. Si el índice
 canónico no puede crearse o presenta conflictos, se detiene el despliegue y se
 mantiene la versión anterior; no se ejecuta backfill ni dual-write.
 
-Estado actual del cutover de Logbook: **no ejecutado**. Catálogos pertenece a
-un servicio externo y queda fuera de este gate; aquí no hay limpieza ni cutover
-local de Catálogos.
+Estado actual del cutover de Logbook: **no ejecutado**. El servicio externo de
+Catálogos queda fuera de este gate; no se planea aquí limpieza ni cutover local
+de ese servicio.
 
 ## 7.4 Aprobaciones
 
@@ -222,9 +223,8 @@ El cutover de Logbook solo puede iniciar cuando:
 5. no existan consumidores ni referencias activas de Logbook pendientes;
 6. las aprobaciones y la ventana de rollback estén registradas.
 
-Catálogos no forma parte de este microservicio y no tiene cutover local. La
-exclusión de Catálogos aquí no representa el retiro ni un cambio de cutover de
-su servicio propietario.
+El servicio de Catálogos permanece fuera del alcance: su exclusión no representa
+el retiro ni un cambio de cutover de su servicio propietario.
 
 ## 7.5 Operación de coordinación de auditoría
 
