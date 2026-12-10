@@ -240,8 +240,8 @@ degradación silenciosa.
 
 ### 8. Feature gate y despliegue
 
-El controller y OpenAPI podrán describir las rutas como contrato candidato,
-pero su registro efectivo dependerá de una configuración de habilitación y de
+El controller y OpenAPI describirán las rutas como contrato aprobado, pero su
+registro efectivo dependerá de una configuración de habilitación y de
 los gates documentados. El gate comprobará seguridad, definición de índice,
 pruebas de concurrencia con persistencia real, paridad y rollback.
 
