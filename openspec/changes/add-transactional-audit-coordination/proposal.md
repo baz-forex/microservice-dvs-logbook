@@ -16,7 +16,7 @@ superficie legacy.
 - Agregar la capability reutilizable de coordinación transaccional de auditoría
   para SIEX y futuros consumidores, sin implementar una transacción distribuida
   entre bases de datos.
-- Agregar, como contrato TO-BE protegido y deshabilitado hasta cumplir los
+- Agregar, como contrato TO-BE aprobado, protegido y deshabilitado hasta cumplir los
   gates, las rutas:
   `POST /interno/eventos-de-auditoria/preparar`,
   `POST /interno/eventos-de-auditoria/confirmar`,

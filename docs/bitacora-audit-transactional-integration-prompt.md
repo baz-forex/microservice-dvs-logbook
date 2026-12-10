@@ -147,7 +147,7 @@ POST /interno/eventos-de-auditoria/reconciliacion
 GET  /interno/eventos-de-auditoria/{claveIdempotencia}
 ```
 
-Estas rutas son contrato TO-BE y no deben habilitarse hasta completar gates de
+Estas rutas son contrato TO-BE aprobado y no deben habilitarse hasta completar gates de
 seguridad, persistencia, pruebas de idempotencia y aprobación de cutover.
 
 ### Preparar
