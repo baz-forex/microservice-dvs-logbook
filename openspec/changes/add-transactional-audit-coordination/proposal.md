@@ -88,7 +88,7 @@ Se afectarán el controlador y DTOs de `src/modules/logbook/presentation`, los
 casos de uso, puertos y estados de `application`/`domain`, adaptadores de
 MongoDB, DocumentDB y memoria, mappers, configuración de colección e índices,
 guards, métricas y logging. También se actualizarán
-`docs/portal-divisas-configuraciones-v1_0.yaml`,
+`docs/portal-divisas-configuraciones-bitacora-v1_0.yaml`,
 `docs/contract/logbook-inventory.md`, la documentación de seguridad y el
 runbook de operación.
 

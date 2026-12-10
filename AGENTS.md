@@ -191,7 +191,7 @@ La API de coordinación de auditoría (`preparar`, `confirmar`, `cancelar` y
 `reconciliación`) no existe en el servicio Java legacy ni en sus fixtures
 Bruno. Por lo tanto, su ausencia en Java/Bruno no es un bloqueo para actualizar
 el contrato nuevo documentado en
-`docs/portal-divisas-configuraciones-v1_0.yaml`. Para esta API, usar como
+`docs/portal-divisas-configuraciones-bitacora-v1_0.yaml`. Para esta API, usar como
 referencia el OpenSpec aprobado, la implementación Nest y sus pruebas; conservar
 el contrato legacy de las demás operaciones `Portal-Divisas` sin extenderle
 requisitos de paridad que no aplican.
