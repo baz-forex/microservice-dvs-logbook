@@ -1,6 +1,6 @@
 # Matriz de seguridad de Logbook
 
-**Estado:** contrato TO-BE pendiente de habilitación operativa.  
+**Estado:** contrato TO-BE aprobado, pendiente de habilitación operativa.
 **Regla:** esta matriz no selecciona IdP, issuer, audience, JWKS, scopes ni
 roles que no estén demostrados por el mecanismo corporativo aprobado.
 
@@ -28,7 +28,7 @@ premisa aprobada que el proxy elimina cualquier `x-id-consumidor` entrante,
 autentica al consumidor y reinserta el header confiable. Este repositorio no
 configura ni verifica esa conducta.
 
-Las rutas de coordinación son contrato TO-BE y permanecen deshabilitadas hasta
+Las rutas de coordinación son contrato TO-BE aprobado y permanecen deshabilitadas hasta
 cerrar los gates de seguridad, datos, persistencia, pruebas y cutover. Bitácora
 es dueña de `MonitoreoClientes.operacionesAuditoria` y
 `MonitoreoClientes.bitacoraPortalDivisas`; ningún consumidor puede leer o

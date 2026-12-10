@@ -6,8 +6,9 @@ info:
     API para el registro y consulta de eventos de auditoría de Portal-Divisas-Configuraciones-Bitacora.
     Las rutas conservan el casing del contrato legacy de bitácora y utilizan el
     envelope de respuesta corporativo de Portal-Divisas-Configuraciones-Bitacora. Este archivo representa
-    el contrato actual documentado del proyecto; su aprobación como versión
-    normativa final queda sujeta a la reconciliación contra Java, Bruno y las
+    el contrato aprobado del proyecto para la implementación de consumidores.
+    La habilitación operativa de las rutas nuevas continúa sujeta a los gates
+    documentados y a la reconciliación de evidencia contra Java, Bruno y las
     respuestas HTTP sintéticas del microservicio.
 host: dev-api.bancoazteca.com.mx:8080
 basePath: /portal-divisas/configuraciones/bitacora/v1
@@ -17,12 +18,12 @@ produces:
   - application/json
 consumes:
   - application/json
-x-contract-status: candidato-para-aprobacion-en-logbook-inventory-v1_0_0
+x-contract-status: aprobado-para-implementacion-de-consumidores
 x-contract-governance:
   contract-id: Portal-Divisas-Configuraciones-Bitacora
   version: 1.0.0
   normative-document: docs/contract/logbook-inventory.md
-  approval-status: CANDIDATA_PARA_APROBACION
+  approval-status: APROBADA_PARA_IMPLEMENTACION_DE_CONSUMIDORES
   approval-record: docs/contract/logbook-inventory.md#00-registro-de-aprobacion-y-control-de-cambios
   change-policy:
     breaking-or-semantic-change: publish-new-contract-version
@@ -65,7 +66,7 @@ x-coordination-feature-gate:
     - cutover
   index-management-variable: LOGBOOK_COORDINATION_INDEX_MANAGEMENT
 x-security:
-  status: contrato-to-be-pendiente-de-habilitacion-operativa
+  status: contrato-to-be-aprobado-pendiente-de-habilitacion-operativa
   authentication:
     mechanism: paquetes-corporativos-heredados
     required-headers:
