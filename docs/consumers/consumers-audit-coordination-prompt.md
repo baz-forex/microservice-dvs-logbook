@@ -33,7 +33,7 @@ este repositorio consumidor.
    transaccionales, repositorios, manejo de errores, configuración HTTP,
    autenticación, logging, métricas y pruebas.
 2. Lee la versión vigente de
-   `/Users/phinder2024/Devs/BAZ/backend/divisas/microservice-dvs-logbook/docs/portal-divisas-configuraciones-v1_0.yaml` y la guía del servicio
+   `/Users/phinder2024/Devs/BAZ/backend/divisas/microservice-dvs-logbook/docs/portal-divisas-configuraciones-bitacora-v1_0.yaml` y la guía del servicio
    Bitácora: `/Users/phinder2024/Devs/BAZ/backend/divisas/microservice-dvs-logbook/docs/bitacora-audit-technical-functional-spec.md`.
 3. Confirma el contrato **del ambiente destino**: URL base, versión, headers
    corporativos, disponibilidad de la feature y esquema publicado. No inventes

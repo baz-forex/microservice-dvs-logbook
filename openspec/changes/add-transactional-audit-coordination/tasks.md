@@ -41,7 +41,7 @@
 
 ## 5. Contrato, feature gate y despliegue controlado
 
-- [x] 5.1 Actualizar `docs/portal-divisas-configuraciones-v1_0.yaml`, `docs/contract/logbook-inventory.md` y Swagger con las cinco rutas TO-BE, payloads, estados, errores, headers y respuestas; verificar que las rutas legacy no cambien mediante revisión de diff contractual.
+- [x] 5.1 Actualizar `docs/portal-divisas-configuraciones-bitacora-v1_0.yaml`, `docs/contract/logbook-inventory.md` y Swagger con las cinco rutas TO-BE, payloads, estados, errores, headers y respuestas; verificar que las rutas legacy no cambien mediante revisión de diff contractual.
 - [x] 5.2 Implementar el feature gate de coordinación y su configuración segura, dejando las rutas fuera de tráfico productivo hasta completar aprobaciones; verificar que el gate incompleto no habilite endpoints y que el endpoint simple continúe disponible.
 - [x] 5.3 Documentar base `MonitoreoClientes`, ambas colecciones, variables de configuración, ownership, índices, preflight, rollback y decisión sobre índices legacy en `docs/security`, `docs/operations` y la documentación de Logbook; verificar pasos reproducibles sin backfill, dual-write ni modificación histórica.
 - [x] 5.4 Agregar matrices/fixtures sintéticos para preparación, confirmación, cancelación, expiración, timeout, las cinco reconciliaciones, seguridad, persistencia fallida y auditoría obligatoria; verificar que ninguna fixture contenga secretos, headers reales, PII o documentos productivos.
