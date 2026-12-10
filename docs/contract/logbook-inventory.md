@@ -19,7 +19,7 @@ ni escrituras de migración.
 - `../coleccion-bruno-apd/LEGACY/BITACORA/`
 - `../coleccion-bruno-apd/BITÁCORA/RECONCILIACIONES/` (carpeta creada; los
   requests de los nuevos endpoints quedan pendientes de habilitación)
-- `docs/portal-divisas-configuraciones-v1_0.yaml` (contrato del proyecto,
+- `docs/portal-divisas-configuraciones-bitacora-v1_0.yaml` (contrato del proyecto,
   Swagger/OpenAPI 2.0, `info.version: 1.0.0`)
 - `docs/bitacora-audit-technical-functional-spec.md` (especificación funcional
   y técnica para la integración reutilizable)
@@ -55,7 +55,7 @@ normativa aprobada es:
 | Identificador                    | `Portal-Divisas-Configuraciones-Bitacora`                             |
 | Versión                          | `1.0.0`                                                               |
 | Documento normativo              | `docs/contract/logbook-inventory.md`                                  |
-| Especificación de máquina        | `docs/portal-divisas-configuraciones-v1_0.yaml` (Swagger/OpenAPI 2.0) |
+| Especificación de máquina        | `docs/portal-divisas-configuraciones-bitacora-v1_0.yaml` (Swagger/OpenAPI 2.0) |
 | Especificación técnica funcional | `docs/bitacora-audit-technical-functional-spec.md`                    |
 | Estado                           | `APROBADA PARA IMPLEMENTACIÓN DE CONSUMIDORES`                        |
 | Aprobador funcional/técnico      | Solicitante de la actualización; identidad omitida por privacidad      |
@@ -104,7 +104,7 @@ rollback.
 | ---------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Owner técnico de Bitácora                | Monitoreo de operaciones, Área del Corporativo                             | Declarado por el solicitante                                                                                                                                                                                   | La responsabilidad técnica y las decisiones de ownership deben coordinarse con esta área.                                                       |
 | Representantes de consumidores iniciales | Correo corporativo oficial con la designación de cada área o funcionalidad | Fuente declarada; nombres no replicados en el repositorio                                                                                                                                                      | El correo corporativo es la fuente de los representantes. Este repositorio no copia nombres, direcciones ni otra PII.                           |
-| Fuente oficial normativa del contrato    | Este inventario aprobado y OpenAPI v2.0 de Bitácora                       | La versión `1.0.0` queda aprobada para implementar consumidores. El YAML `docs/portal-divisas-configuraciones-v1_0.yaml` es la especificación de máquina y debe mantenerse alineada con este inventario y el runtime. | Este inventario registra la aprobación y clasifica las diferencias observadas; el YAML no sustituye las decisiones de compatibilidad legacy ni los gates de habilitación productiva. |
+| Fuente oficial normativa del contrato    | Este inventario aprobado y OpenAPI v2.0 de Bitácora                       | La versión `1.0.0` queda aprobada para implementar consumidores. El YAML `docs/portal-divisas-configuraciones-bitacora-v1_0.yaml` es la especificación de máquina y debe mantenerse alineada con este inventario y el runtime. | Este inventario registra la aprobación y clasifica las diferencias observadas; el YAML no sustituye las decisiones de compatibilidad legacy ni los gates de habilitación productiva. |
 
 El owner técnico es responsable de coordinar la reconciliación del contrato y
 de aprobar, junto con las áreas correspondientes, los cambios que afecten a
@@ -112,7 +112,7 @@ consumidores. La designación de representantes se conserva en el canal
 corporativo indicado; no se inventan ni se duplican identidades en el código,
 la documentación pública, fixtures o logs.
 
-El archivo `docs/portal-divisas-configuraciones-v1_0.yaml` es la especificación
+El archivo `docs/portal-divisas-configuraciones-bitacora-v1_0.yaml` es la especificación
 de máquina del contrato aprobado. La aprobación permite implementar
 consumidores de la API nueva de coordinación; no declara que esas rutas estén
 habilitadas en producción ni autoriza cutover. Las diferencias puntuales entre
@@ -346,7 +346,7 @@ El catálogo operativo aprobado para errores y reintentos está en la sección
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Java mapping                                    | `GET /api/bitacora/{idBitacora}` y `POST /api/bitacora`.                                                                                                                                                  | No hay endpoint de registro HTTP.                                                                                    |
 | OpenAPI legacy de referencia                    | Declara `200/400/401/403/404/500` para ambas consultas y seguridad `Bearer`.                                                                                                                              | No fija completamente campos requeridos ni el shape concreto de `resultado`.                                         |
-| `docs/portal-divisas-configuraciones-v1_0.yaml` | Declara Swagger/OpenAPI 2.0, base path `/portal-divisas/configuraciones/bitacora/v1`, headers `token`, `x-id-acceso`, `x-id-consumidor` y `x-id-correlacion`; contiene schemas para las rutas legacy y nuevas. | `info.version` es `1.0.0`. El YAML conserva metadatos de estado candidato y declara `descripcionAccion` en el DTO simple, mientras el runtime exige `descripcion`; esta divergencia debe resolverse antes de generación automática de clientes. La aprobación para implementar consumidores queda registrada en este inventario. |
+| `docs/portal-divisas-configuraciones-bitacora-v1_0.yaml` | Declara Swagger/OpenAPI 2.0, base path `/portal-divisas/configuraciones/bitacora/v1`, headers `token`, `x-id-acceso`, `x-id-consumidor` y `x-id-correlacion`; contiene schemas para las rutas legacy y nuevas. | `info.version` es `1.0.0`. El YAML conserva metadatos de estado candidato y declara `descripcionAccion` en el DTO simple, mientras el runtime exige `descripcion`; esta divergencia debe resolverse antes de generación automática de clientes. La aprobación para implementar consumidores queda registrada en este inventario. |
 | Bruno                                           | `LEGACY/BITACORA/004-getBitacoraPorId.yml` y `005-getBitacoraPorFecha.yml`; usa `Authorization: Bearer {{jwt}}` como variable.                                                                            | La consulta por fecha envía `{}`, lo que contradice el uso de `isEmpty()` sin null-check en DAO.                     |
 | Consumidores internos                           | Invocan métodos Java directamente.                                                                                                                                                                        | No existe contrato HTTP legacy para reemplazar esas llamadas.                                                        |
 
