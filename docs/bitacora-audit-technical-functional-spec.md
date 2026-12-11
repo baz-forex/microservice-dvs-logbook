@@ -7,9 +7,9 @@
 **Primer consumidor de referencia:** `microservice-dvs-siex`  
 **Alcance:** contrato reutilizable para microservicios consumidores de
 Bitácora  
-**Estado:** especificación técnica funcional alineada al contrato aprobado
-`Portal-Divisas-Configuraciones-Bitacora` v1.0.0; el registro de aprobación
-normativa se conserva en `docs/contract/logbook-inventory.md`.
+**Estado:** especificación técnica funcional y estrategia **APROBADAS** para el
+contrato `Portal-Divisas-Configuraciones-Bitacora` v1.1.0; aprobación registrada
+el 10/12/2026 en `docs/contract/logbook-inventory.md`.
 
 **Regla de versionado:** cualquier cambio posterior a la aprobación del
 contrato debe publicar una nueva versión o una decisión de compatibilidad
@@ -59,7 +59,7 @@ identidad, correlación, tokens y documentos de ejemplo son sintéticos.
 | Elemento solicitado                                 | Evidencia vigente                                                                                                                                                                                                                                                            | Resultado del levantamiento                                                                                                                                                                                                                                                                                                                  |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Controllers y DTOs actuales de Bitácora             | NestJS: `src/modules/logbook/presentation/logbook.controller.ts`, `audit-event.dto.ts`, `audit-query.dto.ts` y `audit-response.mapper.ts`. Java legacy: `BitacoraController.java`, `BitacoraRequest` y `BitacoraServiceImpl` en el repositorio hermano `api-portal-divisas`. | NestJS expone `POST /interno/eventos-de-auditoria`, `POST /api/bitacora` y `GET /api/bitacora/:idBitacora`. Java legacy sólo expone las dos consultas HTTP; el registro se invoca internamente.                                                                                                                                              |
-| OpenAPI/Swagger                                     | `docs/portal-divisas-configuraciones-bitacora-v1_0.yaml`.                                                                                                                                                                                                                             | Swagger/OpenAPI 2.0, `info.version: 1.0.0`, base path `/portal-divisas/configuraciones/bitacora/v1`. Es el contrato aprobado del proyecto para implementar consumidores; la habilitación operativa de las rutas nuevas permanece sujeta a los gates documentados.                                                                                                                                   |
+| OpenAPI/Swagger                                     | `docs/portal-divisas-configuraciones-bitacora-v1_0.yaml`.                                                                                                                                                                                                                             | Swagger/OpenAPI 2.0, `info.version: 1.1.0`, base path `/portal-divisas/configuraciones/bitacora/v1`. Es el contrato breaking aprobado; la habilitación operativa de las rutas nuevas permanece sujeta a los gates documentados.                                                                                                                                   |
 | Clientes Java                                       | Invocaciones estáticas a `BitacoraServiceImpl.registrar(...)` y `registrarCambioEstatus(...)` en 23 archivos productivos del monolito, agrupados en los contextos legacy `Catalogos`, `Core`, `Digital`, `SIEX`, `TEF` y `Usuarios`.                                         | No existe un cliente HTTP Java para registrar eventos ni un endpoint legacy de escritura que los consumidores deban invocar. Estas referencias describen llamadas internas al servicio del monolito; no representan módulos locales ni integraciones HTTP actuales de este microservicio. Los consumidores conservan ownership de sus datos. |
 | Colecciones y documentos existentes                 | La persistencia histórica declarada es `MonitoreoClientes.bitacoraPortalDivisas`.                                                                                                                                                                                            | No hay documentos producidos por los nuevos endpoints HTTP en Legacy Java porque el registro ocurría mediante servicio interno. Cualquier documento histórico existente en la colección no se toma como respuesta de endpoint ni como fixture de paridad; no se modifica ni se copia.                                                        |
 | Colección Bruno                                     | `../coleccion-bruno-apd/LEGACY/BITACORA/004-getBitacoraPorId.yml` y `005-getBitacoraPorFecha.yml`.                                                                                                                                                                           | La carpeta `../coleccion-bruno-apd/BITÁCORA/RECONCILIACIONES/` ya existe, pero al levantar este contrato sólo contiene `folder.yml`; los requests de los nuevos endpoints aún están pendientes de habilitación.                                                                                                                              |
@@ -130,8 +130,7 @@ otros datos de identidad.
 | Header del consumidor        | `x-id-consumidor`        | Header HTTP requerido del contrato nuevo. No se recibe `idConsumidor` dentro del payload.                  |
 | Identificador del consumidor | `idConsumidor`           | Campo canónico de persistencia y coordinación; su valor se obtiene del header `x-id-consumidor`.           |
 | Correlación                  | `idCorrelacion`          | Campo contractual para correlación de consumidor, Bitácora y coordinación.                                 |
-| Identificador de solicitud   | `x-id-solicitud`         | Header HTTP opcional para diagnóstico de una solicitud específica.                                         |
-| Identificador de traza       | `x-id-traza`             | Header HTTP opcional para diagnóstico de una traza distribuida.                                            |
+| Correlación HTTP             | `x-id-correlacion`       | Único header de correlación; es opcional en entrada y se genera cuando falta.                              |
 | Descripción                  | `descripcionAccion`      | Campo contractual de la acción auditada, tanto en coordinación como en el evento histórico nuevo.          |
 | Identificador de operación   | `idOperacion`            | Identifica la operación de coordinación en el consumidor; no sustituye a la clave de idempotencia.         |
 | Clave de idempotencia        | `claveIdempotencia`      | Identifica de forma idempotente la operación dentro de `idConsumidor`; participa en la unicidad compuesta. |
@@ -300,8 +299,9 @@ La colección histórica `MonitoreoClientes.bitacoraPortalDivisas` debe conserva
 la misma frontera de unicidad para el evento final, usando el nombre canónico
 `idConsumidor`; si el almacenamiento legacy usa `consumerId`, el adaptador
 debe mapearlo explícitamente y no crear una segunda semántica de identidad.
-La creación o modificación de índices requiere aprobación de datos y no forma
-parte de un assessment sin autorización.
+La estrategia de creación y modificación de índices está aprobada el
+10/12/2026. La ejecución efectiva requiere autorización del gate de
+infraestructura y no forma parte de un assessment sin autorización.
 
 La inserción de la operación y la creación del evento histórico deben ser
 atómicas respecto de su propia colección y protegidas por el índice único. No
@@ -720,8 +720,9 @@ previa para ocultar un timeout, un error o una inconsistencia.
 
 ### 6.3 Índices propuestos
 
-Los índices nuevos requieren aprobación del owner de datos y no deben crearse
-durante un assessment sin autorización explícita:
+La estrategia de índices está **APROBADA** el 10/12/2026. Su creación efectiva
+requiere completar el gate de infraestructura y no debe ejecutarse durante un
+assessment sin autorización explícita:
 
 | Colección               | Índice                                            | Propósito                                                                                              |
 | ----------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -1248,9 +1249,10 @@ idempotencia y errores públicos antes de habilitarse.
 
 ## 11. Timeout y expiración
 
-La siguiente política queda propuesta para aprobación funcional, de operación y
-del owner de Bitácora. Los límites son presupuestos de la operación del
-consumidor; no cambian el contrato legacy de las consultas de Bitácora.
+La siguiente política queda **APROBADA** el 10/12/2026 para la estrategia
+funcional y de operación del owner de Bitácora. Los límites son presupuestos de
+la operación del consumidor; no cambian el contrato legacy de las consultas de
+Bitácora. La validación en el ambiente objetivo permanece como gate operativo.
 
 | Parámetro                        |  Valor |
 | -------------------------------- | -----: |
@@ -1441,7 +1443,7 @@ mensajes de excepción ni respuestas:
   necesarios para el evento aprobado.
 
 Sólo se permiten metadatos correlacionables y de operación derivados de
-`x-id-traza`, `x-id-solicitud` e `idCorrelacion` cuando no revelen PII,
+`idCorrelacion` cuando no revelen PII,
 ruta/operación normalizada,
 status, resultado de redacción, latencia, tamaño y códigos internos no
 sensibles. Los identificadores de consumidor deben permanecer fuera de logs
@@ -1515,20 +1517,11 @@ No deben registrarse:
 - PII innecesaria;
 - datos completos de negocio cuando no sean indispensables.
 
-Métricas genéricas mínimas:
+El runtime no mantiene acumuladores operativos locales. El monitoreo
+permitido es el mecanismo corporativo configurado; sus logs sólo conservan:
 
-```text
-auditoria_consumidor_pendiente_total
-auditoria_consumidor_requiere_reconciliacion_total
-auditoria_consumidor_inconsistente_total
-auditoria_consumidor_expirada_total
-auditoria_consumidor_timeout_total
-auditoria_consumidor_antiguedad_maxima_segundos
-```
-
-Las métricas deben incluir dimensiones controladas como `servicio`,
-`idModulo`, `accion` y `estado`, sin usar identificadores de usuario,
-restricciones o cuerpos como etiquetas.
+`idCorrelacion`, operación, status, latencia y resultado de redacción, sin
+identificadores de usuario, restricciones o cuerpos como etiquetas.
 
 Las alertas deben escalar mediante el sistema corporativo de incidentes. El
 correo será respaldo, no el único mecanismo.

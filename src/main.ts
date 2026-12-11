@@ -23,6 +23,7 @@ export async function createApplication(options: AppModuleOptions = {}) {
     options.securityOverrides?.length ? createAppModule(options) : AppModule,
     {
       rawBody: true,
+      bufferLogs: true,
     },
   );
   app.useLogger(new RedactingLogger(app.get(WINSTON_MODULE_NEST_PROVIDER)));

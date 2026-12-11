@@ -1,12 +1,9 @@
 import './bootstrap-env';
 import { DynamicModule, Module, Provider } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_INTERCEPTOR } from '@nestjs/core';
 import { WinstonModule } from 'nest-winston';
 import { LogbookModule } from './modules/logbook/logbook.module';
 import { CommonModule } from './modules/common';
-import { MetricsInterceptor } from './common/metrics.interceptor';
-import { MetricsSink } from './common/metrics';
 import {
   AllExceptionsFilterProvider,
   ResponseInterceptorProvider,
@@ -41,9 +38,7 @@ const config = loadConfig();
   providers: [
     AllExceptionsFilterProvider,
     ResponseInterceptorProvider,
-    SerializerInterceptorProvider,
-    MetricsSink,
-    { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor }
+    SerializerInterceptorProvider
   ]
 })
 export class AppModule {}
@@ -72,9 +67,7 @@ export function createAppModule(options: AppModuleOptions = {}): DynamicModule {
     providers: [
       AllExceptionsFilterProvider,
       ResponseInterceptorProvider,
-      SerializerInterceptorProvider,
-      MetricsSink,
-      { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor }
+      SerializerInterceptorProvider
     ]
   };
 }

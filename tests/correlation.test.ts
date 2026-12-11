@@ -8,11 +8,15 @@ function responseDouble() {
 }
 
 describe('canonical correlation boundary', () => {
-  it('uses the canonical correlation header and propagates request id', () => {
+  it('uses only the canonical correlation header', () => {
     const request = {
       header: (name: string) => name === 'x-id-correlacion' ? 'synthetic-correlation' : undefined,
       get: (name: string) => name === 'x-id-correlacion' ? 'synthetic-correlation' : undefined,
-      headers: { 'x-id-correlacion': 'synthetic-correlation' } as Record<string, string>
+      headers: {
+        'x-id-correlacion': 'synthetic-correlation',
+        'x-id-solicitud': 'legacy-request',
+        'x-id-traza': 'legacy-trace'
+      } as Record<string, string>
     } as unknown as Request;
     const response = responseDouble();
     const next = vi.fn();
@@ -20,11 +24,11 @@ describe('canonical correlation boundary', () => {
     correlationMiddleware(request, response, next);
 
     expect(request.headers['x-id-correlacion']).toBe('synthetic-correlation');
-    expect(request.headers['x-id-solicitud']).toBe('synthetic-correlation');
-    expect(request.headers['x-id-traza']).toBe('synthetic-correlation');
+    expect(request.headers['x-id-solicitud']).toBeUndefined();
+    expect(request.headers['x-id-traza']).toBeUndefined();
     expect(response.setHeader).toHaveBeenCalledWith('x-id-correlacion', 'synthetic-correlation');
-    expect(response.setHeader).toHaveBeenCalledWith('x-id-solicitud', 'synthetic-correlation');
-    expect(response.setHeader).toHaveBeenCalledWith('x-id-traza', 'synthetic-correlation');
+    expect(response.setHeader).not.toHaveBeenCalledWith('x-id-solicitud', expect.anything());
+    expect(response.setHeader).not.toHaveBeenCalledWith('x-id-traza', expect.anything());
     expect(response.setHeader).not.toHaveBeenCalledWith('x-correlation-id', expect.anything());
     expect(next).toHaveBeenCalled();
   });
