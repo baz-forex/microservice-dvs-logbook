@@ -179,11 +179,11 @@ otros bounded contexts sin owner, contrato y ACL aprobados.
 | `ProxyAuthGuard`              | Protege las operaciones de `LogbookController`     |
 | `AuditConsumerGuard`          | Autoriza el consumidor en las operaciones de Bitácora |
 | Cifrado corporativo          | Es independiente de autenticación/autorización    |
-| Correlation/request ID       | Diagnóstico y trazabilidad                        |
+| `x-id-correlacion`           | Correlación y trazabilidad                         |
 
 No registres valores de tokens ni headers. Redacta credenciales y PII en logs,
-métricas, trazas y fixtures. Conserva únicamente metadatos correlacionables
-como `traceId`, `requestId`, operación, estado y latencia.
+métricas, trazas y fixtures. Conserva únicamente `idCorrelacion`, operación,
+estado y latencia; no hay gateway local ni métricas operativas en memoria.
 
 ### Contrato nuevo de coordinación de auditoría
 
@@ -252,7 +252,7 @@ Para cada cambio registra:
 - riesgos y gaps;
 - aprobaciones pendientes;
 - criterios de rollback;
-- telemetría correlacionable (`traceId`/`requestId`), métricas y logs estructurados.
+- telemetría correlacionable mediante `idCorrelacion` y logs estructurados.
 
 Comandos útiles:
 

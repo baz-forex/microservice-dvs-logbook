@@ -201,7 +201,7 @@ MongoDB, DocumentDB ni servicios externos.
 | Área | Configuración o comportamiento |
 | ---- | ------------------------------ |
 | Registro HTTP | Las solicitudes se registran con el formato corporativo de `@gs/logger` y `express-winston`. |
-| Correlación | El middleware conserva o genera un identificador y lo propaga en `x-id-correlacion` y `x-id-solicitud`. |
+| Correlación | El middleware acepta `x-id-correlacion`, lo genera cuando falta y sólo lo propaga como `x-id-correlacion`. |
 | Envelope de respuesta | El identificador se incluye como `folio` cuando corresponde. |
 | Redacción | Headers, cuerpos y respuestas pasan por un filtro de redacción. |
 | Datos excluidos | No se registran valores de `token`, `x-id-acceso`, `x-id-consumidor`, `idConsumidor`, credenciales, llaves, PII ni otros campos sensibles. |
@@ -209,6 +209,7 @@ MongoDB, DocumentDB ni servicios externos.
 El transporte canónico de Bitácora usa únicamente `x-id-consumidor` y
 `x-id-correlacion`. Los nombres legacy sólo se conservan como evidencia
 histórica: no hay fallback, alias, dual-write ni backfill.
+Este microservicio recibe solicitudes directas y no implementa un gateway local.
 
 ### Monitoreo corporativo
 
@@ -286,8 +287,8 @@ el identificador del evento registrado.
 Las cinco rutas de coordinación están documentadas, pero permanecen
 deshabilitadas hasta cerrar los gates de seguridad, persistencia, concurrencia,
 datos, rollback y cutover. Todas requieren `token`, `x-id-acceso`,
-`x-id-consumidor` y, opcionalmente, `x-id-correlacion`, `x-id-solicitud` y
-`x-id-traza`.
+`x-id-consumidor` y aceptan opcionalmente `x-id-correlacion`; si falta, el
+servicio lo genera.
 
 La coordinación se persiste en
 `MonitoreoClientes.operacionesAuditoria`; el evento histórico final continúa en
@@ -330,7 +331,7 @@ El despliegue debe realizarse por versión y routing:
    aprobados en `LOGBOOK_ALLOWED_CONSUMERS`;
 2. desplegar la versión nueva sin modificar datos ni configuración del proxy;
 3. dirigir tráfico de forma gradual y validar operaciones permitidas, rechazos
-   `401/403`, latencia y errores mediante `x-id-traza`/`x-id-solicitud`, sin registrar
+    `401/403`, latencia y errores mediante `x-id-correlacion`, sin registrar
    identidades;
 4. completar el routing cuando los consumidores previstos usen el contrato.
 

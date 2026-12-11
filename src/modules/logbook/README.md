@@ -82,10 +82,10 @@ require deleting data.
 
 `idConsumidor` is obtained only from the authorized principal. It authorizes the
 request and scopes idempotency; it never replaces `idUsuario` and is not
-returned. The transport headers are `x-id-consumidor`, `x-id-correlacion`,
-`x-id-solicitud` and `x-id-traza`; `consumerId`, `x-correlation-id`,
+returned. The transport headers are `x-id-consumidor` and `x-id-correlacion`;
+`x-id-correlacion` is generated when absent. `consumerId`, `x-correlation-id`,
 `x-request-id` and `x-trace-id` are historical evidence, not aliases. There is
-no fallback, dual-write or backfill. `idCorrelacion` is obtained from the request
+no gateway, fallback, dual-write or backfill. `idCorrelacion` is obtained from the request
 context, so a body value is rejected. Persistence generates `_id`; a successful response is `201` with
 the generated hexadecimal `id`, inside an envelope with `mensaje`, `folio` and
 `resultado`, without `codigo`. Reusing `claveIdempotencia` for the same
