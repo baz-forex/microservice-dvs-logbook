@@ -42,9 +42,7 @@ async function main(): Promise<void> {
     'content-type': 'application/json',
     'user-agent': process.env.PARITY_USER_AGENT || 'logbook-parity-verification/1.0',
     'x-id-consumidor': idConsumidor,
-    'x-id-correlacion': idCorrelacion,
-    'x-id-solicitud': idCorrelacion,
-    'x-id-traza': idCorrelacion
+    'x-id-correlacion': idCorrelacion
   };
   const nestHeaders = createAuthHeaders(
     baseHeaders,
@@ -151,7 +149,6 @@ async function request(
     body: responseBody,
     latencyMs: Number((performance.now() - started).toFixed(2)),
     correlationPresent: response.headers.has('x-id-correlacion')
-      || response.headers.has('x-id-solicitud')
   };
 }
 

@@ -9,7 +9,9 @@ datos, dominio ni nombre de consumidor.
 ## Prompt
 
 Actúa como ingeniero senior y analiza este microservicio para integrar sus
-operaciones de escritura con el servicio `microservice-dvs-logbook`, usando la
+
+Con estas investigaciones y definiciones actúa como ingeniero senior para integrar
+sus operaciones de escritura con el servicio `microservice-dvs-logbook`, usando la
 capacidad de **Coordinación de auditoría**. Implementa la integración siguiendo
 la arquitectura, convenciones, seguridad, pruebas y contratos existentes de
 este repositorio consumidor.
@@ -65,8 +67,8 @@ servicio. Los headers requeridos documentados son `token`, `x-id-acceso` y
 proxy, no un valor controlado por el body del consumidor. La correlación se
 envía mediante el header contractual `x-id-correlacion` y no sustituye a la
 clave de idempotencia. El runtime lee únicamente `x-id-correlacion`; si falta,
-genera y propaga una correlación canónica. Confirma que el gateway propague el
-header canónico en el ambiente destino. No pongas secretos en código, fixtures,
+genera y propaga una correlación canónica. Este microservicio recibe solicitudes
+directas y no implementa un gateway local. No pongas secretos en código, fixtures,
 logs ni ejemplos.
 
 El body no debe contener `idConsumidor`. Los DTOs de coordinación implementados

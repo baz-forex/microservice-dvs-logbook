@@ -146,12 +146,17 @@ describe('Logbook HTTP smoke', () => {
         .expect(201)
     );
     expect(authorizedOutput).not.toContain(idConsumidor);
+    expect(authorizedOutput).not.toContain('synthetic-token');
+    expect(authorizedOutput).not.toContain('synthetic-access');
+    expect(authorizedOutput).not.toContain('synthetic-key-1');
+    expect(authorizedOutput).not.toContain('Cambio sintético');
     expect(created.body).toMatchObject({
       resultado: { id: expect.stringMatching(/^[0-9a-f]{24}$/iu) }
     });
     expect(created.body).not.toHaveProperty('codigo');
     expect(created.headers['x-id-correlacion']).toBe('synthetic-correlation-1');
-    expect(created.headers['x-id-solicitud']).toBe('synthetic-correlation-1');
+    expect(created.headers['x-id-solicitud']).toBeUndefined();
+    expect(created.headers['x-id-traza']).toBeUndefined();
     expect(created.headers['x-correlation-id']).toBeUndefined();
     const createdId = created.body.resultado.id;
 
@@ -162,6 +167,9 @@ describe('Logbook HTTP smoke', () => {
       .set('x-id-consumidor', idConsumidor)
       .send({ idModulo: 'TEF/DIVISAS' })
       .expect(200);
+    expect(listed.headers['x-id-correlacion']).toEqual(expect.any(String));
+    expect(listed.headers['x-id-solicitud']).toBeUndefined();
+    expect(listed.headers['x-id-traza']).toBeUndefined();
     expect(listed.body).toMatchObject({
       resultado: [
         {
@@ -329,11 +337,15 @@ describe('Logbook HTTP smoke', () => {
       .set('x-id-acceso', 'synthetic-access')
       .set('x-id-consumidor', idConsumidor)
       .set('x-correlation-id', 'synthetic-legacy-correlation')
+      .set('x-id-solicitud', 'synthetic-legacy-request')
+      .set('x-id-traza', 'synthetic-legacy-trace')
       .send({ idModulo: 'TEF/DIVISAS' })
       .expect(200);
     expect(legacyCorrelation.headers['x-id-correlacion']).toEqual(expect.any(String));
     expect(legacyCorrelation.headers['x-id-correlacion']).not.toBe('synthetic-legacy-correlation');
     expect(legacyCorrelation.headers['x-correlation-id']).toBeUndefined();
+    expect(legacyCorrelation.headers['x-id-solicitud']).toBeUndefined();
+    expect(legacyCorrelation.headers['x-id-traza']).toBeUndefined();
 
     await request(app.getHttpServer())
       .post(endpoint)

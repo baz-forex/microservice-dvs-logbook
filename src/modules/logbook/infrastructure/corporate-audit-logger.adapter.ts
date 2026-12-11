@@ -1,5 +1,6 @@
 import type { LoggerService } from '@nestjs/common';
 import type { AuditLoggerPort } from '../application/ports';
+import { sanitizeOperationalMetadata } from '../../../common/log-sanitizer';
 
 export class CorporateAuditLoggerAdapter implements AuditLoggerPort {
   constructor(private readonly logger: LoggerService) {}
@@ -14,5 +15,9 @@ export class CorporateAuditLoggerAdapter implements AuditLoggerPort {
 }
 
 function serializeLog(event: string, metadata: Readonly<Record<string, unknown>>): string {
-  return JSON.stringify({ component: 'logbook', event, ...metadata });
+  return JSON.stringify({
+    component: 'logbook',
+    event: event.slice(0, 128),
+    ...sanitizeOperationalMetadata(metadata)
+  });
 }
