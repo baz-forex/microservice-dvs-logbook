@@ -268,9 +268,10 @@ legacy; no eliminará, reescribirá ni transformará documentos de
 - **[Risk]** Cambiar el controller puede romper paridad legacy. →
   **Mitigation:** separar DTOs/casos de uso coordinados, ejecutar contrato
   Java/Bruno de las tres rutas existentes y mantener pruebas de regresión.
-- **[Risk]** Habilitar la ruta antes de aprobar el índice puede crear
+- **[Risk]** Habilitar la ruta antes de provisionar el índice puede crear
   duplicados. → **Mitigation:** feature gate, preflight de datos/índices y
-  aprobación explícita del owner antes de cualquier cambio productivo.
+  autorización explícita del gate de infraestructura antes de cualquier cambio
+  productivo.
 
 ## Migration Plan
 
@@ -282,8 +283,9 @@ legacy; no eliminará, reescribirá ni transformará documentos de
    con MongoDB/DocumentDB temporal, índice único real y limpieza garantizada.
 4. Ejecutar búsqueda de secretos/PII, `pnpm lint`, `pnpm architecture`,
    `pnpm test`, pruebas contractuales/paridad disponibles y validación OpenSpec.
-5. Obtener aprobaciones de owner de datos, seguridad, consumidores, operación y
-   cutover; ejecutar preflight sin modificar documentos históricos.
+5. Registrar la aprobación explícita del 10/12/2026 y ejecutar el preflight de
+   owner de datos, seguridad, consumidores, operación y cutover sin modificar
+   documentos históricos.
 6. Crear el índice aprobado en el entorno objetivo mediante un paso de
    infraestructura separado y validar unicidad antes de habilitar el gate.
 7. Habilitar gradualmente las rutas para consumidores autorizados, observar

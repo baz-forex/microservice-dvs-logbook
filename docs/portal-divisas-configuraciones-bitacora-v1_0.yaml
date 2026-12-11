@@ -1,6 +1,6 @@
 swagger: "2.0"
 info:
-  version: "1.0.0"
+  version: "1.1.0"
   title: API de Bitácora Portal-Divisas-Configuraciones-Bitacora
   description: |-
     API para el registro y consulta de eventos de auditoría de Portal-Divisas-Configuraciones-Bitacora.
@@ -18,28 +18,38 @@ produces:
   - application/json
 consumes:
   - application/json
-x-contract-status: aprobado-para-implementacion-de-consumidores
+x-strategy-status: APROBADA
+x-strategy-approval-date: 2026-12-10
+x-strategy-scope:
+  - contract
+  - security
+  - timeout-retry-expiration
+  - contract-testing
+  - reconciliation
+  - operations
+  - rollback
+x-operational-status: PENDIENTE_DE_GATES
+x-contract-status: APROBADA
 x-contract-governance:
   contract-id: Portal-Divisas-Configuraciones-Bitacora
-  version: 1.0.0
+  version: 1.1.0
   normative-document: docs/contract/logbook-inventory.md
-  approval-status: APROBADA_PARA_IMPLEMENTACION_DE_CONSUMIDORES
+  approval-status: APROBADA
   approval-record: docs/contract/logbook-inventory.md#00-registro-de-aprobacion-y-control-de-cambios
   change-policy:
     breaking-or-semantic-change: publish-new-contract-version
     additive-change: require-approved-compatibility-decision
     silent-change: forbidden
   deployment-authority:
-    contract-approval-does-not-authorize: [cutover, dual-write, backfill, catalog-removal]
+    contract-approval-does-not-authorize:
+      [cutover, dual-write, backfill, catalog-removal]
 x-canonical-names:
-  approval: owner-bitacora-aprobacion-explicita-en-correo-corporativo
+  approval: solicitante-aprobacion-explicita-2026-12-10
   consumer-header: x-id-consumidor
   consumer-field: idConsumidor
   consumer-field-location: persistencia-y-coordinacion-no-payload
   correlation-field: idCorrelacion
   correlation-header: x-id-correlacion
-  request-header: x-id-solicitud
-  trace-header: x-id-traza
   description-field: descripcionAccion
   operation-identifier: idOperacion
   idempotency-key: claveIdempotencia
@@ -66,13 +76,23 @@ x-coordination-feature-gate:
     - cutover
   index-management-variable: LOGBOOK_COORDINATION_INDEX_MANAGEMENT
 x-security:
-  status: contrato-to-be-aprobado-pendiente-de-habilitacion-operativa
+  status: APROBADA
+  approval-date: 2026-12-10
+  operational-enablement: pendiente-de-gates-operativos
+  supported-headers:
+    - token
+    - x-id-acceso
+    - x-id-consumidor
+    - x-id-correlacion
+  diagnostic-headers: removed-from-active-contract
   authentication:
     mechanism: paquetes-corporativos-heredados
     required-headers:
       - token
       - x-id-acceso
       - x-id-consumidor
+    optional-headers:
+      - x-id-correlacion
     order:
       - autenticar-token
       - validar-x-id-acceso
@@ -114,8 +134,6 @@ x-security:
     - documentos-bson-json-completos
     - pii-no-necesaria
   allowed-observability:
-    - x-id-traza
-    - x-id-solicitud
     - idCorrelacion
     - operacion-normalizada
     - status
@@ -131,7 +149,7 @@ x-error-catalog:
       - info
       - detalles
       - resultado
-    public-code-format: '{status}.Portal-Divisas-Configuraciones-Bitacora.{status}'
+    public-code-format: "{status}.Portal-Divisas-Configuraciones-Bitacora.{status}"
     public-code-does-not-expose-infrastructure: true
   rules:
     retry-uses-same-idempotency-key: true
@@ -279,7 +297,9 @@ x-contract-evidence:
     legacy: ../coleccion-bruno-apd/LEGACY/BITACORA/
     reconciliations: ../coleccion-bruno-apd/BITÁCORA/RECONCILIACIONES/
 x-timeout-retry-expiration-policy:
-  status: propuesta-para-aprobacion
+  status: APROBADA
+  approval-date: 2026-12-10
+  operational-enablement: pendiente-de-validacion-en-ambiente-objetivo
   connection-timeout-ms: 500
   remote-call-timeout-ms: 2000
   complete-operation-budget-ms:
@@ -331,8 +351,6 @@ x-timeout-retry-expiration-policy:
     required-audit-without-conclusive-confirmation: no-business-success
   observability:
     allowed-fields:
-      - x-id-traza
-      - x-id-solicitud
       - idCorrelacion
       - operation
       - status
@@ -341,7 +359,9 @@ x-timeout-retry-expiration-policy:
       - reconciliation-state
     secrets-and-pii: forbidden
 x-contract-test-strategy:
-  status: estrategia-para-aprobacion
+  status: APROBADA
+  approval-date: 2026-12-10
+  operational-enablement: pendiente-de-evidencia-de-gates
   test-data:
     synthetic-only: true
     production-data: forbidden
@@ -429,7 +449,9 @@ x-contract-test-strategy:
     - no-production-collection-access
   dual-write-or-backfill-authorized-by-test-pass: false
 x-reconciliation:
-  status: propuesta-para-aprobacion
+  status: APROBADA
+  approval-date: 2026-12-10
+  operational-enablement: pendiente-de-habilitacion-operativa
   owner: consumer-for-business-result-and-logbook-for-central-state
   correlation-key:
     - idConsumidor
@@ -499,7 +521,7 @@ x-reconciliation:
   reconciliation-endpoint-decision: included-in-v1
   bruno-folder-status: carpeta-creada-sin-requests-de-reconciliacion
 x-state-machine:
-  contract-version: 1.0
+  contract-version: 1.1.0
   compatibility:
     technical-field: estadoAuditoria
     functional-field: estadoCambio
@@ -815,44 +837,42 @@ paths:
          La correlación contractual usa x-id-correlacion e idCorrelacion. Los
          nombres históricos no son compatibilidad de runtime.
       parameters:
-        - $ref: '#/parameters/CorrelationId'
-        - $ref: '#/parameters/RequestId'
-        - $ref: '#/parameters/TraceId'
+        - $ref: "#/parameters/CorrelationId"
         - in: body
           name: request
           description: Información del evento de auditoría.
           required: true
           schema:
-            $ref: '#/definitions/CrearEventoAuditoriaDTO'
+            $ref: "#/definitions/CrearEventoAuditoriaDTO"
       responses:
-        '201':
+        "201":
           description: Evento creado. El envelope exitoso conserva el código Portal-Divisas-Configuraciones-Bitacora 200.
           schema:
-            $ref: '#/definitions/RespuestaCreacionEvento'
-        '400':
+            $ref: "#/definitions/RespuestaCreacionEvento"
+        "400":
           description: Payload inválido o propiedad no permitida.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '401':
+            $ref: "#/definitions/ErrorResponse"
+        "401":
           description: Credencial del proxy o identificador de acceso ausente o inválido.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '403':
+            $ref: "#/definitions/ErrorResponse"
+        "403":
           description: Consumidor ausente o no autorizado.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '409':
+            $ref: "#/definitions/ErrorResponse"
+        "409":
           description: La combinación consumidor y clave de idempotencia ya fue registrada.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '503':
+            $ref: "#/definitions/ErrorResponse"
+        "503":
           description: Servicio no disponible o falla requerida de auditoría.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '500':
+            $ref: "#/definitions/ErrorResponse"
+        "500":
           description: Error interno del servidor.
           schema:
-            $ref: '#/definitions/ErrorResponse'
+            $ref: "#/definitions/ErrorResponse"
       security:
         - ProxyToken: []
           ProxyAccess: []
@@ -869,50 +889,48 @@ paths:
         devuelve el estado existente sin crear otra operación.
         Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
       parameters:
-        - $ref: '#/parameters/Token'
-        - $ref: '#/parameters/AccessId'
-        - $ref: '#/parameters/ConsumerId'
-        - $ref: '#/parameters/CorrelationId'
-        - $ref: '#/parameters/RequestId'
-        - $ref: '#/parameters/TraceId'
+        - $ref: "#/parameters/Token"
+        - $ref: "#/parameters/AccessId"
+        - $ref: "#/parameters/ConsumerId"
+        - $ref: "#/parameters/CorrelationId"
         - in: body
           name: request
           required: true
           schema:
-            $ref: '#/definitions/PrepararAuditoriaDTO'
+            $ref: "#/definitions/PrepararAuditoriaDTO"
       responses:
-        '201':
+        "201":
           description: Reserva creada; transición INICIADA a PENDIENTE.
           schema:
-            $ref: '#/definitions/RespuestaOperacionAuditoria'
-        '200':
+            $ref: "#/definitions/RespuestaOperacionAuditoria"
+        "200":
           description: Repetición compatible; devuelve la reserva existente.
           schema:
-            $ref: '#/definitions/RespuestaOperacionAuditoria'
-        '400':
+            $ref: "#/definitions/RespuestaOperacionAuditoria"
+        "400":
           description: Payload inválido o propiedad no permitida.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '401':
+            $ref: "#/definitions/ErrorResponse"
+        "401":
           description: Credencial corporativa inválida.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '403':
+            $ref: "#/definitions/ErrorResponse"
+        "403":
           description: Consumidor ausente o no autorizado.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '409':
+            $ref: "#/definitions/ErrorResponse"
+        "409":
           description: Conflicto de idempotencia.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '500':
+            $ref: "#/definitions/ErrorResponse"
+        "500":
           description: Error interno.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '503':
+            $ref: "#/definitions/ErrorResponse"
+        "503":
           description: Dependencia no disponible.
           schema:
-            $ref: '#/definitions/ErrorResponse'
+            $ref: "#/definitions/ErrorResponse"
       security:
         - ProxyToken: []
           ProxyAccess: []
@@ -931,54 +949,52 @@ paths:
         CAMBIO_APLICADO se genera en Bitácora; no se envía en el body.
         Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
       parameters:
-        - $ref: '#/parameters/Token'
-        - $ref: '#/parameters/AccessId'
-        - $ref: '#/parameters/ConsumerId'
-        - $ref: '#/parameters/CorrelationId'
-        - $ref: '#/parameters/RequestId'
-        - $ref: '#/parameters/TraceId'
+        - $ref: "#/parameters/Token"
+        - $ref: "#/parameters/AccessId"
+        - $ref: "#/parameters/ConsumerId"
+        - $ref: "#/parameters/CorrelationId"
         - in: body
           name: request
           required: true
           schema:
-            $ref: '#/definitions/ConfirmarAuditoriaDTO'
+            $ref: "#/definitions/ConfirmarAuditoriaDTO"
       responses:
-        '200':
+        "200":
           description: Operación confirmada o repetición compatible.
           schema:
-            $ref: '#/definitions/RespuestaOperacionAuditoria'
-        '400':
+            $ref: "#/definitions/RespuestaOperacionAuditoria"
+        "400":
           description: Payload inválido.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '401':
+            $ref: "#/definitions/ErrorResponse"
+        "401":
           description: Credencial corporativa inválida.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '403':
+            $ref: "#/definitions/ErrorResponse"
+        "403":
           description: Consumidor no autorizado.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '404':
+            $ref: "#/definitions/ErrorResponse"
+        "404":
           description: Operación inexistente.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '409':
+            $ref: "#/definitions/ErrorResponse"
+        "409":
           description: Transición incompatible.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '410':
+            $ref: "#/definitions/ErrorResponse"
+        "410":
           description: Reserva expirada.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '500':
+            $ref: "#/definitions/ErrorResponse"
+        "500":
           description: Error interno.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '503':
+            $ref: "#/definitions/ErrorResponse"
+        "503":
           description: Dependencia no disponible.
           schema:
-            $ref: '#/definitions/ErrorResponse'
+            $ref: "#/definitions/ErrorResponse"
       security:
         - ProxyToken: []
           ProxyAccess: []
@@ -996,54 +1012,52 @@ paths:
         contexto/header, no del body.
         Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
       parameters:
-        - $ref: '#/parameters/Token'
-        - $ref: '#/parameters/AccessId'
-        - $ref: '#/parameters/ConsumerId'
-        - $ref: '#/parameters/CorrelationId'
-        - $ref: '#/parameters/RequestId'
-        - $ref: '#/parameters/TraceId'
+        - $ref: "#/parameters/Token"
+        - $ref: "#/parameters/AccessId"
+        - $ref: "#/parameters/ConsumerId"
+        - $ref: "#/parameters/CorrelationId"
         - in: body
           name: request
           required: true
           schema:
-            $ref: '#/definitions/CancelarAuditoriaDTO'
+            $ref: "#/definitions/CancelarAuditoriaDTO"
       responses:
-        '200':
+        "200":
           description: Operación cancelada o repetición compatible.
           schema:
-            $ref: '#/definitions/RespuestaOperacionAuditoria'
-        '400':
+            $ref: "#/definitions/RespuestaOperacionAuditoria"
+        "400":
           description: Payload inválido.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '401':
+            $ref: "#/definitions/ErrorResponse"
+        "401":
           description: Credencial corporativa inválida.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '403':
+            $ref: "#/definitions/ErrorResponse"
+        "403":
           description: Consumidor no autorizado.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '404':
+            $ref: "#/definitions/ErrorResponse"
+        "404":
           description: Operación inexistente.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '409':
+            $ref: "#/definitions/ErrorResponse"
+        "409":
           description: Transición incompatible.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '410':
+            $ref: "#/definitions/ErrorResponse"
+        "410":
           description: Reserva expirada.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '500':
+            $ref: "#/definitions/ErrorResponse"
+        "500":
           description: Error interno.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '503':
+            $ref: "#/definitions/ErrorResponse"
+        "503":
           description: Dependencia no disponible.
           schema:
-            $ref: '#/definitions/ErrorResponse'
+            $ref: "#/definitions/ErrorResponse"
       security:
         - ProxyToken: []
           ProxyAccess: []
@@ -1066,50 +1080,48 @@ paths:
         DESCONOCIDO: PENDIENTE-o-EXPIRADA-a-REQUIERE_RECONCILIACION
         INCONSISTENTE: REQUIERE_RECONCILIACION-a-INCONSISTENTE
       parameters:
-        - $ref: '#/parameters/Token'
-        - $ref: '#/parameters/AccessId'
-        - $ref: '#/parameters/ConsumerId'
-        - $ref: '#/parameters/CorrelationId'
-        - $ref: '#/parameters/RequestId'
-        - $ref: '#/parameters/TraceId'
+        - $ref: "#/parameters/Token"
+        - $ref: "#/parameters/AccessId"
+        - $ref: "#/parameters/ConsumerId"
+        - $ref: "#/parameters/CorrelationId"
         - in: body
           name: request
           required: true
           schema:
-            $ref: '#/definitions/ReconciliarAuditoriaDTO'
+            $ref: "#/definitions/ReconciliarAuditoriaDTO"
       responses:
-        '200':
+        "200":
           description: Resultado de reconciliación registrado.
           schema:
-            $ref: '#/definitions/RespuestaOperacionAuditoria'
-        '400':
+            $ref: "#/definitions/RespuestaOperacionAuditoria"
+        "400":
           description: Resultado o payload inválido.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '401':
+            $ref: "#/definitions/ErrorResponse"
+        "401":
           description: Credencial corporativa inválida.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '403':
+            $ref: "#/definitions/ErrorResponse"
+        "403":
           description: Consumidor no autorizado.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '404':
+            $ref: "#/definitions/ErrorResponse"
+        "404":
           description: Operación inexistente.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '409':
+            $ref: "#/definitions/ErrorResponse"
+        "409":
           description: Resultado incompatible con el estado terminal.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '500':
+            $ref: "#/definitions/ErrorResponse"
+        "500":
           description: Error interno.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '503':
+            $ref: "#/definitions/ErrorResponse"
+        "503":
           description: Dependencia no disponible.
           schema:
-            $ref: '#/definitions/ErrorResponse'
+            $ref: "#/definitions/ErrorResponse"
       security:
         - ProxyToken: []
           ProxyAccess: []
@@ -1126,12 +1138,10 @@ paths:
         reconciliación; no se revela la existencia de claves de otro consumidor.
         Timeout de conexión: 500 ms. Timeout de llamada: 2 s.
       parameters:
-        - $ref: '#/parameters/Token'
-        - $ref: '#/parameters/AccessId'
-        - $ref: '#/parameters/ConsumerId'
-        - $ref: '#/parameters/CorrelationId'
-        - $ref: '#/parameters/RequestId'
-        - $ref: '#/parameters/TraceId'
+        - $ref: "#/parameters/Token"
+        - $ref: "#/parameters/AccessId"
+        - $ref: "#/parameters/ConsumerId"
+        - $ref: "#/parameters/CorrelationId"
         - name: claveIdempotencia
           in: path
           required: true
@@ -1139,34 +1149,34 @@ paths:
           minLength: 1
           maxLength: 255
       responses:
-        '200':
+        "200":
           description: Estado de operación encontrado.
           schema:
-            $ref: '#/definitions/RespuestaOperacionAuditoria'
-        '400':
+            $ref: "#/definitions/RespuestaOperacionAuditoria"
+        "400":
           description: Clave inválida.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '401':
+            $ref: "#/definitions/ErrorResponse"
+        "401":
           description: Credencial corporativa inválida.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '403':
+            $ref: "#/definitions/ErrorResponse"
+        "403":
           description: Consumidor no autorizado.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '404':
+            $ref: "#/definitions/ErrorResponse"
+        "404":
           description: Operación inexistente para el consumidor.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '500':
+            $ref: "#/definitions/ErrorResponse"
+        "500":
           description: Error interno.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '503':
+            $ref: "#/definitions/ErrorResponse"
+        "503":
           description: Dependencia no disponible.
           schema:
-            $ref: '#/definitions/ErrorResponse'
+            $ref: "#/definitions/ErrorResponse"
       security:
         - ProxyToken: []
           ProxyAccess: []
@@ -1179,40 +1189,38 @@ paths:
       summary: Consultar eventos de auditoría
       description: Consulta eventos por módulo y, opcionalmente, por rango de fechas y usuario.
       parameters:
-        - $ref: '#/parameters/CorrelationId'
-        - $ref: '#/parameters/RequestId'
-        - $ref: '#/parameters/TraceId'
+        - $ref: "#/parameters/CorrelationId"
         - in: body
           name: request
           description: Filtros de consulta.
           required: true
           schema:
-            $ref: '#/definitions/ConsultarBitacoraDTO'
+            $ref: "#/definitions/ConsultarBitacoraDTO"
       responses:
-        '200':
+        "200":
           description: Consulta exitosa.
           schema:
-            $ref: '#/definitions/RespuestaConsultaBitacora'
-        '400':
+            $ref: "#/definitions/RespuestaConsultaBitacora"
+        "400":
           description: Parámetros incorrectos.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '401':
+            $ref: "#/definitions/ErrorResponse"
+        "401":
           description: Credencial del proxy o identificador de acceso ausente o inválido.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '403':
+            $ref: "#/definitions/ErrorResponse"
+        "403":
           description: Consumidor ausente o no autorizado.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '404':
+            $ref: "#/definitions/ErrorResponse"
+        "404":
           description: No existe información para los filtros enviados.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '500':
+            $ref: "#/definitions/ErrorResponse"
+        "500":
           description: Error interno del servidor.
           schema:
-            $ref: '#/definitions/ErrorResponse'
+            $ref: "#/definitions/ErrorResponse"
       security:
         - ProxyToken: []
           ProxyAccess: []
@@ -1225,9 +1233,7 @@ paths:
       summary: Consultar un evento de auditoría por identificador
       description: Devuelve el detalle completo de un evento por su ObjectId hexadecimal.
       parameters:
-        - $ref: '#/parameters/CorrelationId'
-        - $ref: '#/parameters/RequestId'
-        - $ref: '#/parameters/TraceId'
+        - $ref: "#/parameters/CorrelationId"
         - name: idBitacora
           in: path
           description: Identificador persistido del evento.
@@ -1235,32 +1241,32 @@ paths:
           type: string
           minLength: 24
           maxLength: 24
-          pattern: '^[0-9a-fA-F]{24}$'
+          pattern: "^[0-9a-fA-F]{24}$"
       responses:
-        '200':
+        "200":
           description: Consulta exitosa.
           schema:
-            $ref: '#/definitions/RespuestaEventoBitacora'
-        '400':
+            $ref: "#/definitions/RespuestaEventoBitacora"
+        "400":
           description: Identificador inválido.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '401':
+            $ref: "#/definitions/ErrorResponse"
+        "401":
           description: Credencial del proxy o identificador de acceso ausente o inválido.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '403':
+            $ref: "#/definitions/ErrorResponse"
+        "403":
           description: Consumidor ausente o no autorizado.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '404':
+            $ref: "#/definitions/ErrorResponse"
+        "404":
           description: No existe el evento solicitado.
           schema:
-            $ref: '#/definitions/ErrorResponse'
-        '500':
+            $ref: "#/definitions/ErrorResponse"
+        "500":
           description: Error interno del servidor.
           schema:
-            $ref: '#/definitions/ErrorResponse'
+            $ref: "#/definitions/ErrorResponse"
       security:
         - ProxyToken: []
           ProxyAccess: []
@@ -1288,21 +1294,7 @@ parameters:
   CorrelationId:
     name: x-id-correlacion
     in: header
-    description: Identificador opcional para correlación y trazabilidad de la solicitud.
-    required: false
-    type: string
-    maxLength: 255
-  RequestId:
-    name: x-id-solicitud
-    in: header
-    description: Identificador opcional de la solicitud HTTP para diagnóstico; nunca registrar su valor si contiene información sensible.
-    required: false
-    type: string
-    maxLength: 255
-  TraceId:
-    name: x-id-traza
-    in: header
-    description: Identificador opcional de traza distribuida para diagnóstico; nunca registrar su valor si contiene información sensible.
+    description: Identificador opcional para correlación; se genera si no se envía.
     required: false
     type: string
     maxLength: 255
@@ -1343,9 +1335,9 @@ definitions:
         type: string
         maxLength: 4000
       datosAnteriores:
-        $ref: '#/definitions/DocumentoAuditoria'
+        $ref: "#/definitions/DocumentoAuditoria"
       datosActuales:
-        $ref: '#/definitions/DocumentoAuditoria'
+        $ref: "#/definitions/DocumentoAuditoria"
 
   ConfirmarAuditoriaDTO:
     type: object
@@ -1357,7 +1349,7 @@ definitions:
         type: string
         maxLength: 255
       datosVerificados:
-        $ref: '#/definitions/DocumentoAuditoria'
+        $ref: "#/definitions/DocumentoAuditoria"
 
   CancelarAuditoriaDTO:
     type: object
@@ -1376,7 +1368,7 @@ definitions:
           - DUPLICADO_SIN_CAMBIO
           - VALIDACION_NEGOCIO
       datosVerificados:
-        $ref: '#/definitions/DocumentoAuditoria'
+        $ref: "#/definitions/DocumentoAuditoria"
 
   ReconciliarAuditoriaDTO:
     type: object
@@ -1398,7 +1390,7 @@ definitions:
           - DESCONOCIDO
           - INCONSISTENTE
       datosVerificados:
-        $ref: '#/definitions/DocumentoAuditoria'
+        $ref: "#/definitions/DocumentoAuditoria"
 
   OperacionAuditoria:
     type: object
@@ -1436,13 +1428,13 @@ definitions:
         type: string
         minLength: 24
         maxLength: 24
-        pattern: '^[0-9a-fA-F]{24}$'
+        pattern: "^[0-9a-fA-F]{24}$"
       requiereIncidente:
         type: boolean
       historialTransiciones:
         type: array
         items:
-          $ref: '#/definitions/TransicionAuditoria'
+          $ref: "#/definitions/TransicionAuditoria"
 
   TransicionAuditoria:
     type: object
@@ -1475,13 +1467,13 @@ definitions:
 
   RespuestaOperacionAuditoria:
     allOf:
-      - $ref: '#/definitions/PortalDivisasResponse'
+      - $ref: "#/definitions/PortalDivisasResponse"
       - type: object
         required:
           - resultado
         properties:
           resultado:
-            $ref: '#/definitions/OperacionAuditoria'
+            $ref: "#/definitions/OperacionAuditoria"
 
   CrearEventoAuditoriaDTO:
     type: object
@@ -1525,9 +1517,9 @@ definitions:
         type: string
         maxLength: 255
       datosAnteriores:
-        $ref: '#/definitions/DocumentoAuditoria'
+        $ref: "#/definitions/DocumentoAuditoria"
       datosActuales:
-        $ref: '#/definitions/DocumentoAuditoria'
+        $ref: "#/definitions/DocumentoAuditoria"
 
   ConsultarBitacoraDTO:
     type: object
@@ -1573,7 +1565,7 @@ definitions:
         type: string
         minLength: 24
         maxLength: 24
-        pattern: '^[0-9a-fA-F]{24}$'
+        pattern: "^[0-9a-fA-F]{24}$"
       idModulo:
         type: string
         maxLength: 255
@@ -1602,9 +1594,9 @@ definitions:
       detalle:
         type: boolean
       datosAnteriores:
-        $ref: '#/definitions/DocumentoAuditoria'
+        $ref: "#/definitions/DocumentoAuditoria"
       datosActuales:
-        $ref: '#/definitions/DocumentoAuditoria'
+        $ref: "#/definitions/DocumentoAuditoria"
 
   PortalDivisasResponse:
     type: object
@@ -1632,7 +1624,7 @@ definitions:
 
   RespuestaCreacionEvento:
     allOf:
-      - $ref: '#/definitions/PortalDivisasResponse'
+      - $ref: "#/definitions/PortalDivisasResponse"
       - type: object
         properties:
           resultado:
@@ -1644,25 +1636,25 @@ definitions:
                 type: string
                 minLength: 24
                 maxLength: 24
-                pattern: '^[0-9a-fA-F]{24}$'
+                pattern: "^[0-9a-fA-F]{24}$"
 
   RespuestaConsultaBitacora:
     allOf:
-      - $ref: '#/definitions/PortalDivisasResponse'
+      - $ref: "#/definitions/PortalDivisasResponse"
       - type: object
         properties:
           resultado:
             type: array
             items:
-              $ref: '#/definitions/EventoAuditoria'
+              $ref: "#/definitions/EventoAuditoria"
 
   RespuestaEventoBitacora:
     allOf:
-      - $ref: '#/definitions/PortalDivisasResponse'
+      - $ref: "#/definitions/PortalDivisasResponse"
       - type: object
         properties:
           resultado:
-            $ref: '#/definitions/EventoAuditoria'
+            $ref: "#/definitions/EventoAuditoria"
 
   ErrorResponse:
     type: object

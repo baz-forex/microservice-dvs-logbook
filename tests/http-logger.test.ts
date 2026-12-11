@@ -1,17 +1,11 @@
 import { createLoggerHttpConfig, sanitizeForLogging } from '../src/common/http-logger';
+import { sanitizeOperationalMetadata } from '../src/common/log-sanitizer';
 import { RedactingLogger } from '../src/common/redacting-logger';
 
 describe('HTTP logger sanitization', () => {
   it('redacts sensitive keys recursively without changing the source object', () => {
     const source = {
-      headers: {
-        token: 'synthetic-token',
-        'x-id-acceso': 'synthetic-access',
-        'x-id-consumidor': 'synthetic-logbook-consumer',
-        idConsumidor: 'synthetic-logbook-consumer',
-        'x-id-correlacion': 'synthetic-correlation',
-        idCorrelacion: 'synthetic-correlation'
-      },
+      headers: { token: 'synthetic-token' },
       nested: { password: 'synthetic-password', safe: 'visible' },
       amount: 100
     };
@@ -19,14 +13,7 @@ describe('HTTP logger sanitization', () => {
     const sanitized = sanitizeForLogging(source);
 
     expect(sanitized).toEqual({
-      headers: {
-        token: '[REDACTED]',
-        'x-id-acceso': '[REDACTED]',
-        'x-id-consumidor': '[REDACTED]',
-        idConsumidor: '[REDACTED]',
-        'x-id-correlacion': '[REDACTED]',
-        idCorrelacion: '[REDACTED]'
-      },
+      headers: '[REDACTED]',
       nested: { password: '[REDACTED]', safe: 'visible' },
       amount: '[REDACTED]'
     });
@@ -36,31 +23,22 @@ describe('HTTP logger sanitization', () => {
   it('replaces the corporate dynamic response metadata with sanitized values', () => {
     const config = createLoggerHttpConfig({
       dynamicMeta: () => ({ unsafe: true })
-    }) as {
+    }) as unknown as {
       requestFilter: (request: unknown, property: string) => unknown;
       responseFilter: (response: unknown, property: string) => unknown;
       dynamicMeta: (request: unknown, response: any) => unknown;
+      requestWhitelist: string[];
+      responseWhitelist: string[];
     };
     const response = {
       body: { secret: 'synthetic-secret', status: 'ok' },
       getHeaders: () => ({ authorization: 'synthetic-header', 'content-type': 'application/json' })
     };
 
-    expect(config.requestFilter({ body: { password: 'secret' } }, 'body')).toEqual({
-      password: '[REDACTED]'
-    });
-    expect(config.responseFilter(response, 'body')).toEqual({
-      secret: '[REDACTED]',
-      status: 'ok'
-    });
-    expect(config.dynamicMeta({}, response)).toEqual({
-      res: {
-        headers: {
-          authorization: '[REDACTED]',
-          'content-type': 'application/json'
-        },
-        body: { secret: '[REDACTED]', status: 'ok' }
-      }
+    expect(config.requestFilter({ body: { password: 'secret' } }, 'body')).toBe('[REDACTED]');
+    expect(config.responseFilter(response, 'body')).toBe('[REDACTED]');
+    expect(config.dynamicMeta({ header: () => 'synthetic-correlation' }, response)).toEqual({
+      meta: { idCorrelacion: 'synthetic-correlation' }
     });
   });
 
@@ -103,16 +81,18 @@ describe('HTTP logger sanitization', () => {
       requestFilter: () => ({ unsafe: true }),
       responseFilter: () => ({ unsafe: true }),
       headerBlacklist: ['x-corporate-header']
-    }) as {
+    }) as unknown as {
       requestFilter: (request: unknown, property: string) => unknown;
       responseFilter: (response: unknown, property: string) => unknown;
       headerBlacklist: string[];
+      requestWhitelist: string[];
+      responseWhitelist: string[];
     };
 
     expect(config.requestFilter({ body: { token: 'synthetic-token' } }, 'body'))
-      .toEqual({ token: '[REDACTED]' });
+      .toBe('[REDACTED]');
     expect(config.responseFilter({ body: { description: 'synthetic' } }, 'body'))
-      .toEqual({ description: '[REDACTED]' });
+      .toBe('[REDACTED]');
     expect(config.headerBlacklist).toEqual(expect.arrayContaining([
       'authorization',
       'token',
@@ -121,6 +101,8 @@ describe('HTTP logger sanitization', () => {
       'x-id-correlacion',
       'consumerid'
     ]));
+    expect(config.requestWhitelist).toEqual(['method', 'originalUrl']);
+    expect(config.responseWhitelist).toEqual(['statusCode']);
   });
 
   it('redacts sensitive messages emitted by the corporate key dependency', () => {
@@ -138,5 +120,21 @@ describe('HTTP logger sanitization', () => {
     expect(delegate.log).toHaveBeenNthCalledWith(2, '[REDACTED_SECURITY_EVENT]');
     expect(JSON.stringify(delegate.log.mock.calls)).not.toContain('synthetic-token');
     expect(JSON.stringify(delegate.log.mock.calls)).not.toContain('synthetic-private-key');
+  });
+
+  it('keeps only bounded operational metadata', () => {
+    expect(sanitizeOperationalMetadata({
+      operation: 'POST /api/bitacora',
+      status: 200,
+      idCorrelacion: 'synthetic-correlation',
+      token: 'synthetic-token',
+      headers: { authorization: 'synthetic-secret' },
+      body: { email: 'synthetic@example.invalid' },
+      query: { password: 'synthetic-password' }
+    })).toEqual({
+      operation: 'POST /api/bitacora',
+      status: 200,
+      idCorrelacion: 'synthetic-correlation'
+    });
   });
 });

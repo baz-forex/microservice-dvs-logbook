@@ -1,5 +1,9 @@
 # Gates operativos de migración de Logbook
 
+**Estado de estrategia:** **APROBADA** el 10/12/2026 por autorización explícita
+del solicitante. Este documento conserva los controles técnicos necesarios para
+la habilitación operativa, shadow, cutover y rollback.
+
 ## Alcance y evidencia
 
 Este documento define los controles para coexistir con Java y operar el
@@ -27,7 +31,7 @@ corporativas.
 | `POST /interno/eventos-de-auditoria` | No por defecto | Requiere autorización separada; no se permite dual-write |
 | Servicio externo de Catálogos (contexto Java legacy) | No | Fuera del runtime y del shadow de este microservicio |
 
-Toda solicitud elegible debe conservar `x-id-correlacion`/`x-id-solicitud`,
+Toda solicitud elegible debe conservar `x-id-correlacion`,
 operación, ruta, status y latencia. Los cuerpos, credenciales, headers
 sensibles y PII no se copian al dashboard. Una divergencia de status, envelope,
 orden, correlación, error, duplicidad o PII detiene el avance, salvo una
@@ -55,20 +59,16 @@ demuestra todavía cobertura de resultados no vacíos porque Java legacy usaba u
 autogenerado; por ese cambio no existe un registro compartido local autorizado
 para comparar resultados, ordenamiento y filtros.
 
-Se identificó una divergencia de correlación: Nest devuelve
-`x-id-correlacion`/`x-id-solicitud` y Java legacy no los devuelve. El harness la
-reporta como `correlation-presence` y conserva la diferencia cruda. El
-solicitante aprobó explícitamente administrarla como diferencia legacy de la
-migración NestJS; cuando se usa
-`PARITY_APPROVED_DIFFERENCES=correlation-presence`, se muestra como
-`acceptedDifferences` y no como divergencia bloqueante. La aceptación no
-sustituye la evidencia de shadow, cutover ni rollback.
+El servicio Nest recibe solicitudes directas y no implementa un gateway local.
+La correlación canónica se devuelve sólo como `x-id-correlacion`; si falta en
+la solicitud, el servicio la genera. La ausencia del header en Java legacy se
+clasifica como diferencia de contrato y no autoriza agregar aliases al runtime.
 
 ### Decisiones aprobadas por el solicitante
 
-- **Correlación:** se acepta que NestJS emita los headers de correlación aunque
-  Java legacy no los emita, porque esta capacidad se administra en la
-  migración y no existía en el owner anterior.
+- **Correlación:** NestJS emite únicamente `x-id-correlacion`, aunque Java
+  legacy no lo emita. Esta capacidad se administra en la migración y no existía
+  en el owner anterior.
 - **Identificadores y datos:** se acepta avanzar sin registros compartidos para
   la comparación de resultados no vacíos, porque Java legacy usaba timestamps
   como PK y NestJS usa `ObjectId` autogenerado. No se autoriza convertir,
@@ -200,10 +200,11 @@ de ese servicio.
 
 ## 7.4 Aprobaciones
 
-El solicitante declara aprobación explícita para seguridad, owner de datos,
-consumidores, operación y cutover/rollback. La referencia se conserva como
-aprobación del solicitante en la sesión de implementación, sin copiar nombres,
-correos ni contenido de comunicaciones corporativas.
+El solicitante declara aprobación explícita de la estrategia de seguridad,
+owner de datos, consumidores, operación y cutover/rollback el 10/12/2026. La
+referencia se conserva como aprobación del solicitante en la sesión de
+implementación, sin copiar nombres, correos ni contenido de comunicaciones
+corporativas.
 
 La aprobación no sustituye la evidencia técnica de un preflight exitoso,
 rollback probado u ownership reconciliado. La paridad del tercer flujo queda

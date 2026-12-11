@@ -47,20 +47,29 @@ describe('logbook application ports', () => {
   });
 
   it('adapts structured application logs to the injected Nest logger', () => {
+    const log = vi.fn();
+    const error = vi.fn();
     const nestLogger = {
-      log: vi.fn(),
-      error: vi.fn()
+      log,
+      error
     } as unknown as LoggerService;
     const adapter = new CorporateAuditLoggerAdapter(nestLogger);
 
-    adapter.info('audit.registration.persisted', { operation: 'synthetic-operation' });
+    adapter.info('audit.registration.persisted', {
+      operation: 'synthetic-operation',
+      idCorrelacion: 'synthetic-correlation',
+      token: 'synthetic-token',
+      snapshot: { secret: 'synthetic-secret' }
+    });
     adapter.error('audit.registration.persistence-failed', { errorType: 'Error' });
 
     expect(nestLogger.log).toHaveBeenCalledWith(
-      '{"component":"logbook","event":"audit.registration.persisted","operation":"synthetic-operation"}'
+      '{"component":"logbook","event":"audit.registration.persisted","operation":"synthetic-operation","idCorrelacion":"synthetic-correlation"}'
     );
     expect(nestLogger.error).toHaveBeenCalledWith(
       '{"component":"logbook","event":"audit.registration.persistence-failed","errorType":"Error"}'
     );
+    expect(JSON.stringify(log.mock.calls)).not.toContain('synthetic-token');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('synthetic-secret');
   });
 });

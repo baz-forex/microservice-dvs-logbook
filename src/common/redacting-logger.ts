@@ -1,7 +1,7 @@
 import type { LoggerService, LogLevel } from '@nestjs/common';
 import { sanitizeForLogging } from './http-logger';
 
-const sensitiveSecurityMessage = /\[SERVICE\].*(llaves|headers)|headers:|accesoPrivado|accesoPublico|accesoSimetrico|codigoAutentificacionHash|x-id-acceso/i;
+const sensitiveSecurityMessage = /\[SERVICE\].*(llaves|headers)|headers?:|authorization:|token["':=]|password["':=]|cookie["':=]|accesoPrivado|accesoPublico|accesoSimetrico|codigoAutentificacionHash|x-id-acceso/i;
 const REDACTED_SECURITY_MESSAGE = '[REDACTED_SECURITY_EVENT]';
 
 function sanitizeMessage(value: unknown): unknown {

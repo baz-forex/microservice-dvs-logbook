@@ -1,6 +1,7 @@
 # Matriz de seguridad de Logbook
 
-**Estado:** contrato TO-BE aprobado, pendiente de habilitación operativa.
+**Estado:** estrategia de seguridad **APROBADA** el 10/12/2026; la habilitación
+operativa permanece sujeta a sus gates.
 **Regla:** esta matriz no selecciona IdP, issuer, audience, JWKS, scopes ni
 roles que no estén demostrados por el mecanismo corporativo aprobado.
 
@@ -64,9 +65,9 @@ escribir esas colecciones directamente.
 - No se registran valores de `token`, `x-id-acceso`, `x-id-consumidor`,
   `idConsumidor`, `x-id-correlacion`, `idCorrelacion`, la allowlist, credenciales,
   llaves, PII no necesaria ni cuerpos completos.
-- Logs y métricas conservan únicamente los metadatos derivados de
-  `x-id-traza`, `x-id-solicitud` o `idCorrelacion`, operación, status, latencia
-  y resultado de redacción.
+- Los logs conservan únicamente `idCorrelacion`, operación, status, latencia y
+  resultado de redacción. No existen métricas locales; el monitoreo permitido es
+  el mecanismo corporativo configurado.
 - `RedactingLogger` bloquea mensajes sensibles conocidos de
   `@gs/crypto@0.1.1`; si el patrón cambia y la prueba de marcadores falla, no
   se habilita el flujo hasta actualizar la dependencia o la frontera.
@@ -76,7 +77,7 @@ Un fixture sintético es creado desde cero y no es una copia anonimizada de
 producción. No se permiten exportaciones, respuestas reales, headers, tokens,
 PII ni snapshots de negocio reales en fixtures, pruebas o ejemplos.
 
-Los errores sólo registran `x-id-traza`/`x-id-solicitud`, operación, status, latencia,
+Los errores sólo registran `idCorrelacion`, operación, status, latencia,
 dependencia abstracta, intento y estado de reconciliación cuando aplique. No se
 registran bodies, credenciales, headers, PII, stack traces ni respuestas de
 dependencias.

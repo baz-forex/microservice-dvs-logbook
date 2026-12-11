@@ -15,7 +15,7 @@ export class ResponseInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest<Request>();
     const correlationId =
-      request.header("x-id-correlacion") || correlator.getId() || randomUUID();
+      correlator.getId() || request.header("x-id-correlacion") || randomUUID();
 
     return next.handle().pipe(
       map((data: unknown) => {

@@ -1,5 +1,9 @@
 # Prompt de implementación: integración transaccional con Bitácora
 
+**Estrategia:** **APROBADA** el 10/12/2026. La aprobación documental no
+autoriza por sí sola cambios de datos, dual-write, backfill ni habilitación
+productiva sin completar los gates operativos.
+
 Puedes copiar y pegar este prompt en el proyecto `microservice-dvs-logbook`.
 
 ---
@@ -91,9 +95,7 @@ Headers comunes:
 token              requerido; validado por el proxy corporativo
 x-id-acceso        requerido; validado por la capa corporativa
 x-id-consumidor    requerido; identidad confiable y allowlist
-x-id-correlacion   opcional; se genera si falta
-x-id-solicitud     opcional; identifica la solicitud HTTP para diagnóstico
-x-id-traza         opcional; identifica la traza distribuida para diagnóstico
+x-id-correlacion   opcional; se genera si falta y es la única correlación
 Content-Type       application/json en POST
 ```
 
@@ -287,7 +289,8 @@ Guardar fechas en UTC como BSON Date; serializar ejemplos como ISO-8601 con
 `estadoAnterior`, `estadoNuevo`, `codigoMotivo`, `fechaTransicion` y,
 cuando aplique, `idCorrelacion`.
 
-Índice único propuesto, sujeto a aprobación del owner de datos:
+Índice único aprobado para la estrategia el 10/12/2026; su creación efectiva
+queda sujeta al gate de infraestructura y a autorización explícita:
 
 ```javascript
 {
@@ -355,10 +358,10 @@ No registrar ni devolver tokens, credenciales, llaves, cookies, JWT completos,
 headers de autenticación, cuerpos o documentos completos, consultas, PII
 innecesaria ni snapshots completos.
 
-Conservar sólo metadatos correlacionables derivados de `x-id-traza`,
-`x-id-solicitud` e `idCorrelacion` no sensible, operación, status, latencia,
-tamaño, redacción y códigos seguros. No usar identificadores de consumidor como dimensión por
-defecto; si se requiere, usar alias aprobado.
+Conservar sólo `idCorrelacion` no sensible, operación, status, latencia, tamaño,
+redacción y códigos seguros. No usar identificadores de consumidor como dimensión
+por defecto; si se requiere, usar alias aprobado. El servicio no tiene gateway y
+no mantiene métricas locales; el monitoreo permitido es el corporativo configurado.
 
 `datosAnteriores` y `datosActuales` deben ser mínimos y tener allowlist por
 consumidor/caso de uso. Rechazar claves que comiencen con `$`, contengan
