@@ -99,6 +99,11 @@ x-id-correlacion   opcional; se genera si falta y es la única correlación
 Content-Type       application/json en POST
 ```
 
+En OpenAPI, `x-id-correlacion` se documenta como opcional únicamente en las
+seis operaciones internas de auditoría; las rutas legacy no deben recibir ese
+parámetro por herencia del controlador. Si falta en una solicitud interna, el
+runtime genera y propaga la correlación canónica.
+
 `consumerId` sólo se conserva para leer/mapear evidencia histórica o durante
 una transición versionada. `descripcion` sólo se acepta para lectura
 compatible del endpoint existente; los nuevos requests y documentos usan

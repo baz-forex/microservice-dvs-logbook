@@ -837,6 +837,9 @@ paths:
          La correlación contractual usa x-id-correlacion e idCorrelacion. Los
          nombres históricos no son compatibilidad de runtime.
       parameters:
+        - $ref: "#/parameters/Token"
+        - $ref: "#/parameters/AccessId"
+        - $ref: "#/parameters/ConsumerId"
         - $ref: "#/parameters/CorrelationId"
         - in: body
           name: request
@@ -1189,7 +1192,6 @@ paths:
       summary: Consultar eventos de auditoría
       description: Consulta eventos por módulo y, opcionalmente, por rango de fechas y usuario.
       parameters:
-        - $ref: "#/parameters/CorrelationId"
         - in: body
           name: request
           description: Filtros de consulta.
@@ -1233,7 +1235,6 @@ paths:
       summary: Consultar un evento de auditoría por identificador
       description: Devuelve el detalle completo de un evento por su ObjectId hexadecimal.
       parameters:
-        - $ref: "#/parameters/CorrelationId"
         - name: idBitacora
           in: path
           description: Identificador persistido del evento.

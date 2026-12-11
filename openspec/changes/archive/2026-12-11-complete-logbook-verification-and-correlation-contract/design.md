@@ -116,3 +116,19 @@ marcarán como aprobadas pruebas que permanezcan omitidas.
 
 El rollback consiste en revertir código, metadata OpenAPI y documentación; no
 requiere transformar documentos ni modificar persistencia.
+
+## Evidence, rollback and telemetry
+
+Las fuentes de evidencia son el runtime de `src/main.ts` y
+`src/modules/logbook/`, las pruebas HTTP/logger/seguridad, el contrato
+`docs/portal-divisas-configuraciones-bitacora-v1_0.yaml`, el inventario, la
+matriz de seguridad y
+`docs/operations/logbook-verification-evidence.md`. Las suites MongoDB usan
+únicamente bases y colecciones temporales sintéticas; no escriben en
+`MonitoreoClientes`.
+
+El rollback conserva el routing y la versión anterior revirtiendo código,
+metadata OpenAPI y documentación, sin backfill, dual-write, cambios de esquema,
+índices productivos ni transformación de datos. La telemetría permitida se
+limita a `idCorrelacion`, operación, estado, status y latencia; no incluye
+tokens, headers, cuerpos, queries, PII, credenciales ni material criptográfico.

@@ -74,6 +74,10 @@ genera y propaga una correlación canónica. Este microservicio recibe solicitud
 directas y no implementa un gateway local. No pongas secretos en código, fixtures,
 logs ni ejemplos.
 
+En OpenAPI, `x-id-correlacion` es opcional y visible en las seis operaciones
+internas, mientras que `token`, `x-id-acceso` y `x-id-consumidor` son
+obligatorios. Esta metadata no se extiende a las rutas legacy de consulta.
+
 El body no debe contener `idConsumidor`. Los DTOs de coordinación implementados
 son:
 
