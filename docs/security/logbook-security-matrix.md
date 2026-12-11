@@ -1,6 +1,7 @@
 # Matriz de seguridad de Logbook
 
-**Estado:** contrato TO-BE aprobado, pendiente de habilitación operativa.
+**Estado:** estrategia de seguridad **APROBADA** el 10/12/2026; la habilitación
+operativa permanece sujeta a sus gates.
 **Regla:** esta matriz no selecciona IdP, issuer, audience, JWKS, scopes ni
 roles que no estén demostrados por el mecanismo corporativo aprobado.
 

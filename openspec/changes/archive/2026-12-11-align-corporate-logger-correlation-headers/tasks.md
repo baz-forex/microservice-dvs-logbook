@@ -80,8 +80,8 @@
   `x-id-consumidor` permanece requerido y que no existen métricas locales ni
   referencias a `MetricsSink`; verificar que los documentos no describan
   `MetricsSink`, `MetricsInterceptor` o snapshots en memoria como capacidades.
-- [x] 6.3 Revisar el delta OpenSpec y registrar fuentes de evidencia, riesgos,
-  aprobaciones pendientes, rollback y telemetría permitida; verificar
+- [x] 6.3 Revisar el delta OpenSpec y registrar fuentes de evidencia, aprobaciones
+  otorgadas, riesgos aceptados, rollback y telemetría permitida; verificar
   `openspec validate "align-corporate-logger-correlation-headers" --type change
   --strict`.
 

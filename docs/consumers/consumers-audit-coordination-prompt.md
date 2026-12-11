@@ -1,5 +1,8 @@
 # Prompt para integrar un microservicio consumidor con Coordinación de auditoría
 
+**Estrategia y contrato:** **APROBADOS** el 10/12/2026. La habilitación de
+consumidores continúa sujeta a allowlist, pruebas, routing y rollback.
+
 Usa el siguiente prompt en la IA que trabajará sobre el repositorio de un
 microservicio consumidor. Es genérico: no asume lenguaje, framework, base de
 datos, dominio ni nombre de consumidor.

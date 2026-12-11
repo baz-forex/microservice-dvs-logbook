@@ -20,6 +20,8 @@ export const correlationMiddleware = (
   next: NextFunction,
 ): void => {
   const correlationId = request.header("x-id-correlacion") || randomUUID();
+  delete request.headers["x-id-solicitud"];
+  delete request.headers["x-id-traza"];
   request.headers["x-id-correlacion"] = correlationId;
   response.setHeader("x-id-correlacion", correlationId);
   expressCorrelationMiddleware(request, response, next);

@@ -18,12 +18,23 @@ produces:
   - application/json
 consumes:
   - application/json
-x-contract-status: pendiente-de-aprobacion-por-cambio-breaking
+x-strategy-status: APROBADA
+x-strategy-approval-date: 2026-12-10
+x-strategy-scope:
+  - contract
+  - security
+  - timeout-retry-expiration
+  - contract-testing
+  - reconciliation
+  - operations
+  - rollback
+x-operational-status: PENDIENTE_DE_GATES
+x-contract-status: APROBADA
 x-contract-governance:
   contract-id: Portal-Divisas-Configuraciones-Bitacora
   version: 1.1.0
   normative-document: docs/contract/logbook-inventory.md
-  approval-status: PENDIENTE_DE_APROBACION_DE_CONSUMIDORES
+  approval-status: APROBADA
   approval-record: docs/contract/logbook-inventory.md#00-registro-de-aprobacion-y-control-de-cambios
   change-policy:
     breaking-or-semantic-change: publish-new-contract-version
@@ -33,7 +44,7 @@ x-contract-governance:
     contract-approval-does-not-authorize:
       [cutover, dual-write, backfill, catalog-removal]
 x-canonical-names:
-  approval: owner-bitacora-aprobacion-explicita-en-correo-corporativo
+  approval: solicitante-aprobacion-explicita-2026-12-10
   consumer-header: x-id-consumidor
   consumer-field: idConsumidor
   consumer-field-location: persistencia-y-coordinacion-no-payload
@@ -65,7 +76,9 @@ x-coordination-feature-gate:
     - cutover
   index-management-variable: LOGBOOK_COORDINATION_INDEX_MANAGEMENT
 x-security:
-  status: contrato-to-be-aprobado-pendiente-de-habilitacion-operativa
+  status: APROBADA
+  approval-date: 2026-12-10
+  operational-enablement: pendiente-de-gates-operativos
   supported-headers:
     - token
     - x-id-acceso
@@ -284,7 +297,9 @@ x-contract-evidence:
     legacy: ../coleccion-bruno-apd/LEGACY/BITACORA/
     reconciliations: ../coleccion-bruno-apd/BITÁCORA/RECONCILIACIONES/
 x-timeout-retry-expiration-policy:
-  status: propuesta-para-aprobacion
+  status: APROBADA
+  approval-date: 2026-12-10
+  operational-enablement: pendiente-de-validacion-en-ambiente-objetivo
   connection-timeout-ms: 500
   remote-call-timeout-ms: 2000
   complete-operation-budget-ms:
@@ -344,7 +359,9 @@ x-timeout-retry-expiration-policy:
       - reconciliation-state
     secrets-and-pii: forbidden
 x-contract-test-strategy:
-  status: estrategia-para-aprobacion
+  status: APROBADA
+  approval-date: 2026-12-10
+  operational-enablement: pendiente-de-evidencia-de-gates
   test-data:
     synthetic-only: true
     production-data: forbidden
@@ -432,7 +449,9 @@ x-contract-test-strategy:
     - no-production-collection-access
   dual-write-or-backfill-authorized-by-test-pass: false
 x-reconciliation:
-  status: propuesta-para-aprobacion
+  status: APROBADA
+  approval-date: 2026-12-10
+  operational-enablement: pendiente-de-habilitacion-operativa
   owner: consumer-for-business-result-and-logbook-for-central-state
   correlation-key:
     - idConsumidor
@@ -502,7 +521,7 @@ x-reconciliation:
   reconciliation-endpoint-decision: included-in-v1
   bruno-folder-status: carpeta-creada-sin-requests-de-reconciliacion
 x-state-machine:
-  contract-version: 1.0
+  contract-version: 1.1.0
   compatibility:
     technical-field: estadoAuditoria
     functional-field: estadoCambio

@@ -1,5 +1,8 @@
 # Logbook module
 
+**Estrategia y contrato:** **APROBADOS** el 10/12/2026. La habilitación
+operativa conserva los controles de allowlist, persistencia, rollback y routing.
+
 This bounded context owns the Portal-Divisas audit capability. Its layers are
 kept independent from any reference-only modules:
 

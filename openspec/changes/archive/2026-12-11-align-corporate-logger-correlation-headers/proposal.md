@@ -82,13 +82,15 @@ documentos ni cambio de persistencia.
   inventario `docs/contract/logbook-inventory.md`, matriz
   `docs/security/logbook-security-matrix.md` y registro de consumidores
   descrito en el inventario.
-- **Riesgos y gaps:** consumidores directos podrían depender de los headers
-  retirados; la redacción puede reducir contexto diagnóstico; el monitoreo
-  corporativo requiere configuración válida; la aprobación de consumidores y
-  la publicación de la versión 1.1.0 siguen pendientes.
-- **Aprobaciones pendientes:** owner de Bitácora, consumidores afectados,
-  seguridad, arquitectura, datos y autorización de publicación del contrato
-  breaking.
+- **Riesgos y gaps aceptados:** consumidores directos podrían depender de los
+  headers retirados; la redacción puede reducir contexto diagnóstico; el
+  monitoreo corporativo requiere configuración válida. La estrategia y la
+  publicación de la versión 1.1.0 quedaron aprobadas explícitamente el
+  10/12/2026.
+- **Aprobaciones:** owner de Bitácora, consumidores afectados, seguridad,
+  arquitectura, datos y autorización de publicación del contrato breaking
+  quedan registradas como aprobadas por el solicitante; no se copian nombres,
+  correos ni contenido de comunicaciones corporativas.
 - **Rollback:** revertir código/configuración y regresar el routing a la
   versión contractual anterior; no eliminar ni transformar documentos
   persistidos, índices ni datos.

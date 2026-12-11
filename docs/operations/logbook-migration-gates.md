@@ -1,5 +1,9 @@
 # Gates operativos de migración de Logbook
 
+**Estado de estrategia:** **APROBADA** el 10/12/2026 por autorización explícita
+del solicitante. Este documento conserva los controles técnicos necesarios para
+la habilitación operativa, shadow, cutover y rollback.
+
 ## Alcance y evidencia
 
 Este documento define los controles para coexistir con Java y operar el
@@ -196,10 +200,11 @@ de ese servicio.
 
 ## 7.4 Aprobaciones
 
-El solicitante declara aprobación explícita para seguridad, owner de datos,
-consumidores, operación y cutover/rollback. La referencia se conserva como
-aprobación del solicitante en la sesión de implementación, sin copiar nombres,
-correos ni contenido de comunicaciones corporativas.
+El solicitante declara aprobación explícita de la estrategia de seguridad,
+owner de datos, consumidores, operación y cutover/rollback el 10/12/2026. La
+referencia se conserva como aprobación del solicitante en la sesión de
+implementación, sin copiar nombres, correos ni contenido de comunicaciones
+corporativas.
 
 La aprobación no sustituye la evidencia técnica de un preflight exitoso,
 rollback probado u ownership reconciliado. La paridad del tercer flujo queda
