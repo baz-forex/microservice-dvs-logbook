@@ -1,5 +1,9 @@
 # Prompt de implementación: integración transaccional con Bitácora
 
+**Estrategia:** **APROBADA** el 10/12/2026. La aprobación documental no
+autoriza por sí sola cambios de datos, dual-write, backfill ni habilitación
+productiva sin completar los gates operativos.
+
 Puedes copiar y pegar este prompt en el proyecto `microservice-dvs-logbook`.
 
 ---
@@ -285,7 +289,8 @@ Guardar fechas en UTC como BSON Date; serializar ejemplos como ISO-8601 con
 `estadoAnterior`, `estadoNuevo`, `codigoMotivo`, `fechaTransicion` y,
 cuando aplique, `idCorrelacion`.
 
-Índice único propuesto, sujeto a aprobación del owner de datos:
+Índice único aprobado para la estrategia el 10/12/2026; su creación efectiva
+queda sujeta al gate de infraestructura y a autorización explícita:
 
 ```javascript
 {

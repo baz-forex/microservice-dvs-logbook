@@ -127,10 +127,11 @@ pertenece al mecanismo corporativo de logging/monitoreo y no al colector local.
 
 La eliminación de headers de respuesta y de observabilidad se tratará como
 breaking change conforme a la política del contrato. Se conservará el
-artefacto histórico y se preparará una nueva versión contractual de OpenAPI,
+artefacto histórico y se preparó una nueva versión contractual de OpenAPI,
 con los cuatro headers vigentes: `token`, `x-id-acceso`, `x-id-consumidor` y
-`x-id-correlacion`. La publicación y el cambio de versión URI requerirán la
-aprobación correspondiente antes de habilitar consumidores.
+`x-id-correlacion`. La estrategia y la publicación de la versión 1.1.0 fueron
+aprobadas explícitamente el 10/12/2026; la habilitación conserva los gates
+operativos, routing y rollback.
 
 ## Risks / Trade-offs
 

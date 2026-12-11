@@ -198,6 +198,9 @@ MongoDB, DocumentDB ni servicios externos.
 
 ## Logging, correlación y monitoreo
 
+**Estrategia de observabilidad y contrato:** **APROBADA** el 10/12/2026. La
+aprobación estratégica no sustituye los gates de habilitación operativa.
+
 | Área | Configuración o comportamiento |
 | ---- | ------------------------------ |
 | Registro HTTP | Las solicitudes se registran con el formato corporativo de `@gs/logger` y `express-winston`. |

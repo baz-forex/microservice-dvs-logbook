@@ -1,5 +1,10 @@
 # Proposal
 
+**Estado de estrategia:** **APROBADA** el 10/12/2026 por autorización explícita
+del solicitante. La aprobación cubre contrato, seguridad, datos, operación,
+reconciliación, rollback y consumidores; la habilitación productiva continúa
+sujeta a los gates y a la evidencia pendiente.
+
 ## Why
 
 Los consumidores necesitan coordinar un cambio de negocio con una auditoría
@@ -118,8 +123,8 @@ incumpla cualquiera de estas reglas no estará lista para aplicar ni habilitar.
 Las pruebas deberán usar fixtures sintéticos y colecciones temporales. La
 prueba de unicidad requiere MongoDB/DocumentDB real de prueba con el índice
 único habilitado; un mock basado sólo en `find` no es suficiente. La creación
-del índice productivo queda sujeta a aprobación del owner de datos y a un gate
-de despliegue separado.
+del índice productivo queda sujeta a un gate de despliegue separado y a la
+validación del ambiente; la estrategia está aprobada.
 
 ### Evidencia, riesgos y gates
 
@@ -130,9 +135,11 @@ de despliegue separado.
 - **Riesgos:** duplicidad bajo concurrencia, confirmación sin cambio efectivo,
   pérdida de respuesta, expiración durante una operación, contradicciones entre
   Bitácora y el consumidor, exposición de snapshots y divergencia Java/Bruno.
-- **Aprobaciones pendientes:** owner de datos para
-  `operacionesAuditoria` e índice, seguridad para allowlist/redacción, owners
-  consumidores para políticas y reconciliación, y aprobación de cutover.
+- **Aprobaciones:** owner de datos para `operacionesAuditoria` e índice,
+  seguridad para allowlist/redacción, owners consumidores para políticas y
+  reconciliación, y cutover quedan cubiertos por la aprobación explícita del
+  solicitante del 10/12/2026. La evidencia de ejecución y los gates técnicos
+  permanecen pendientes cuando corresponda.
 - **Rollback:** deshabilitar las rutas nuevas y volver el tráfico al contrato
   legacy/owner aprobado sin borrar ni transformar documentos; conservar la
   evidencia de coordinación para diagnóstico.
