@@ -172,15 +172,16 @@ ese servicio.
 ### Requirement: Usar headers canónicos de Bitácora
 
 Las operaciones de Bitácora SHALL usar `x-id-consumidor` para identificar al
-consumidor y `x-id-correlacion` para correlacionar la solicitud, sin aceptar
-los nombres legacy ni headers de solicitud o traza como transporte.
+consumidor y `x-id-correlacion` para correlacionar la solicitud. El header de
+correlación SHALL ser opcional en entrada, sin aceptar los nombres legacy como
+transporte ni cambiar la autorización o la idempotencia.
 
 #### Scenario: Solicitud con headers canónicos
 
 - **WHEN** una solicitud autenticada contiene `x-id-consumidor` autorizado y
   `x-id-correlacion`
-- **THEN** la operación SHALL usar esos valores para autorización y correlación,
-  sin leer headers legacy, `x-id-solicitud` ni `x-id-traza`
+- **THEN** la operación SHALL usar esos valores para autorización y
+  correlación, sin leer headers legacy
 
 #### Scenario: Correlación ausente
 
