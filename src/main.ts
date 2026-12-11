@@ -48,7 +48,7 @@ export async function createApplication(options: AppModuleOptions = {}) {
     .setTitle("Logbook Divisas")
     .setDescription("Portal-Divisas audit and logbook API")
     .addServer(`${config.microserviceUrl}${config.microservicePath}`)
-    .setVersion("1.0")
+    .setVersion("1.1.0")
     .addApiKey(
       { type: "apiKey", name: config.proxyHeaderName, in: "header" },
       "proxy-token",

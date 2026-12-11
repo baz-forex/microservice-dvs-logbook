@@ -291,7 +291,9 @@ Las cinco rutas de coordinación están documentadas, pero permanecen
 deshabilitadas hasta cerrar los gates de seguridad, persistencia, concurrencia,
 datos, rollback y cutover. Todas requieren `token`, `x-id-acceso`,
 `x-id-consumidor` y aceptan opcionalmente `x-id-correlacion`; si falta, el
-servicio lo genera.
+servicio lo genera. En el documento OpenAPI, esa visibilidad explícita aplica
+únicamente a las seis operaciones bajo `/interno/eventos-de-auditoria`; las dos
+rutas legacy `/api/bitacora` no reciben el parámetro por herencia accidental.
 
 La coordinación se persiste en
 `MonitoreoClientes.operacionesAuditoria`; el evento histórico final continúa en

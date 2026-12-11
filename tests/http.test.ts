@@ -97,6 +97,52 @@ describe('Logbook HTTP smoke', () => {
     const { app, config, openApiDocument } = await createTestApplication();
     await app.init();
 
+    expect(openApiDocument.info.version).toBe('1.1.0');
+    const internalOperations = Object.entries(openApiDocument.paths)
+      .filter(([path]) => path.includes('/interno/eventos-de-auditoria'))
+      .flatMap(([path, pathItem]) =>
+        Object.entries(pathItem ?? {})
+          .filter(([method]) => method !== 'parameters')
+          .map(([method, operation]) => ({ path, method, operation }))
+      )
+      .filter(({ operation }) => typeof operation === 'object' && operation !== null) as Array<{
+        path: string;
+        method: string;
+        operation: {
+          parameters?: Array<{ in?: string; name?: string; required?: boolean }>;
+        };
+      }>;
+    expect(internalOperations).toHaveLength(6);
+    for (const { operation } of internalOperations) {
+      const headerParameters = operation.parameters?.filter(
+        (parameter) => parameter.in === 'header'
+      ) ?? [];
+      for (const name of ['token', 'x-id-acceso', 'x-id-consumidor']) {
+        expect(headerParameters).toEqual(expect.arrayContaining([
+          expect.objectContaining({ name, required: true })
+        ]));
+      }
+      expect(headerParameters).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          name: 'x-id-correlacion',
+          required: false
+        })
+      ]));
+    }
+    const legacyOperations = Object.entries(openApiDocument.paths)
+      .filter(([path]) => path.includes('/api/bitacora'))
+      .flatMap(([, pathItem]) =>
+        Object.entries(pathItem ?? {})
+          .filter(([method]) => method !== 'parameters')
+          .map(([, operation]) => operation)
+      );
+    expect(legacyOperations).toHaveLength(2);
+    for (const operation of legacyOperations) {
+      expect(operation?.parameters ?? []).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ in: 'header', name: 'x-id-correlacion' })
+      ]));
+    }
+
     const logbookOperations = Object.values(openApiDocument.paths)
       .flatMap((pathItem) => Object.values(pathItem ?? {}))
       .filter((operation): operation is NonNullable<typeof operation> =>

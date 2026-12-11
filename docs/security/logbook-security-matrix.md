@@ -23,6 +23,14 @@ fallback. Ambos nombres legacy sólo aparecen como evidencia histórica.
 | Consultar coordinación TO-BE | `GET /interno/eventos-de-auditoria/{claveIdempotencia}` | Consumidor autorizado | `ProxyAuthGuard` + `KeysGuard`, antes de `AuditConsumerGuard` | Consulta limitada a `x-id-consumidor` autenticado | `401`/`403`/`404`, sin revelar operaciones ajenas |
 | Reconciliar coordinación TO-BE | `POST /interno/eventos-de-auditoria/reconciliacion` | Consumidor autorizado | `ProxyAuthGuard` + `KeysGuard`, antes de `AuditConsumerGuard` | Consumidor confiable y operación perteneciente al principal | `401`/`403`, sin alterar evidencia ajena |
 
+## Visibilidad OpenAPI de headers
+
+Las seis operaciones bajo `/interno/eventos-de-auditoria` declaran en OpenAPI
+`token`, `x-id-acceso` y `x-id-consumidor` como headers requeridos, además de
+`x-id-correlacion` como header opcional. Las operaciones legacy
+`/api/bitacora` no declaran ese parámetro adicional; el runtime puede generar
+la correlación de respuesta cuando no recibe un header de entrada.
+
 La allowlist debe ser una configuración aprobada y auditable. No se considera
 válido autorizar por nombre enviado en el body o por `moduleId`. Se acepta como
 premisa aprobada que el proxy elimina cualquier `x-id-consumidor` entrante,

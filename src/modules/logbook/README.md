@@ -114,6 +114,12 @@ concurrency, rollback and cutover gates are approved. They use
 `MonitoreoClientes.bitacoraPortalDivisas` only for the final historical event.
 The simple registration endpoint keeps its independent legacy semantics.
 
+OpenAPI declares `token`, `x-id-acceso` and `x-id-consumidor` as required on all
+six internal operations and declares `x-id-correlacion` as optional on those
+operations only. The legacy `/api/bitacora` operations do not inherit that
+optional parameter. Missing correlation input is still generated and propagated
+by the runtime.
+
 All logbook error envelopes use
 `<status>.Portal-Divisas-Configuraciones-Bitacora.<status><status>`, `info`,
 and the singular `detalle` array. The corresponding `x-codigo`, `x-info` and
