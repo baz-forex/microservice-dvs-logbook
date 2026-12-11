@@ -105,6 +105,20 @@ describe('HTTP logger sanitization', () => {
     expect(config.responseWhitelist).toEqual(['statusCode']);
   });
 
+  it('normalizes URLs by removing query strings and bounding their length', () => {
+    const config = createLoggerHttpConfig({}) as unknown as {
+      requestFilter: (request: unknown, property: string) => unknown;
+    };
+    const normalized = config.requestFilter({
+      originalUrl: `/interno/eventos-de-auditoria?token=synthetic-token&email=synthetic@example.invalid${'x'.repeat(600)}`
+    }, 'originalUrl');
+
+    expect(normalized).toBe('/interno/eventos-de-auditoria');
+    expect(String(normalized)).not.toContain('synthetic-token');
+    expect(String(normalized)).not.toContain('synthetic@example.invalid');
+    expect(String(normalized).length).toBeLessThanOrEqual(512);
+  });
+
   it('redacts sensitive messages emitted by the corporate key dependency', () => {
     const delegate = {
       log: vi.fn(),

@@ -102,7 +102,9 @@
 
 ## Workflow follow-up
 
-- Obtener aprobación del cambio contractual y de consumidores antes de
-  habilitar la nueva versión.
+- La aprobación contractual de `Portal-Divisas-Configuraciones-Bitacora` v1.1.0
+  quedó registrada el 10/12/2026. Sólo permanecen los gates operativos,
+  evidencia de ambiente y la aprobación de habilitación de consumidores antes
+  de dirigir tráfico a la nueva versión.
 - Ejecutar `openspec verify` después de implementar y antes de archivar el
   cambio.

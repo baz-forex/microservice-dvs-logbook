@@ -67,13 +67,29 @@ o ejecutar cualquier operación protegida de Bitácora.
 
 ### Requirement: Documentación OpenAPI de seguridad corporativa
 
-El contrato OpenAPI de las operaciones de Bitácora MUST declarar como headers requeridos el token de proxy configurado, `x-id-acceso` y `x-id-consumidor`, sin exponer sus valores. Los headers corporativos SHALL aparecer como parámetros requeridos en cada operación, además de conservar sus esquemas de seguridad.
+El contrato OpenAPI de las operaciones de Bitácora MUST declarar como headers
+requeridos el token de proxy configurado, `x-id-acceso` y `x-id-consumidor`,
+además de declarar `x-id-correlacion` como header opcional de correlación en
+cada operación bajo `/interno/eventos-de-auditoria`, sin exponer valores de
+credenciales. Los headers corporativos SHALL aparecer como parámetros en cada
+operación, además de conservar sus esquemas de seguridad.
 
 #### Scenario: Headers visibles en todas las operaciones
 
 - **WHEN** se genera el documento OpenAPI de `LogbookController`
-- **THEN** cada operación de Bitácora SHALL declarar como parámetros requeridos el header de proxy configurado, `x-id-acceso` y `x-id-consumidor`
+- **THEN** cada operación bajo `/interno/eventos-de-auditoria` SHALL declarar
+  como parámetros requeridos el header de proxy configurado, `x-id-acceso` y
+  `x-id-consumidor`
+- **AND** SHALL declarar `x-id-correlacion` como parámetro opcional
 - **AND** SHALL conservar los requisitos de seguridad para el token de proxy configurado y `x-id-acceso`
+
+#### Scenario: Cobertura de endpoints de auditoría
+
+- **WHEN** se revisan las operaciones documentadas bajo
+  `/interno/eventos-de-auditoria`
+- **THEN** `POST` base, `preparar`, `confirmar`, `cancelar`,
+  `reconciliacion` y `GET` por `claveIdempotencia` SHALL mostrar
+  `x-id-correlacion` como header opcional
 
 #### Scenario: Nombres configurables
 

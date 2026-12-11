@@ -86,6 +86,11 @@ export class LogbookController {
     summary: 'Registra un evento de auditoría servicio-a-servicio',
     description: 'La correlación y el identificador se generan en el contexto del servicio.'
   })
+  @ApiHeader({
+    name: 'x-id-correlacion',
+    required: false,
+    description: 'Identificador opcional de correlación; se genera si no se envía.'
+  })
   @ApiResponseDoc({
     status: HttpStatus.CREATED,
     schema: {
@@ -205,6 +210,11 @@ export class LogbookController {
   @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Prepara una auditoría coordinada' })
+  @ApiHeader({
+    name: 'x-id-correlacion',
+    required: false,
+    description: 'Identificador opcional de correlación; se genera si no se envía.'
+  })
   @ApiResponseDoc({ status: HttpStatus.CREATED, description: 'Reserva creada.' })
   @ApiResponseDoc({ status: HttpStatus.BAD_REQUEST, description: 'Payload inválido.' })
   @ApiResponseDoc({ status: HttpStatus.CONFLICT, description: 'Conflicto de idempotencia.' })
@@ -233,6 +243,11 @@ export class LogbookController {
   @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Confirma una auditoría coordinada' })
+  @ApiHeader({
+    name: 'x-id-correlacion',
+    required: false,
+    description: 'Identificador opcional de correlación; se genera si no se envía.'
+  })
   @ApiResponseDoc({ status: HttpStatus.OK, description: 'Operación confirmada o repetición compatible.' })
   @ApiResponseDoc({ status: HttpStatus.NOT_FOUND, description: 'Operación inexistente.' })
   @ApiResponseDoc({ status: HttpStatus.CONFLICT, description: 'Transición incompatible.' })
@@ -260,6 +275,11 @@ export class LogbookController {
   @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Cancela una auditoría coordinada' })
+  @ApiHeader({
+    name: 'x-id-correlacion',
+    required: false,
+    description: 'Identificador opcional de correlación; se genera si no se envía.'
+  })
   @ApiResponseDoc({ status: HttpStatus.OK, description: 'Operación cancelada.' })
   @ApiResponseDoc({ status: HttpStatus.NOT_FOUND, description: 'Operación inexistente.' })
   @ApiResponseDoc({ status: HttpStatus.CONFLICT, description: 'Transición incompatible.' })
@@ -288,6 +308,11 @@ export class LogbookController {
   @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Consulta una auditoría coordinada' })
+  @ApiHeader({
+    name: 'x-id-correlacion',
+    required: false,
+    description: 'Identificador opcional de correlación; se genera si no se envía.'
+  })
   @ApiResponseDoc({ status: HttpStatus.OK, description: 'Estado de coordinación.' })
   @ApiResponseDoc({ status: HttpStatus.NOT_FOUND, description: 'Operación inexistente o de otro consumidor.' })
   async getAuditCoordination(
@@ -310,6 +335,11 @@ export class LogbookController {
   @UseGuards(AuditConsumerGuard)
   @UseEncryptionV2(null, null)
   @ApiOperation({ summary: 'Reconcilia una auditoría coordinada' })
+  @ApiHeader({
+    name: 'x-id-correlacion',
+    required: false,
+    description: 'Identificador opcional de correlación; se genera si no se envía.'
+  })
   @ApiResponseDoc({ status: HttpStatus.OK, description: 'Resultado reconciliado.' })
   @ApiResponseDoc({ status: HttpStatus.NOT_FOUND, description: 'Operación inexistente.' })
   @ApiResponseDoc({ status: HttpStatus.CONFLICT, description: 'Transición incompatible.' })

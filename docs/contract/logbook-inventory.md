@@ -103,6 +103,14 @@ rollback.
 
 ### 0.1 Responsables
 
+En la especificación OpenAPI, `token`, `x-id-acceso` y `x-id-consumidor` son
+headers requeridos en las seis operaciones bajo
+`/interno/eventos-de-auditoria`. `x-id-correlacion` se muestra como header
+opcional únicamente en esas seis operaciones; las rutas legacy
+`/api/bitacora` conservan su superficie OpenAPI sin ese parámetro accidental.
+Cuando falta el header en runtime, la correlación canónica se genera y se
+propaga sin modificar esta visibilidad contractual.
+
 | Responsabilidad                          | Responsable o fuente                                                       | Estado                                                                                                                                                                                                         | Regla de evidencia                                                                                                                              |
 | ---------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Owner técnico de Bitácora                | Monitoreo de operaciones, Área del Corporativo                             | Declarado por el solicitante                                                                                                                                                                                   | La responsabilidad técnica y las decisiones de ownership deben coordinarse con esta área.                                                       |
