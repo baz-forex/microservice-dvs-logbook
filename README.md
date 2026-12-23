@@ -350,6 +350,22 @@ ejecuta backfill, dual-write ni fallback y no se borra ni modifica
 `MonitoreoClientes.bitacoraPortalDivisas`. La versión anterior puede ignorar el
 header adicional.
 
+## Arquitectura
+
+El módulo de Bitácora sigue arquitectura hexagonal y DDD estricto:
+
+```text
+presentation -> application -> domain <- infrastructure
+```
+
+- `presentation`: controladores, DTOs, headers y serialización.
+- `application`: casos de uso.
+- `domain`: modelos, reglas e interfaces.
+- `infrastructure`: repositorios, proxy y adaptadores de persistencia.
+
+El dominio no depende de NestJS, HTTP, MongoDB ni otros detalles de
+infraestructura.
+
 ## Pruebas y validaciones
 
 ```bash
@@ -424,7 +440,7 @@ microservicio.
 - [Configuración y validación de variables de ambiente](docs/validacion-variables-ambiente.md)
 - [Integración del logger corporativo](docs/winston-logger-integration.md)
 
-## 2. Configuración y ejecución
+## Configuración complementaria y contrato
 
 ### Modos de persistencia
 
@@ -453,7 +469,7 @@ con otra versión de Node.js.
 
 `MICROSERVICE_PREFIX` y `MICROSERVICE_VERSION` forman el prefijo global de las URLs. Health y Swagger también lo utilizan.
 
-## 3. Comandos
+### Comandos de validación
 
 | Comando                                   | Uso                        | Nota importante                                                              |
 | ----------------------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
@@ -491,9 +507,9 @@ referencia externa, no una suite implementada ni ejecutada por este microservici
 
 > `pnpm smoke` no lee `MICROSERVICE_PORT`, `MICROSERVICE_PREFIX` ni `MICROSERVICE_VERSION`. Úsalo solo con un servidor compatible con `PORT` y `/health`.
 
-## 4. Contrato HTTP y seguridad
+### Contrato HTTP y seguridad
 
-### Referencia externa: contrato legacy de Catálogos
+#### Referencia externa: contrato legacy de Catálogos
 
 Catálogos no es parte de este microservicio y no tiene módulo, endpoints ni
 persistencia local aquí. La siguiente información sirve únicamente para
@@ -517,7 +533,7 @@ Rutas de escritura relevantes:
 
 Las divisas nuevas y sus límites generados comienzan inactivos, igual que en Java legacy.
 
-### Contrato HTTP de `logbook`
+#### Contrato HTTP de `logbook`
 
 Las consultas centrales conservan el casing legacy y el envelope de
 `Portal-Divisas`:
@@ -535,7 +551,7 @@ cuando una auditoría requerida falla. La colección central es
 `MonitoreoClientes.bitacoraPortalDivisas`; no se deben leer colecciones de
 otros bounded contexts sin owner, contrato y ACL aprobados.
 
-### Headers y responsabilidades
+#### Headers y responsabilidades
 
 | Header / componente          | Responsabilidad                                       |
 | ---------------------------- | ----------------------------------------------------- |
@@ -550,7 +566,7 @@ No registres valores de tokens ni headers. Redacta credenciales y PII en logs,
 métricas, trazas y fixtures. Conserva únicamente `idCorrelacion`, operación,
 estado y latencia; no hay gateway local ni métricas operativas en memoria.
 
-### Contrato nuevo de coordinación de auditoría
+#### Contrato nuevo de coordinación de auditoría
 
 La API de coordinación de auditoría (`preparar`, `confirmar`, `cancelar` y
 `reconciliación`) no existe en el servicio Java legacy ni en sus fixtures
