@@ -176,9 +176,9 @@ sobrescribirse mediante `.env.example`.
 
 ### Comandos
 
-| Comando      | Descripción |
-| ------------ | ----------- |
-| `pnpm build` | Compila `src` y genera la salida en `dist/`. |
+| Comando      | Descripción                                             |
+| ------------ | ------------------------------------------------------- |
+| `pnpm build` | Compila `src` y genera la salida en `dist/`.            |
 | `pnpm start` | Ejecuta la aplicación compilada. Requiere `pnpm build`. |
 
 ### Rutas operativas
@@ -186,12 +186,12 @@ sobrescribirse mediante `.env.example`.
 Las URLs se construyen a partir de `MICROSERVICE_URL`,
 `MICROSERVICE_PREFIX` y `MICROSERVICE_VERSION`.
 
-| Servicio          | Método | Ruta sin prefijo    | Ruta local configurada |
-| ----------------- | ------ | ------------------- | ---------------------- |
-| Health            | GET    | `/v1/health`        | `/portal-divisas/configuraciones/bitacora/v1/health` |
-| Status            | GET    | `/v1/status`        | `/portal-divisas/configuraciones/bitacora/v1/status` |
-| Swagger UI        | GET    | `/v1/swagger`       | `/portal-divisas/configuraciones/bitacora/v1/swagger` |
-| Documento OpenAPI | GET    | `/v1/swagger-json`  | `/portal-divisas/configuraciones/bitacora/v1/swagger-json` |
+| Servicio          | Método | Ruta sin prefijo   | Ruta local configurada                                     |
+| ----------------- | ------ | ------------------ | ---------------------------------------------------------- |
+| Health            | GET    | `/v1/health`       | `/portal-divisas/configuraciones/bitacora/v1/health`       |
+| Status            | GET    | `/v1/status`       | `/portal-divisas/configuraciones/bitacora/v1/status`       |
+| Swagger UI        | GET    | `/v1/swagger`      | `/portal-divisas/configuraciones/bitacora/v1/swagger`      |
+| Documento OpenAPI | GET    | `/v1/swagger-json` | `/portal-divisas/configuraciones/bitacora/v1/swagger-json` |
 
 Health y Status son comprobaciones básicas; no validan la conectividad con
 MongoDB, DocumentDB ni servicios externos.
@@ -201,13 +201,13 @@ MongoDB, DocumentDB ni servicios externos.
 **Estrategia de observabilidad y contrato:** **APROBADA** el 10/12/2026. La
 aprobación estratégica no sustituye los gates de habilitación operativa.
 
-| Área | Configuración o comportamiento |
-| ---- | ------------------------------ |
-| Registro HTTP | Las solicitudes se registran con el formato corporativo de `@gs/logger` y `express-winston`. |
-| Correlación | El middleware acepta `x-id-correlacion`, lo genera cuando falta y sólo lo propaga como `x-id-correlacion`. |
-| Envelope de respuesta | El identificador se incluye como `folio` cuando corresponde. |
-| Redacción | Headers, cuerpos y respuestas pasan por un filtro de redacción. |
-| Datos excluidos | No se registran valores de `token`, `x-id-acceso`, `x-id-consumidor`, `idConsumidor`, credenciales, llaves, PII ni otros campos sensibles. |
+| Área                  | Configuración o comportamiento                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Registro HTTP         | Las solicitudes se registran con el formato corporativo de `@gs/logger` y `express-winston`.                                               |
+| Correlación           | El middleware acepta `x-id-correlacion`, lo genera cuando falta y sólo lo propaga como `x-id-correlacion`.                                 |
+| Envelope de respuesta | El identificador se incluye como `folio` cuando corresponde.                                                                               |
+| Redacción             | Headers, cuerpos y respuestas pasan por un filtro de redacción.                                                                            |
+| Datos excluidos       | No se registran valores de `token`, `x-id-acceso`, `x-id-consumidor`, `idConsumidor`, credenciales, llaves, PII ni otros campos sensibles. |
 
 El transporte canónico de Bitácora usa únicamente `x-id-consumidor` y
 `x-id-correlacion`. Los nombres legacy sólo se conservan como evidencia
@@ -216,12 +216,12 @@ Este microservicio recibe solicitudes directas y no implementa un gateway local.
 
 ### Monitoreo corporativo
 
-| Variable o condición | Comportamiento |
-| -------------------- | -------------- |
-| `AWS_LOG_ENABLED=false` | Deshabilita `MonitoringModule` y permite trabajar localmente sin configuración de envío a AWS. |
+| Variable o condición                        | Comportamiento                                                                                                                               |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AWS_LOG_ENABLED=false`                     | Deshabilita `MonitoringModule` y permite trabajar localmente sin configuración de envío a AWS.                                               |
 | Variable omitida o con cualquier otro valor | Habilita el monitoreo y requiere `AWS_LOG_REGION`, `AWS_LOG_BUCKET`, `AWS_LOG_PREFIX`, `AWS_LOG_MAX_SIZE` y un `TEMP_FILES_PATH` utilizable. |
-| `AWS_LOG_UPLOAD_INTERVAL` | Opcional; usa `10000` milisegundos por defecto. |
-| `LOG_LEVEL` | Opcional; usa `info` por defecto. |
+| `AWS_LOG_UPLOAD_INTERVAL`                   | Opcional; usa `10000` milisegundos por defecto.                                                                                              |
+| `LOG_LEVEL`                                 | Opcional; usa `info` por defecto.                                                                                                            |
 
 Consulta la [guía de integración del logger](docs/winston-logger-integration.md)
 y la [validación de variables de ambiente](docs/validacion-variables-ambiente.md)
@@ -254,16 +254,16 @@ el cliente, autentica al consumidor y reinserta el header confiable. Este
 repositorio consume ese contrato; no configura ni verifica el comportamiento
 del proxy.
 
-| Método | Ruta                            | Descripción                                          |
-| ------ | ------------------------------- | ---------------------------------------------------- |
-| POST   | `/interno/eventos-de-auditoria` | Registra un evento de auditoría servicio-a-servicio. |
-| POST   | `/api/bitacora`                 | Consulta eventos por módulo, fechas y usuario.       |
-| GET    | `/api/bitacora/:idBitacora`     | Consulta un evento por identificador.                |
-| POST   | `/interno/eventos-de-auditoria/preparar` | Reserva una auditoría antes del cambio de negocio (TO-BE). |
-| POST   | `/interno/eventos-de-auditoria/confirmar` | Confirma un cambio aplicado (TO-BE). |
-| POST   | `/interno/eventos-de-auditoria/cancelar` | Cancela una reserva sin cambio efectivo (TO-BE). |
-| POST   | `/interno/eventos-de-auditoria/reconciliacion` | Resuelve un resultado incierto o inconsistente (TO-BE). |
-| GET    | `/interno/eventos-de-auditoria/{claveIdempotencia}` | Consulta el estado coordinado (TO-BE). |
+| Método | Ruta                                                | Descripción                                                |
+| ------ | --------------------------------------------------- | ---------------------------------------------------------- |
+| POST   | `/interno/eventos-de-auditoria`                     | Registra un evento de auditoría servicio-a-servicio.       |
+| POST   | `/api/bitacora`                                     | Consulta eventos por módulo, fechas y usuario.             |
+| GET    | `/api/bitacora/:idBitacora`                         | Consulta un evento por identificador.                      |
+| POST   | `/interno/eventos-de-auditoria/preparar`            | Reserva una auditoría antes del cambio de negocio (TO-BE). |
+| POST   | `/interno/eventos-de-auditoria/confirmar`           | Confirma un cambio aplicado (TO-BE).                       |
+| POST   | `/interno/eventos-de-auditoria/cancelar`            | Cancela una reserva sin cambio efectivo (TO-BE).           |
+| POST   | `/interno/eventos-de-auditoria/reconciliacion`      | Resuelve un resultado incierto o inconsistente (TO-BE).    |
+| GET    | `/interno/eventos-de-auditoria/{claveIdempotencia}` | Consulta el estado coordinado (TO-BE).                     |
 
 ### Registrar un evento
 
@@ -336,7 +336,7 @@ El despliegue debe realizarse por versión y routing:
    aprobados en `LOGBOOK_ALLOWED_CONSUMERS`;
 2. desplegar la versión nueva sin modificar datos ni configuración del proxy;
 3. dirigir tráfico de forma gradual y validar operaciones permitidas, rechazos
-    `401/403`, latencia y errores mediante `x-id-correlacion`, sin registrar
+   `401/403`, latencia y errores mediante `x-id-correlacion`, sin registrar
    identidades;
 4. completar el routing cuando los consumidores previstos usen el contrato.
 
@@ -349,22 +349,6 @@ El rollback no revierte datos: los eventos ya persistidos se conservan, no se
 ejecuta backfill, dual-write ni fallback y no se borra ni modifica
 `MonitoreoClientes.bitacoraPortalDivisas`. La versión anterior puede ignorar el
 header adicional.
-
-## Arquitectura
-
-El módulo de Bitácora sigue arquitectura hexagonal y DDD estricto:
-
-```text
-presentation -> application -> domain <- infrastructure
-```
-
-- `presentation`: controladores, DTOs, headers y serialización.
-- `application`: casos de uso.
-- `domain`: modelos, reglas e interfaces.
-- `infrastructure`: repositorios, proxy y adaptadores de persistencia.
-
-El dominio no depende de NestJS, HTTP, MongoDB ni otros detalles de
-infraestructura.
 
 ## Pruebas y validaciones
 
@@ -392,10 +376,10 @@ o la frontera de logging. No se modifican archivos de `node_modules`.
 `dist-tools/` contiene JavaScript generado para ejecutar herramientas que no
 forman parte del arranque del microservicio:
 
-| Archivo | Propósito |
-| ------- | --------- |
+| Archivo                                      | Propósito                                                                                                                           |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `dist-tools/tests/parity/compare-logbook.js` | Compara `POST /api/bitacora` entre Java y NestJS, clasificando status, envelope/resultado, orden, correlación y umbral de latencia. |
-| `dist-tools/src/common/normalizer.js` | Versión compilada del normalizador usado por la prueba de paridad. |
+| `dist-tools/src/common/normalizer.js`        | Versión compilada del normalizador usado por la prueba de paridad.                                                                  |
 
 Se generan con el siguiente comando:
 
@@ -409,11 +393,11 @@ uses como fuente; realiza los cambios en `src/` o `tests/` y vuelve a ejecutar
 
 ### Pruebas opcionales con dependencias externas
 
-| Comando | Requisito |
-| ------- | --------- |
-| `pnpm test:e2e` | Requiere `GATEWAY_BASE_URL`. |
-| `pnpm test:parity` | Requiere `JAVA_BASE_URL` y `NEST_BASE_URL`. |
-| `pnpm test:parity:logbook` | Requiere `JAVA_BASE_URL` y `NEST_BASE_URL`; acepta `PARITY_LOGBOOK_*` y `PARITY_MAX_LATENCY_DELTA_MS`. |
+| Comando                       | Requisito                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `pnpm test:e2e`               | Requiere `GATEWAY_BASE_URL`.                                                                           |
+| `pnpm test:parity`            | Requiere `JAVA_BASE_URL` y `NEST_BASE_URL`.                                                            |
+| `pnpm test:parity:logbook`    | Requiere `JAVA_BASE_URL` y `NEST_BASE_URL`; acepta `PARITY_LOGBOOK_*` y `PARITY_MAX_LATENCY_DELTA_MS`. |
 | `pnpm test:integration:mongo` | Usa una base/colección temporal sintética; permite `LOGBOOK_MONGO_TEST_URI` y `LOGBOOK_MONGO_TEST_DB`. |
 
 En la verificación local de este cambio, `pnpm test:contract` pasó las 14
@@ -439,3 +423,140 @@ microservicio.
 - [Validación de DocumentDB](docs/operations/documentdb-validation.md)
 - [Configuración y validación de variables de ambiente](docs/validacion-variables-ambiente.md)
 - [Integración del logger corporativo](docs/winston-logger-integration.md)
+
+## 2. Configuración y ejecución
+
+### Modos de persistencia
+
+| Condición                    | Repositorio utilizado | Configuración requerida                                                           |
+| ---------------------------- | --------------------- | --------------------------------------------------------------------------------- |
+| `NODE_ENV=test`              | Memoria               | Solo `MICROSERVICE_PORT`                                                          |
+| `USE_IN_MEMORY=true`         | Memoria               | Solo `MICROSERVICE_PORT`                                                          |
+| `DATABASE_ENGINE=mongodb`    | MongoDB               | `MONGO_URI`, `LOGBOOK_DB`, `LOGBOOK_COLLECTION` y `LOGBOOK_ALLOWED_CONSUMERS`     |
+| `DATABASE_ENGINE=documentdb` | DocumentDB            | `DOCUMENT_DB_*`, `LOGBOOK_DB`, `LOGBOOK_COLLECTION` y `LOGBOOK_ALLOWED_CONSUMERS` |
+
+Pasos locales:
+
+```bash
+nvm use
+cp .env.example .env
+./downloadeps.sh
+```
+
+**No uses `pnpm install` directamente para instalar las dependencias de este proyecto.** El script `./downloadeps.sh` es el flujo obligatorio porque configura temporalmente el acceso al repositorio privado de CodeArtifact.
+
+Ese script requiere Node.js `v26.12.1`, AWS CLI, un perfil con acceso a
+CodeArtifact y pnpm `12.5.1`; valida las versiones antes de instalar, administra
+temporalmente `.npmrc` y limpia las credenciales al terminar. `pnpm-workspace.yaml`
+usa `nodeVersion: 26.12.1` y `engineStrict: true` para rechazar instalaciones
+con otra versión de Node.js.
+
+`MICROSERVICE_PREFIX` y `MICROSERVICE_VERSION` forman el prefijo global de las URLs. Health y Swagger también lo utilizan.
+
+## 3. Comandos
+
+| Comando                                   | Uso                        | Nota importante                                                              |
+| ----------------------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `pnpm lint`                               | Validación TypeScript      | Ejecuta `tsc --noEmit`; no es un linter de estilo                            |
+| `pnpm type-check`                         | Validación TypeScript      | Ejecuta la misma comprobación del compilador                                 |
+| `pnpm architecture`                       | Regla de arquitectura      | Revisa que el dominio de `logbook` no dependa de infraestructura             |
+| `pnpm test`                               | Suite Vitest completa      | Detecta `tests/**/*.test.ts`                                                 |
+| `pnpm exec vitest run tests/http.test.ts` | Una prueba específica      | Sustituye la ruta según sea necesario                                        |
+| `pnpm build`                              | Compilación de `src`       | Elimina y vuelve a crear `dist`                                              |
+| `pnpm start`                              | Ejecutar compilación       | Requiere haber ejecutado `pnpm build`                                        |
+| `pnpm start:dev`                          | Nest en modo watch         | Usa la configuración local                                                   |
+| `pnpm test:e2e`                           | Pruebas detrás del gateway | Comprueba routing, headers y formato básico; se omite sin `GATEWAY_BASE_URL` |
+| `pnpm test:parity:logbook`                | Comparación Java/Nest      | Compara una ruta de Bitácora; requiere las URLs configuradas por el script   |
+| `pnpm smoke`                              | Smoke de health            | Usa `PORT` (default `3000`) y `/health` sin prefijo                          |
+
+Verificación local recomendada:
+
+```bash
+pnpm lint && pnpm architecture && pnpm test
+```
+
+### Pruebas con dependencias externas
+
+Estas pruebas son opcionales para el desarrollo local y requieren recursos que no arrancan dentro de este repositorio:
+
+| Prueba           | Para qué sirve                                                                                                    | Requisito                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Contrato Bruno   | Referencia manual al contrato externo de las 14 operaciones legacy de Catálogos; no es una prueba de este paquete | Colección Java/Bruno externa, por ejemplo `../coleccion-bruno-apd/LEGACY/CATALOGOS` |
+| E2E gateway      | Verificación externa de routing; no prueba un módulo local de Catálogos ni sustituye pruebas de seguridad         | `GATEWAY_BASE_URL`                                                                  |
+| Parity Java/Nest | Compara una misma ruta y respuesta contra el API Java legacy y NestJS                                             | `JAVA_BASE_URL`, `NEST_BASE_URL`; `PARITY_ROUTE` es opcional                        |
+
+No asumas una ruta absoluta para la colección Bruno: cada desarrollador puede
+organizar sus repositorios de forma distinta. La colección de Catálogos es una
+referencia externa, no una suite implementada ni ejecutada por este microservicio.
+
+> `pnpm smoke` no lee `MICROSERVICE_PORT`, `MICROSERVICE_PREFIX` ni `MICROSERVICE_VERSION`. Úsalo solo con un servidor compatible con `PORT` y `/health`.
+
+## 4. Contrato HTTP y seguridad
+
+### Referencia externa: contrato legacy de Catálogos
+
+Catálogos no es parte de este microservicio y no tiene módulo, endpoints ni
+persistencia local aquí. La siguiente información sirve únicamente para
+consultar el contrato del servicio Java legacy y sus fixtures Bruno; no describe
+funcionalidad implementada en este repositorio.
+
+| Regla         | Debe conservarse                                 |
+| ------------- | ------------------------------------------------ |
+| Operaciones   | Las 14 operaciones legacy de catálogo            |
+| Casing        | Mayúsculas/minúsculas de las rutas legacy        |
+| Respuestas    | `codigo`, `mensaje`, `folio`, `info`, `detalles` |
+| Identificador | Códigos `Portal-Divisas`                         |
+| Exclusiones   | No registrar rutas TEF                           |
+
+Rutas de escritura relevantes:
+
+| Contexto          | Operación         | Método y ruta                           | Efecto                       |
+| ----------------- | ----------------- | --------------------------------------- | ---------------------------- |
+| `catalogs` legacy | Registrar divisa  | `POST /api/catalogos/divisas/registrar` | Crea la divisa y sus límites |
+| `catalogs` legacy | Actualizar divisa | `PUT /api/catalogos/divisas`            | Solo cambia `activo`         |
+
+Las divisas nuevas y sus límites generados comienzan inactivos, igual que en Java legacy.
+
+### Contrato HTTP de `logbook`
+
+Las consultas centrales conservan el casing legacy y el envelope de
+`Portal-Divisas`:
+
+| Método | Ruta                            | Propósito                                    |
+| ------ | ------------------------------- | -------------------------------------------- |
+| `POST` | `/api/bitacora`                 | Consulta eventos por módulo y filtros        |
+| `GET`  | `/api/bitacora/:idBitacora`     | Consulta un evento por identificador         |
+| `POST` | `/interno/eventos-de-auditoria` | Registra un evento servicio-a-servicio nuevo |
+
+El endpoint interno no existe en Java legacy. Requiere consumidor autenticado y
+autorizado por allowlist, usa `id` como clave de idempotencia y responde `201`
+con el identificador; un duplicado responde `409`. No debe habilitar bypass
+cuando una auditoría requerida falla. La colección central es
+`MonitoreoClientes.bitacoraPortalDivisas`; no se deben leer colecciones de
+otros bounded contexts sin owner, contrato y ACL aprobados.
+
+### Headers y responsabilidades
+
+| Header / componente          | Responsabilidad                                       |
+| ---------------------------- | ----------------------------------------------------- |
+| `token` — configurable       | Token del proxy                                       |
+| `x-id-acceso` — configurable | Identificador de acceso                               |
+| `ProxyAuthGuard`             | Protege las operaciones de `LogbookController`        |
+| `AuditConsumerGuard`         | Autoriza el consumidor en las operaciones de Bitácora |
+| Cifrado corporativo          | Es independiente de autenticación/autorización        |
+| `x-id-correlacion`           | Correlación y trazabilidad                            |
+
+No registres valores de tokens ni headers. Redacta credenciales y PII en logs,
+métricas, trazas y fixtures. Conserva únicamente `idCorrelacion`, operación,
+estado y latencia; no hay gateway local ni métricas operativas en memoria.
+
+### Contrato nuevo de coordinación de auditoría
+
+La API de coordinación de auditoría (`preparar`, `confirmar`, `cancelar` y
+`reconciliación`) no existe en el servicio Java legacy ni en sus fixtures
+Bruno. Por lo tanto, su ausencia en Java/Bruno no es un bloqueo para actualizar
+el contrato nuevo documentado en
+`docs/portal-divisas-configuraciones-bitacora-v1_0.yaml`. Para esta API, usar como
+referencia el OpenSpec aprobado, la implementación Nest y sus pruebas; conservar
+el contrato legacy de las demás operaciones `Portal-Divisas` sin extenderle
+requisitos de paridad que no aplican.
