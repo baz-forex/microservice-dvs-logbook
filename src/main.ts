@@ -39,11 +39,14 @@ export async function createApplication(options: AppModuleOptions = {}) {
       exceptionFactory: createValidationException,
     }),
   );
+
   if (config.microservicePrefix) app.setGlobalPrefix(config.microservicePrefix);
+
   app.enableVersioning({
     type: VersioningType.URI,
     defaultVersion: config.microserviceVersion,
   });
+
   const document = new DocumentBuilder()
     .setTitle("Logbook Divisas")
     .setDescription("Portal-Divisas audit and logbook API")
@@ -58,26 +61,32 @@ export async function createApplication(options: AppModuleOptions = {}) {
       "proxy-access",
     )
     .build();
+
   const openApiDocument = SwaggerModule.createDocument(app, document);
+
   for (const pathItem of Object.values(openApiDocument.paths ?? {})) {
     if (!pathItem) continue;
     for (const operation of Object.values(pathItem)) {
       if (
-        !operation
-        || typeof operation !== "object"
-        || !("tags" in operation)
-        || !Array.isArray(operation.tags)
-        || !operation.tags.includes("Logbook")
+        !operation ||
+        typeof operation !== "object" ||
+        !("tags" in operation) ||
+        !Array.isArray(operation.tags) ||
+        !operation.tags.includes("Logbook")
       ) {
         continue;
       }
 
       operation.parameters ??= [];
-      for (const headerName of [config.proxyHeaderName, config.securityHeaderName]) {
+      for (const headerName of [
+        config.proxyHeaderName,
+        config.securityHeaderName,
+      ]) {
         const existingParameter = operation.parameters.find(
-          (parameter: { in?: string; name?: string; required?: boolean }) => parameter.in
-            && parameter.in === "header"
-            && parameter.name?.toLowerCase() === headerName.toLowerCase(),
+          (parameter: { in?: string; name?: string; required?: boolean }) =>
+            parameter.in &&
+            parameter.in === "header" &&
+            parameter.name?.toLowerCase() === headerName.toLowerCase(),
         );
         if (existingParameter) {
           existingParameter.required = true;
@@ -96,14 +105,9 @@ export async function createApplication(options: AppModuleOptions = {}) {
   }
 
   const swaggerPath = `${config.microservicePath.replace(/^\/+/, "")}/swagger`;
-  SwaggerModule.setup(
-    swaggerPath,
-    app,
-    openApiDocument,
-    {
-      useGlobalPrefix: false,
-    },
-  );
+  SwaggerModule.setup(swaggerPath, app, openApiDocument, {
+    useGlobalPrefix: false,
+  });
   return { app, config, openApiDocument };
 }
 

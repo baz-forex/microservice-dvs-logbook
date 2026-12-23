@@ -54,3 +54,10 @@ rds-combined-ca-bundle.pem
 # Scripts
 scripts
 scripts/*
+
+# Playwright
+/playwright-report
+.playwright-mcp
+
+# Paquetes de dependencias
+.pnpm-store
