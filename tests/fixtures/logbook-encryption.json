@@ -1,0 +1,34 @@
+{
+  "request": {
+    "datosAnteriores": {
+      "account": "cipher:previous-account",
+      "enabled": "cipher:previous-enabled",
+      "amount": "cipher:previous-amount",
+      "items": [
+        "cipher:previous-item",
+        {
+          "nested": "cipher:previous-nested"
+        }
+      ]
+    },
+    "datosActuales": {
+      "profile": {
+        "active": "cipher:current-active"
+      }
+    },
+    "datosVerificados": {
+      "approved": "cipher:verified-approved"
+    }
+  },
+  "envelope": {
+    "codigo": "201.Portal-Divisas-Configuraciones-Bitacora.201201",
+    "mensaje": "Operación exitosa.",
+    "folio": "synthetic-encryption-correlation",
+    "resultado": {
+      "id": "cipher:result-id",
+      "document": {
+        "visibleOnlyToAuthorizedConsumer": "cipher:result-value"
+      }
+    }
+  }
+}

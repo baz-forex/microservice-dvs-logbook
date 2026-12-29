@@ -428,12 +428,14 @@ Para ejecutar un smoke test del endpoint de health:
 pnpm smoke
 ```
 
-`pnpm smoke` usa `PORT` y `/health`; no interpreta el prefijo ni la versión del
-microservicio.
+`pnpm smoke` usa `PORT` y `/health` por defecto. Para Logbook configurado con
+prefijo y versión, define `SMOKE_PATH` con la ruta efectiva, por ejemplo
+`/portal-divisas/configuraciones/bitacora/v1/health`.
 
 ## Documentación adicional
 
 - [Inventario contractual](docs/contract/logbook-inventory.md)
+- [Reporte de integración corporativa](docs/migration/corporate-integration.md)
 - [Matriz negativa](docs/contract/negative-matrix.md)
 - [Handoff operativo](docs/operations/handoff.md)
 - [Validación de DocumentDB](docs/operations/documentdb-validation.md)
@@ -483,7 +485,7 @@ con otra versión de Node.js.
 | `pnpm start:dev`                          | Nest en modo watch         | Usa la configuración local                                                   |
 | `pnpm test:e2e`                           | Pruebas detrás del gateway | Comprueba routing, headers y formato básico; se omite sin `GATEWAY_BASE_URL` |
 | `pnpm test:parity:logbook`                | Comparación Java/Nest      | Compara una ruta de Bitácora; requiere las URLs configuradas por el script   |
-| `pnpm smoke`                              | Smoke de health            | Usa `PORT` (default `3000`) y `/health` sin prefijo                          |
+| `pnpm smoke`                              | Smoke de health            | Usa `PORT` (default `3000`) y `SMOKE_PATH` (default `/health`)               |
 
 Verificación local recomendada:
 
@@ -505,7 +507,7 @@ No asumas una ruta absoluta para la colección Bruno: cada desarrollador puede
 organizar sus repositorios de forma distinta. La colección de Catálogos es una
 referencia externa, no una suite implementada ni ejecutada por este microservicio.
 
-> `pnpm smoke` no lee `MICROSERVICE_PORT`, `MICROSERVICE_PREFIX` ni `MICROSERVICE_VERSION`. Úsalo solo con un servidor compatible con `PORT` y `/health`.
+> `pnpm smoke` no lee `MICROSERVICE_PORT`, `MICROSERVICE_PREFIX` ni `MICROSERVICE_VERSION`. Usa `SMOKE_PATH` cuando el servidor tenga prefijo o versión.
 
 ### Contrato HTTP y seguridad
 

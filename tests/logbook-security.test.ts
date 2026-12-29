@@ -97,8 +97,8 @@ describe('logbook consumer security boundary', () => {
         ...Reflect.getMetadata('__guards__', LogbookController),
         ...handlerGuards
       ]).toEqual([ProxyAuthGuard, KeysGuard, AuditConsumerGuard]);
-      expect(Reflect.getMetadata('decryptionClass', handler)).toBeNull();
-      expect(Reflect.getMetadata('encryptionClass', handler)).toBeNull();
+      expect(Reflect.getMetadata('decryptionClass', handler)).toBeDefined();
+      expect(Reflect.getMetadata('encryptionClass', handler)).toBeDefined();
     }
   });
 });

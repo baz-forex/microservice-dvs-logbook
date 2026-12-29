@@ -26,6 +26,7 @@ import { CancelAuditUseCase } from './application/use-cases/cancel-audit.use-cas
 import { GetAuditCoordinationUseCase } from './application/use-cases/get-audit-coordination.use-case';
 import { ReconcileAuditUseCase } from './application/use-cases/reconcile-audit.use-case';
 import { LogbookController } from './presentation/logbook.controller';
+import { LogbookEncryptionInterceptor } from './presentation/logbook-encryption.interceptor';
 import {
   AUDIT_CONSUMER_AUTHORIZATION,
   AUDIT_EVENT_PERSISTENCE,
@@ -206,6 +207,7 @@ const coordinationPersistenceProvider = logbookConfig.useInMemory
       ) => new ReconcileAuditUseCase(repository, policy, clock, confirm, cancel)
     },
     AuditConsumerGuard,
+    LogbookEncryptionInterceptor,
   ],
   exports: [
     LOGBOOK_BOUNDARY_ADAPTER,

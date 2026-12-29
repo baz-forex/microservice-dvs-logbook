@@ -249,7 +249,49 @@ limita el alcance a ese bounded context.
 
 ## 2. Contrato HTTP reconciliado
 
-### 2.1 Consultas centrales
+### 2.1 Frontera de cifrado funcional
+
+Las ocho operaciones HTTP de Logbook usan `UseLogbookEncryption`. El decorador
+conserva `KeysGuard` y la autorización de consumidor existentes, y adapta
+`EncryptionInterceptorV2` con metadata específica del bounded context.
+
+La metadata efectiva se conserva en el handler original; el adaptador no crea un
+handler sustituto ni una política global de campos. La matriz vigente es:
+
+| Handler/operación | Request protegido (`AES_GCM`) | Response protegido (`AES_GCM`) | Envelope excluido |
+| --- | --- | --- | --- |
+| `POST /api/bitacora` | `idModulo`, `fechaInicio`, `fechaFin`, `idUsuario` | `resultado` y documentos funcionales anidados que devuelva la operación | `codigo`, `mensaje`, `folio`, `info`, `detalle`, status y correlación |
+| `GET /api/bitacora/:idBitacora` | campos declarados por `QueryAuditRequestEncryption` cuando existan en el payload | `resultado` y documentos funcionales anidados | mismos campos públicos |
+| Registro interno | `datosAnteriores`, `datosActuales` | `resultado` y datos funcionales anidados | mismos campos públicos |
+| Coordinación (preparar, confirmar, cancelar, consultar, reconciliar) | `datosAnteriores`, `datosActuales`, `datosVerificados` | `resultado` y datos funcionales anidados | mismos campos públicos |
+
+Las clases `RegisterAuditRequestEncryption`, `QueryAuditRequestEncryption`,
+`CoordinationRequestEncryption` y `LogbookResponseEncryption` son la fuente
+declarativa. El recorrido de documentos anidados sólo amplía temporalmente esa
+metadata durante la transformación corporativa; no agrega campos del envelope
+ni persiste metadata. Los valores opcionales permitidos en claro se restauran
+antes de la validación. Una falla de transformación aborta antes del handler.
+
+- El material funcional de `datosAnteriores`, `datosActuales`,
+  `datosVerificados` y `resultado` usa `AES_GCM` cuando el consumidor envía
+  ciphertext corporativo válido.
+- La política recorre objetos y arreglos anidados sin cambiar su forma. Los
+  valores desencriptados se normalizan sólo para booleanos, números, arreglos y
+  objetos JSON; no se convierten headers ni metadata a texto cifrado.
+- `mensaje`, `folio`, `codigo`, `info`, `detalle`, el status HTTP y
+  `x-id-correlacion` permanecen legibles. Las excepciones de transformación
+  abortan antes del caso de uso o antes de publicar el resultado funcional.
+- El interceptor no cifra headers, parámetros corporativos, llaves, tokens ni
+  documentos persistidos. Los límites de tamaño y profundidad siguen siendo los
+  límites DTO/dominio vigentes; no se acepta un ciclo ni un valor no JSON.
+
+Los fixtures sintéticos de esta frontera están en
+`tests/fixtures/logbook-encryption.json`. No contienen llaves, credenciales,
+tokens ni PII. La paridad Java/Bruno se conserva para rutas, métodos, status y
+envelope; el cifrado funcional es una política aprobada del runtime NestJS y no
+se atribuye a un contrato legacy inexistente.
+
+### 2.2 Consultas centrales
 
 | Método | Ruta legacy exacta           | Operación             | Request                                                   | Respuesta                                                                                                   |
 | ------ | ---------------------------- | --------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -687,6 +729,14 @@ por el solicitante. Esta evidencia no sustituye una validación específica del
 ambiente objetivo si la plataforma reporta una contradicción. La prueba local
 usa únicamente una colección temporal sintética y nunca modifica la colección
 histórica `MonitoreoClientes.bitacoraPortalDivisas`.
+
+### 6.5 Guía de verificación de integración corporativa
+
+La evidencia reproducible de composición, versiones efectivas, fixtures,
+regresiones, configuración, health, smoke, límites y reversión está en
+[`docs/migration/corporate-integration.md`](../migration/corporate-integration.md).
+Los comandos de esa guía usan material sintético y no autorizan tráfico
+productivo, persistencia compartida ni ejecución de SUPERVISER.
 
 ## 7. Gaps, gates y rollback
 

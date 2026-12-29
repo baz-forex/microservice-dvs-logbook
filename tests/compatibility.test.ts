@@ -33,6 +33,8 @@ const originalEnvironment = {
   allowedConsumers: process.env.LOGBOOK_ALLOWED_CONSUMERS,
   coordinationEnabled: process.env.LOGBOOK_COORDINATION_ENABLED,
   reservationMs: process.env.LOGBOOK_COORDINATION_RESERVATION_MS,
+  microservicePrefix: process.env.MICROSERVICE_PREFIX,
+  microserviceVersion: process.env.MICROSERVICE_VERSION,
 };
 
 function restoreEnvironment(name: string, value: string | undefined): void {
@@ -44,12 +46,16 @@ beforeAll(() => {
   process.env.LOGBOOK_ALLOWED_CONSUMERS = 'synthetic-logbook-consumer,synthetic-logbook-consumer-b';
   process.env.LOGBOOK_COORDINATION_ENABLED = 'false';
   process.env.LOGBOOK_COORDINATION_RESERVATION_MS = '120000';
+  process.env.MICROSERVICE_PREFIX = '';
+  process.env.MICROSERVICE_VERSION = '1';
 });
 
 afterAll(() => {
   restoreEnvironment('LOGBOOK_ALLOWED_CONSUMERS', originalEnvironment.allowedConsumers);
   restoreEnvironment('LOGBOOK_COORDINATION_ENABLED', originalEnvironment.coordinationEnabled);
   restoreEnvironment('LOGBOOK_COORDINATION_RESERVATION_MS', originalEnvironment.reservationMs);
+  restoreEnvironment('MICROSERVICE_PREFIX', originalEnvironment.microservicePrefix);
+  restoreEnvironment('MICROSERVICE_VERSION', originalEnvironment.microserviceVersion);
 });
 
 const testSecurityOverrides = [

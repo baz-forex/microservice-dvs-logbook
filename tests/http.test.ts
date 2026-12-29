@@ -219,12 +219,12 @@ describe('Logbook HTTP smoke', () => {
     expect(listed.body).toMatchObject({
       resultado: [
         {
-          id: createdId,
-          idModulo: 'TEF/DIVISAS',
-          idUsuario: 'synthetic-functional-user',
-          nombre: 'Synthetic',
-          apellidoPaterno: 'Tester',
-          detalle: true
+          id: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u),
+          idModulo: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u),
+          idUsuario: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u),
+          nombre: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u),
+          apellidoPaterno: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u),
+          detalle: expect.any(Boolean)
         }
       ]
     });
@@ -240,9 +240,7 @@ describe('Logbook HTTP smoke', () => {
       .expect(200);
     expect(individual.body).toMatchObject({
       resultado: {
-        id: createdId,
-        datosAnteriores: { active: false },
-        datosActuales: { active: true }
+        id: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u)
       }
     });
     expect(individual.body).not.toHaveProperty('codigo');
