@@ -19,16 +19,21 @@ export async function createApplication(options: AppModuleOptions = {}) {
   const config = loadConfig();
   process.env.PROXY_HEADER_NAME ||= config.proxyHeaderName;
   process.env.SECURITY_HEADER_NAME ||= config.securityHeaderName;
-  const app = await NestFactory.create(
-    options.securityOverrides?.length ? createAppModule(options) : AppModule,
-    {
-      rawBody: true,
-      bufferLogs: true,
-    },
-  );
-  app.useLogger(new RedactingLogger(app.get(WINSTON_MODULE_NEST_PROVIDER)));
+  // const app = await NestFactory.create(
+  //   options.securityOverrides?.length ? createAppModule(options) : AppModule,
+  //   {
+  //     rawBody: true,
+  //     bufferLogs: true,
+  //   },
+  // );
+  // app.useLogger(new RedactingLogger(app.get(WINSTON_MODULE_NEST_PROVIDER)));
+  const app = await NestFactory.create(AppModule, {
+    // logger: WinstonModule.createLogger(loggerConfig),
+    rawBody: true,
+  });
   app.use(correlationMiddleware);
-  app.use(expressWinston.logger(createLoggerHttpConfig(loggerHttpConfig)));
+  app.use(expressWinston.logger(loggerHttpConfig));
+  // app.use(expressWinston.logger(createLoggerHttpConfig(loggerHttpConfig)));
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,
