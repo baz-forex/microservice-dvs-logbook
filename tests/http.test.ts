@@ -1,5 +1,9 @@
 import request from 'supertest';
-import { generateKeyPairSync } from 'node:crypto';
+import {
+  constants,
+  generateKeyPairSync,
+  privateDecrypt
+} from 'node:crypto';
 import { KeysService } from '@gs/crypto';
 import { FailedProxyAuthException, ProxyAuthGuard } from '@gs/proxy';
 import { UnauthorizedCustomException } from '@gs/errors';
@@ -10,13 +14,19 @@ const syntheticKeys = {
   hmacKey: Buffer.alloc(32, 11).toString('base64')
 };
 
-const { publicKey } = generateKeyPairSync('rsa', {
+const { publicKey, privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
-  publicKeyEncoding: { type: 'spki', format: 'pem' }
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
 } as any);
 const publicKeyValue = publicKey
   .replace('-----BEGIN PUBLIC KEY-----', '')
   .replace('-----END PUBLIC KEY-----', '')
+  .replace(/\n/g, '')
+  .trim();
+const privateKeyValue = privateKey
+  .replace('-----BEGIN PRIVATE KEY-----', '')
+  .replace('-----END PRIVATE KEY-----', '')
   .replace(/\n/g, '')
   .trim();
 
@@ -52,7 +62,7 @@ const testSecurityOverrides = [
           );
         }
         return {
-          privateKey: 'synthetic-private-key',
+           privateKey: privateKeyValue,
           publicKey: publicKeyValue,
           symmetricKey: syntheticKeys.symmetricKey,
           hmacKey: syntheticKeys.hmacKey,
@@ -197,14 +207,24 @@ describe('Logbook HTTP smoke', () => {
     expect(authorizedOutput).not.toContain('synthetic-key-1');
     expect(authorizedOutput).not.toContain('Cambio sintético');
     expect(created.body).toMatchObject({
-      resultado: { id: expect.stringMatching(/^[0-9a-f]{24}$/iu) }
+      resultado: { id: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u) }
     });
+    expect(created.body.mensaje).toBe('Operación exitosa.');
+    expect(created.body.folio).toBe('synthetic-correlation-1');
     expect(created.body).not.toHaveProperty('codigo');
     expect(created.headers['x-id-correlacion']).toBe('synthetic-correlation-1');
     expect(created.headers['x-id-solicitud']).toBeUndefined();
     expect(created.headers['x-id-traza']).toBeUndefined();
     expect(created.headers['x-correlation-id']).toBeUndefined();
     const createdId = created.body.resultado.id;
+    const clearCreatedId = privateDecrypt(
+      {
+        key: `-----BEGIN PRIVATE KEY-----\n${privateKeyValue}\n-----END PRIVATE KEY-----`,
+        padding: constants.RSA_PKCS1_OAEP_PADDING,
+        oaepHash: 'sha256'
+      },
+      Buffer.from(createdId, 'base64')
+    ).toString('utf8');
 
     const listed = await request(app.getHttpServer())
       .post(`${config.microservicePath}/api/bitacora`)
@@ -224,7 +244,7 @@ describe('Logbook HTTP smoke', () => {
           idUsuario: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u),
           nombre: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u),
           apellidoPaterno: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u),
-          detalle: expect.any(Boolean)
+          detalle: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u)
         }
       ]
     });
@@ -233,7 +253,7 @@ describe('Logbook HTTP smoke', () => {
     expect(listed.body.resultado[0]).not.toHaveProperty('datosActuales');
 
     const individual = await request(app.getHttpServer())
-      .get(`${config.microservicePath}/api/bitacora/${createdId}`)
+      .get(`${config.microservicePath}/api/bitacora/${clearCreatedId}`)
       .set('token', 'synthetic-token')
       .set('x-id-acceso', 'synthetic-access')
       .set('x-id-consumidor', idConsumidor)
@@ -243,7 +263,11 @@ describe('Logbook HTTP smoke', () => {
         id: expect.stringMatching(/^[A-Za-z0-9+/_-]+=*$/u)
       }
     });
+    expect(individual.body.mensaje).toBe('Operación exitosa.');
+    expect(individual.body.folio).toEqual(expect.any(String));
     expect(individual.body).not.toHaveProperty('codigo');
+    expect(individual.body).not.toHaveProperty('info');
+    expect(individual.body).not.toHaveProperty('detalle');
 
     await request(app.getHttpServer())
       .get(`${config.microservicePath}/api/bitacora/65a160800000000000000009`)
@@ -287,7 +311,7 @@ describe('Logbook HTTP smoke', () => {
       .set('x-id-correlacion', 'synthetic-correlation-other-consumer')
       .send(payload)
       .expect(201);
-    expect(differentConsumer.body.resultado.id).toMatch(/^[0-9a-f]{24}$/iu);
+    expect(differentConsumer.body.resultado.id).toMatch(/^[A-Za-z0-9+/_-]+=*$/u);
 
     const afterDuplicate = await request(app.getHttpServer())
       .post(`${config.microservicePath}/api/bitacora`)
@@ -406,6 +430,87 @@ describe('Logbook HTTP smoke', () => {
       .expect(401);
 
     await app.close();
+  });
+
+  it('exercises every coordinated route with the closed-by-default status', async () => {
+    const previousCoordinationEnabled = process.env.LOGBOOK_COORDINATION_ENABLED;
+    process.env.LOGBOOK_COORDINATION_ENABLED = 'false';
+    const { app, config } = await createTestApplication();
+    await app.init();
+    const headers = {
+      token: 'synthetic-token',
+      'x-id-acceso': 'synthetic-access',
+      'x-id-consumidor': 'synthetic-logbook-consumer',
+      'x-id-correlacion': 'synthetic-coordination-correlation'
+    };
+    const routes = [
+      {
+        method: 'post' as const,
+        path: '/interno/eventos-de-auditoria/preparar',
+        body: {
+          idOperacion: 'synthetic-operation',
+          claveIdempotencia: 'synthetic-coordination-key',
+          idModulo: 'TEF/DIVISAS',
+          idUsuario: 'synthetic-user',
+          tipoAccion: 'EDITAR',
+          descripcionAccion: 'Cambio sintético'
+        }
+      },
+      {
+        method: 'post' as const,
+        path: '/interno/eventos-de-auditoria/confirmar',
+        body: { claveIdempotencia: 'synthetic-coordination-key' }
+      },
+      {
+        method: 'post' as const,
+        path: '/interno/eventos-de-auditoria/cancelar',
+        body: {
+          claveIdempotencia: 'synthetic-coordination-key',
+          motivo: 'CAMBIO_NO_APLICADO'
+        }
+      },
+      {
+        method: 'get' as const,
+        path: '/interno/eventos-de-auditoria/synthetic-coordination-key'
+      },
+      {
+        method: 'post' as const,
+        path: '/interno/eventos-de-auditoria/reconciliacion',
+        body: {
+          claveIdempotencia: 'synthetic-coordination-key',
+          resultado: 'DESCONOCIDO'
+        }
+      }
+    ];
+
+    try {
+      for (const route of routes) {
+        const httpRequest = request(app.getHttpServer())[route.method](
+          `${config.microservicePath}${route.path}`,
+        );
+        for (const [name, value] of Object.entries(headers)) {
+          httpRequest.set(name, value);
+        }
+        if (route.body) httpRequest.send(route.body);
+        const response = await httpRequest.expect(503);
+        expect(response.body).toMatchObject({
+          codigo: '503.Portal-Divisas-Configuraciones-Bitacora.503503',
+          mensaje: expect.any(String),
+          folio: 'synthetic-coordination-correlation'
+        });
+        expect(response.body).not.toHaveProperty('resultado');
+        expect(response.headers['x-id-correlacion']).toBe(
+          'synthetic-coordination-correlation',
+        );
+      }
+    } finally {
+      await app.close();
+      if (previousCoordinationEnabled === undefined) {
+        delete process.env.LOGBOOK_COORDINATION_ENABLED;
+      } else {
+        process.env.LOGBOOK_COORDINATION_ENABLED = previousCoordinationEnabled;
+      }
+    }
   });
 
   it('uses configured corporate header names in the generated OpenAPI document', async () => {

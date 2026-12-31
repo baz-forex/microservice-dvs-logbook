@@ -64,15 +64,95 @@ El sistema SHALL permitir consultar eventos por módulo, rango de fechas y usuar
 
 ### Requirement: Consultar un evento por identificador
 
-El sistema SHALL permitir recuperar un evento individual por su identificador y distinguir ausencia de información de un error interno mediante el envelope de Bitácora.
+El sistema SHALL permitir recuperar un evento individual por su identificador y
+distinguir ausencia de información de un error interno mediante el envelope de
+Bitácora. Cuando la operación sea exitosa, los datos funcionales de `resultado`
+SHALL permanecer protegidos conforme a la política de respuestas.
 
 #### Scenario: Evento existente
 - **WHEN** un consumidor autorizado solicita un identificador existente
-- **THEN** el sistema responde HTTP 200 con el evento en `resultado`, omite `codigo` y conserva `mensaje` y `folio`
+- **THEN** el sistema responde HTTP 200 con el evento en `resultado`
+- **AND** los datos funcionales del evento permanecen cifrados con `RSA_OAEP`
+- **AND** omite `codigo` y conserva legibles `mensaje`, `folio`, status y correlación
 
 #### Scenario: Evento inexistente
 - **WHEN** un consumidor autorizado solicita un identificador que no existe
 - **THEN** el sistema responde HTTP 404 con `404.Portal-Divisas-Configuraciones-Bitacora.404404` y no revela detalles internos de persistencia
+- **AND** no cifra los campos públicos del envelope de error
+
+### Requirement: Aplicar la política de cifrado declarada por operación
+
+Cada operación HTTP de Logbook SHALL aplicar únicamente los campos de request y respuesta definidos por su política de cifrado, incluyendo las propiedades cifradas del DTO de consulta cuando el contrato las requiera.
+
+#### Scenario: Consulta legacy con payload cifrado
+
+- **WHEN** `POST /api/bitacora` recibe `idModulo`, fechas o `idUsuario` cifrados según la política de la operación
+- **THEN** el caso de uso SHALL recibir esos valores desencriptados antes de ejecutar la consulta
+- **AND** la validación SHALL conservar los tipos y formatos funcionales esperados
+
+#### Scenario: Campo no protegido
+
+- **WHEN** una solicitud contiene una propiedad que no pertenece a la política de cifrado de su operación
+- **THEN** el servicio SHALL conservarla sin transformación criptográfica
+- **AND** SHALL rechazar propiedades desconocidas conforme al contrato vigente
+
+### Requirement: Desencriptar antes de ejecutar la operación
+
+El servicio SHALL completar la desencriptación de los campos protegidos antes de ejecutar el caso de uso y SHALL rechazar una transformación inválida sin ejecutar la operación.
+
+#### Scenario: Desencriptado exitoso
+
+- **WHEN** una solicitud autorizada contiene material cifrado válido
+- **THEN** el handler SHALL ejecutar el caso de uso únicamente con los valores desencriptados
+
+#### Scenario: Desencriptado fallido
+
+- **WHEN** un campo protegido contiene material incompatible o no puede desencriptarse
+- **THEN** el servicio SHALL responder con el error corporativo aplicable
+- **AND** SHALL NOT ejecutar ni persistir la operación
+
+### Requirement: Proteger únicamente los datos funcionales de respuesta
+
+Las respuestas SHALL cifrar los campos funcionales definidos por la política de la operación y SHALL conservar legibles el envelope, status HTTP y correlación.
+
+#### Scenario: Respuesta exitosa con resultado funcional
+
+- **WHEN** una operación autorizada devuelve datos funcionales
+- **THEN** esos datos SHALL permanecer cifrados en la respuesta HTTP
+- **AND** `codigo`, `mensaje`, `folio`, `info`, `detalle` y la correlación SHALL conservar su representación pública
+
+#### Scenario: Respuesta con estructuras anidadas
+
+- **WHEN** el resultado contiene objetos o arreglos funcionales anidados
+- **THEN** la protección SHALL conservar la estructura y SHALL cubrir los campos funcionales protegidos
+
+### Requirement: Proteger request y response por operación
+
+Cada operación HTTP de Logbook SHALL aplicar la metadata de cifrado de su
+contrato a todos los campos funcionales protegidos de request y response.
+
+#### Scenario: Request protegido
+
+- **WHEN** una solicitud autorizada contiene un campo funcional protegido
+- **THEN** el servicio lo desencripta con `AES_GCM` antes de validar y ejecutar el caso de uso
+- **AND** conserva los tipos funcionales esperados
+
+#### Scenario: Response protegido
+
+- **WHEN** una operación autorizada devuelve un resultado funcional
+- **THEN** el servicio cifra `resultado` y sus datos funcionales anidados con `RSA_OAEP`
+- **AND** conserva la estructura funcional de objetos y arreglos
+
+#### Scenario: Campo público del envelope
+
+- **WHEN** la respuesta contiene `codigo`, `mensaje`, `folio`, `info`, `detalle`, status HTTP o correlación
+- **THEN** esos campos permanecen legibles y sin metadata de cifrado
+
+#### Scenario: Transformación inválida
+
+- **WHEN** un campo protegido no puede desencriptarse o cifrarse
+- **THEN** el servicio responde con el error corporativo aplicable
+- **AND** no ejecuta ni publica la operación funcional en claro
 
 ### Requirement: Proteger las operaciones de auditoría
 
@@ -264,3 +344,129 @@ El sistema SHALL manejar y exponer en español de México los estados, motivos y
 
 - **WHEN** el repositorio encuentra un registro de coordinación cuyos estados o motivos no cumplen los valores soportados en español
 - **THEN** el sistema no lo transforma ni lo devuelve como si fuera un registro válido
+
+### Requirement: Cifrado funcional en las operaciones de Logbook
+
+Las operaciones HTTP de Logbook SHALL desencriptar los datos funcionales de la solicitud y encriptar los datos funcionales de la respuesta mediante material corporativo válido.
+
+#### Scenario: Solicitud funcional cifrada
+
+- **WHEN** una solicitud autenticada contiene datos funcionales cifrados en un handler de Logbook
+- **THEN** el servicio SHALL desencriptar esos datos antes de aplicar validación y ejecutar el caso de uso
+- **AND** SHALL conservar los tipos funcionales esperados por los DTOs y casos de uso
+
+#### Scenario: Respuesta funcional cifrada
+
+- **WHEN** un handler autorizado devuelve datos funcionales
+- **THEN** el servicio SHALL encriptar esos datos antes de serializar la respuesta HTTP
+- **AND** SHALL conservar la estructura funcional, incluyendo objetos y arreglos anidados
+
+### Requirement: Frontera de cifrado y envelope legible
+
+El cifrado SHALL aplicarse únicamente a datos funcionales y SHALL excluir el envelope corporativo, status HTTP y correlación de Logbook.
+
+#### Scenario: Respuesta exitosa
+
+- **WHEN** una operación termina con HTTP 200 o 201
+- **THEN** `mensaje`, `folio` y los datos de correlación SHALL permanecer legibles
+- **AND** los datos funcionales de `resultado` SHALL permanecer protegidos
+- **AND** la propiedad `codigo` SHALL conservar su regla contractual vigente
+
+#### Scenario: Respuesta de error
+
+- **WHEN** una operación termina con HTTP 400, 401, 403, 404, 409, 410, 500 o 503
+- **THEN** `codigo`, `mensaje`, `folio`, `info`, `detalle`, status HTTP y `x-id-correlacion` SHALL permanecer legibles
+- **AND** SHALL NOT encriptarse la información pública necesaria para diagnosticar el error
+
+### Requirement: Cobertura de handlers de Logbook
+
+Todos los handlers de `LogbookController` SHALL usar la misma política custom de cifrado funcional, sin omitir rutas legacy ni rutas de coordinación.
+
+#### Scenario: Operaciones legacy
+
+- **WHEN** se ejecuta `POST /api/bitacora` o `GET /api/bitacora/{idBitacora}`
+- **THEN** el payload funcional SHALL desencriptarse y el resultado funcional SHALL encriptarse
+- **AND** las rutas, métodos, status y envelope legacy SHALL conservarse
+
+#### Scenario: Operaciones internas y coordinación
+
+- **WHEN** se ejecuta cualquiera de las operaciones bajo `/interno/eventos-de-auditoria`
+- **THEN** el payload funcional SHALL desencriptarse y el resultado funcional SHALL encriptarse
+- **AND** la autorización, idempotencia, correlación y envelope SHALL conservar sus reglas actuales
+
+### Requirement: Fallas de cifrado seguras
+
+Una falla de desencriptado o encriptado SHALL rechazar la operación sin ejecutar o publicar parcialmente datos funcionales.
+
+#### Scenario: Desencriptado inválido
+
+- **WHEN** el material cifrado de una solicitud es inválido, incompatible o no puede desencriptarse
+- **THEN** el servicio SHALL responder con el error corporativo aplicable
+- **AND** SHALL NOT ejecutar el caso de uso ni persistir el evento
+
+#### Scenario: Encriptado de respuesta fallido
+
+- **WHEN** el servicio no puede encriptar los datos funcionales de una respuesta
+- **THEN** SHALL responder con un error sanitizado
+- **AND** SHALL NOT devolver datos funcionales en texto claro
+- **AND** SHALL conservar la correlación permitida para diagnóstico
+
+### Requirement: Compatibilidad de autorización y observabilidad
+
+La política custom SHALL conservar el orden de autenticación, acceso, autorización de consumidor y cifrado, además de la redacción y correlación vigentes.
+
+#### Scenario: Rechazo previo al caso de uso
+
+- **WHEN** falla el token, `x-id-acceso` o `x-id-consumidor`
+- **THEN** el servicio SHALL responder 401 o 403 según el contrato actual
+- **AND** SHALL NOT desencriptar datos funcionales, ejecutar el caso de uso ni persistir eventos
+
+#### Scenario: Diagnóstico correlacionable
+
+- **WHEN** se procesa una solicitud cifrada o se genera un error de cifrado
+- **THEN** los logs SHALL conservar sólo correlación, operación, estado y latencia permitidos
+- **AND** SHALL excluir tokens, llaves, ciphertexts, payloads completos y datos funcionales sensibles
+
+### Requirement: Conservar la superficie legacy durante la coordinación
+
+El sistema SHALL agregar la coordinación sin retirar ni cambiar el comportamiento contractual de las consultas legacy ni del registro simple de eventos.
+
+#### Scenario: Consulta legacy durante la coordinación
+- **WHEN** un consumidor autorizado invoca `POST /api/bitacora` o `GET /api/bitacora/:idBitacora`
+- **THEN** el sistema conserva método, casing, filtros, orden, envelope, status y reglas de paridad Java/Bruno vigentes
+
+#### Scenario: Registro simple repetido
+- **WHEN** un consumidor autorizado repite `POST /interno/eventos-de-auditoria` con una clave ya registrada
+- **THEN** el sistema conserva el `409` histórico y no lo interpreta como repetición compatible de una transición coordinada
+
+### Requirement: Mantener el ownership de persistencia
+
+El sistema SHALL mantener el evento histórico en la base `MonitoreoClientes`, colección `bitacoraPortalDivisas`, y la coordinación en su colección `operacionesAuditoria`, sin permitir acceso directo del consumidor a MongoDB o DocumentDB.
+
+#### Scenario: Consumidor usa el contrato interno
+- **WHEN** un consumidor necesita reservar, confirmar, cancelar, consultar o reconciliar
+- **THEN** usa las rutas autorizadas de Bitácora y no consulta ni escribe las colecciones centrales directamente
+
+#### Scenario: Solicitud de colección ajena
+- **WHEN** una operación intenta leer o escribir una colección fuera del ownership de Logbook
+- **THEN** el sistema rechaza el acceso o lo deriva por un adaptador/ACL aprobado sin mezclar modelos de bounded contexts
+
+### Requirement: Aplicar política de auditoría sin bypass
+
+El sistema SHALL distinguir `AUDITORIA_OBLIGATORIA`, `AUDITORIA_DEGRADABLE` y `SIN_AUDITORIA`, sin permitir éxito definitivo de una operación obligatoria mientras la auditoría permanezca incierta.
+
+#### Scenario: Auditoría obligatoria no confirmada
+- **WHEN** una operación declarada `AUDITORIA_OBLIGATORIA` termina en timeout, indisponibilidad o `REQUIERE_RECONCILIACION`
+- **THEN** el consumidor no responde éxito definitivo del cambio y conserva la evidencia para reconciliar
+
+#### Scenario: Auditoría degradable
+- **WHEN** una operación declarada `AUDITORIA_DEGRADABLE` no puede confirmar la auditoría
+- **THEN** aplica la degradación aprobada con alerta y trazabilidad, sin omitir autorización ni ocultar el fallo
+
+### Requirement: Mantener gates de cutover y rollback
+
+El sistema SHALL conservar la coexistencia con Java y una ruta de rollback hasta aprobar seguridad, datos, pruebas, observabilidad y operación.
+
+#### Scenario: Gate de cutover incumplido
+- **WHEN** una prueba contractual, de seguridad, duplicidad, PII, latencia o disponibilidad queda fuera del umbral aprobado
+- **THEN** se deshabilita la coordinación nueva o se devuelve el tráfico al owner aprobado sin borrar ni transformar documentos

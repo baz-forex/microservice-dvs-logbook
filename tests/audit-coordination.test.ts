@@ -13,7 +13,8 @@ import { CancelAuditUseCase } from '../src/modules/logbook/application/use-cases
 import { ReconcileAuditUseCase } from '../src/modules/logbook/application/use-cases/reconcile-audit.use-case';
 import {
   CoordinationFeatureDisabledError,
-  IdempotencyConflictError
+  IdempotencyConflictError,
+  CoordinationPersistenceError
 } from '../src/modules/logbook/application/use-cases/coordination-use-case-errors';
 import { InMemoryAuditCoordinationRepository } from '../src/modules/logbook/infrastructure/in-memory-audit-coordination.repository';
 import { InMemoryAuditEventPersistenceAdapter } from '../src/modules/logbook/infrastructure/in-memory-audit.repository';
@@ -229,6 +230,25 @@ describe('audit coordination use cases', () => {
       tipoAccion: 'EDITAR',
       descripcionAccion: 'No debe persistir'
     })).rejects.toBeInstanceOf(CoordinationFeatureDisabledError);
+  });
+
+  it('maps lookup persistence failures to service unavailability', async () => {
+    const repository = {
+      findByKey: vi.fn().mockRejectedValue(new Error('synthetic repository failure'))
+    } as never;
+    const reconcile = new ReconcileAuditUseCase(
+      repository,
+      policy,
+      clock,
+      {} as never,
+      {} as never
+    );
+
+    await expect(reconcile.execute({
+      idempotencyKey: 'key-persistence-failure',
+      consumerId: 'consumer-a',
+      result: 'APLICADO'
+    })).rejects.toBeInstanceOf(CoordinationPersistenceError);
   });
 
   it('reconciles inconsistent results using the canonical Spanish value', async () => {

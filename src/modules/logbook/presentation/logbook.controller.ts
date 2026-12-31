@@ -7,6 +7,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Logger,
   NotFoundException,
   Param,
   Post,
@@ -71,6 +72,7 @@ import correlator from "express-correlation-id";
 import { UseLogbookEncryption } from "./logbook-encryption.decorator";
 import {
   CoordinationRequestEncryption,
+  EmptyRequestEncryption,
   LogbookResponseEncryption,
   QueryAuditRequestEncryption,
   RegisterAuditRequestEncryption,
@@ -150,13 +152,18 @@ export class LogbookController {
   @ApiResponseDoc({ status: HttpStatus.NOT_FOUND })
   async getAuditEvent(
     @Param("idBitacora") id: string,
-  ): Promise<ReturnType<typeof toLegacyAuditEvent>> {
+  ): Promise<ApiResponse<ReturnType<typeof toLegacyAuditEvent>>> {
     try {
       const result = await this.getAuditEventUseCase.execute(id);
       if (result.status === 404 || result.result === undefined) {
         throw new NotFoundException("No existe informacion.");
       }
-      return toLegacyAuditEvent(result.result);
+      return response(
+        "OK",
+        toLegacyAuditEvent(result.result),
+        undefined,
+        correlator.getId() || undefined,
+      );
     } catch (error) {
       if (error instanceof InvalidAuditQueryError) {
         throw new BadRequestException("Petición no válida.");
@@ -204,7 +211,7 @@ export class LogbookController {
   async registerAuditEvent(
     @Body() body: CreateAuditEventDto,
     @Req() request: AuditRequest,
-  ): Promise<{ id: string }> {
+  ): Promise<ApiResponse<{ id: string }>> {
     const idConsumidor = request.auditPrincipal?.idConsumidor;
     const idCorrelacion = correlator.getId();
     if (!idConsumidor || !idCorrelacion)
@@ -243,7 +250,7 @@ export class LogbookController {
       if (result.status !== "recorded" || !result.auditId) {
         throw new ServiceUnavailableException("Servicio no disponible.");
       }
-      return { id: result.auditId };
+      return this.successResponse({ id: result.auditId });
     } catch (error) {
       if (error instanceof DuplicateAuditEventError) {
         throw new ConflictException("El evento ya fue registrado.");
@@ -291,7 +298,7 @@ export class LogbookController {
   async prepareAudit(
     @Body() body: PrepareAuditDto,
     @Req() request: AuditRequest,
-  ): Promise<Record<string, unknown>> {
+  ): Promise<ApiResponse<Record<string, unknown>>> {
     try {
       const correlationId = this.correlationId();
       const result = await this.prepareAuditUseCase.execute({
@@ -307,7 +314,7 @@ export class LogbookController {
           ? {}
           : { datosActuales: body.datosActuales }),
       });
-      return toCoordinationResponse(result.operation);
+      return this.successResponse(toCoordinationResponse(result.operation));
     } catch (error) {
       throw this.mapCoordinationError(error);
     }
@@ -343,7 +350,7 @@ export class LogbookController {
   async confirmAudit(
     @Body() body: ConfirmAuditDto,
     @Req() request: AuditRequest,
-  ): Promise<Record<string, unknown>> {
+  ): Promise<ApiResponse<Record<string, unknown>>> {
     try {
       const correlationId = this.correlationId();
       const result = await this.confirmAuditUseCase.execute({
@@ -354,7 +361,7 @@ export class LogbookController {
           : { verifiedState: body.datosVerificados }),
         ...(correlationId === undefined ? {} : { correlationId }),
       });
-      return toCoordinationResult(result);
+      return this.successResponse(toCoordinationResult(result));
     } catch (error) {
       throw this.mapCoordinationError(error);
     }
@@ -390,7 +397,7 @@ export class LogbookController {
   async cancelAudit(
     @Body() body: CancelAuditDto,
     @Req() request: AuditRequest,
-  ): Promise<Record<string, unknown>> {
+  ): Promise<ApiResponse<Record<string, unknown>>> {
     try {
       const correlationId = this.correlationId();
       const result = await this.cancelAuditUseCase.execute({
@@ -402,7 +409,7 @@ export class LogbookController {
           : { verifiedState: body.datosVerificados }),
         ...(correlationId === undefined ? {} : { correlationId }),
       });
-      return toCoordinationResponse(result.operation);
+      return this.successResponse(toCoordinationResponse(result.operation));
     } catch (error) {
       throw this.mapCoordinationError(error);
     }
@@ -411,10 +418,7 @@ export class LogbookController {
   @Get("interno/eventos-de-auditoria/:claveIdempotencia")
   @HttpCode(HttpStatus.OK)
   @UseGuards(AuditConsumerGuard)
-  @UseLogbookEncryption(
-    CoordinationRequestEncryption,
-    LogbookResponseEncryption,
-  )
+  @UseLogbookEncryption(EmptyRequestEncryption, LogbookResponseEncryption)
   @ApiOperation({ summary: "Consulta una auditoría coordinada" })
   @ApiHeader({
     name: "x-id-correlacion",
@@ -433,13 +437,13 @@ export class LogbookController {
   async getAuditCoordination(
     @Param("claveIdempotencia") idempotencyKey: string,
     @Req() request: AuditRequest,
-  ): Promise<Record<string, unknown>> {
+  ): Promise<ApiResponse<Record<string, unknown>>> {
     try {
       const operation = await this.getAuditCoordinationUseCase.execute(
         this.consumerId(request),
         idempotencyKey,
       );
-      return toCoordinationResponse(operation);
+      return this.successResponse(toCoordinationResponse(operation));
     } catch (error) {
       throw this.mapCoordinationError(error);
     }
@@ -478,7 +482,7 @@ export class LogbookController {
   async reconcileAudit(
     @Body() body: ReconcileAuditDto,
     @Req() request: AuditRequest,
-  ): Promise<Record<string, unknown>> {
+  ): Promise<ApiResponse<Record<string, unknown>>> {
     try {
       const correlationId = this.correlationId();
       const result = await this.reconcileAuditUseCase.execute({
@@ -490,7 +494,7 @@ export class LogbookController {
           : { verifiedState: body.datosVerificados }),
         ...(correlationId === undefined ? {} : { correlationId }),
       });
-      return toCoordinationResult(result);
+      return this.successResponse(toCoordinationResult(result));
     } catch (error) {
       throw this.mapCoordinationError(error);
     }
@@ -502,6 +506,10 @@ export class LogbookController {
 
   private correlationId(): string | undefined {
     return correlator.getId() || undefined;
+  }
+
+  private successResponse<T>(result: T): ApiResponse<T> {
+    return response("OK", result, undefined, this.correlationId());
   }
 
   private mapCoordinationError(error: unknown): Error {

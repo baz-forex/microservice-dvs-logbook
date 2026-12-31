@@ -8,8 +8,10 @@ import { LogbookEncryptionInterceptor } from "../src/modules/logbook/presentatio
 import { UseLogbookEncryption } from "../src/modules/logbook/presentation/logbook-encryption.decorator";
 import {
   CoordinationRequestEncryption,
+  EmptyRequestEncryption,
   LogbookResponseEncryption,
   QueryAuditRequestEncryption,
+  RegisterAuditRequestEncryption,
 } from "../src/modules/logbook/presentation/logbook-crypto.dto";
 
 describe("logbook custom encryption composition", () => {
@@ -57,6 +59,27 @@ describe("logbook custom encryption composition", () => {
     expect(
       getEncryptionMethod(new QueryAuditRequestEncryption(), "idUsuario"),
     ).toBe("AES_GCM");
+    expect(
+      getEncryptionMethod(new RegisterAuditRequestEncryption(), "datosAnteriores"),
+    ).toBe("AES_GCM");
+    expect(
+      getEncryptionMethod(new RegisterAuditRequestEncryption(), "datosActuales"),
+    ).toBe("AES_GCM");
+    expect(
+      getEncryptionMethod(new CoordinationRequestEncryption(), "datosVerificados"),
+    ).toBe("AES_GCM");
+    expect(
+      getEncryptionMethod(new LogbookResponseEncryption(), "resultado"),
+    ).toBe("RSA_OAEP");
+  });
+
+  it("uses empty request metadata for the coordination lookup without a body", () => {
+    expect(
+      Reflect.getMetadata(
+        "decryptionClass",
+        LogbookController.prototype.getAuditCoordination,
+      ),
+    ).toBe(EmptyRequestEncryption);
   });
 
   it("delegates with the original handler metadata", async () => {
@@ -176,6 +199,36 @@ describe("logbook custom encryption composition", () => {
     });
   });
 
+  it("preserves numeric-looking protected identifiers as strings", async () => {
+    const request = {
+      body: {
+        idUsuario: "cipher:user",
+      },
+    };
+    const corporate = {
+      intercept: vi.fn(async (_context: unknown, next: { handle: () => any }) => {
+        request.body.idUsuario = "200028";
+        return next.handle();
+      }),
+    } as unknown as EncryptionInterceptorV2;
+    const interceptor = new LogbookEncryptionInterceptor(corporate);
+    const next = {
+      handle: vi.fn(() => of({ received: { ...request.body } })),
+    };
+
+    const result = await firstValueFrom(
+      await interceptor.intercept(
+        {
+          switchToHttp: () => ({ getRequest: () => request }),
+          getHandler: () => LogbookController.prototype.registerAuditEvent,
+        } as never,
+        next,
+      ),
+    );
+
+    expect(result).toEqual({ received: { idUsuario: "200028" } });
+  });
+
   it("does not execute the handler when corporate decryption fails", async () => {
     const corporate = {
       intercept: vi.fn().mockRejectedValue(new Error("synthetic crypto failure")),
@@ -201,6 +254,7 @@ describe("logbook custom encryption composition", () => {
 
   it("adds encryption metadata only to functional response leaves", async () => {
     let responseClass: unknown;
+    let nestedMethod: unknown;
     const corporate = {
       intercept: vi.fn(async (context: any, next: { handle: () => any }) =>
         next.handle().pipe(
@@ -208,6 +262,10 @@ describe("logbook custom encryption composition", () => {
             responseClass = Reflect.getMetadata(
               "encryptionClass",
               context.getHandler(),
+            );
+            nestedMethod = getEncryptionMethod(
+              new (responseClass as new () => object)(),
+              "secret",
             );
             return result;
           }),
@@ -244,6 +302,13 @@ describe("logbook custom encryption composition", () => {
         "mensaje",
       ),
     ).toBeUndefined();
+    expect(
+      getEncryptionMethod(
+        new LogbookResponseEncryption(),
+        "resultado",
+      ),
+    ).toBe("RSA_OAEP");
+    expect(nestedMethod).toBe("RSA_OAEP");
     for (const field of ["codigo", "folio", "info", "detalle"]) {
       expect(
         getEncryptionMethod(
@@ -254,10 +319,108 @@ describe("logbook custom encryption composition", () => {
     }
   });
 
+  it("uses RSA_OAEP for nested objects and arrays without changing their shape", async () => {
+    const seenMethods: unknown[] = [];
+    const corporate = {
+      intercept: vi.fn(async (context: any, next: { handle: () => any }) =>
+        next.handle().pipe(
+          map((result: unknown) => {
+            const responseClass = Reflect.getMetadata(
+              "encryptionClass",
+              context.getHandler(),
+            ) as new () => object;
+            const metadata = new responseClass();
+            for (const field of ["name", "active", "code"]) {
+              seenMethods.push(getEncryptionMethod(metadata, field));
+            }
+            return result;
+          }),
+        ),
+      ),
+    } as unknown as EncryptionInterceptorV2;
+    const interceptor = new LogbookEncryptionInterceptor(corporate);
+
+    const output = await firstValueFrom(
+      await interceptor.intercept(
+        {
+          switchToHttp: () => ({ getRequest: () => ({ body: {} }) }),
+          getHandler: () => LogbookController.prototype.queryAuditEvents,
+        } as never,
+        {
+          handle: () =>
+            of({
+              mensaje: "Operación exitosa.",
+              folio: "synthetic-correlation",
+              resultado: [
+                { name: "clear-name", active: true },
+                { code: "clear-code" },
+              ],
+            }),
+        },
+      ),
+    );
+
+    expect(output).toMatchObject({
+      mensaje: "Operación exitosa.",
+      resultado: [
+        { name: "clear-name", active: "true" },
+        { code: "clear-code" },
+      ],
+    });
+    expect(seenMethods).toEqual(["RSA_OAEP", "RSA_OAEP", "RSA_OAEP"]);
+  });
+
+  it("normalizes the individual legacy lookup before encryption", async () => {
+    const getAuditEventUseCase = {
+      execute: vi.fn(async () => ({
+        status: 200,
+        result: {
+          id: "65a160800000000000000001",
+          identity: {
+            userId: "synthetic-user",
+            firstName: "Synthetic",
+          },
+          moduleId: "TEF/DIVISAS",
+          action: "EDITAR",
+          description: "Cambio sintético",
+          hasDetails: true,
+          previousState: { active: false },
+          currentState: { active: true },
+        },
+      })),
+    };
+    const controller = new LogbookController(
+      {} as never,
+      {} as never,
+      getAuditEventUseCase as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const output = await controller.getAuditEvent("65a160800000000000000001");
+
+    expect(output).toMatchObject({
+      mensaje: "Operación exitosa.",
+      folio: expect.any(String),
+      resultado: {
+        id: "65a160800000000000000001",
+        datosAnteriores: { active: false },
+        datosActuales: { active: true },
+      },
+    });
+    expect(output).not.toHaveProperty("codigo");
+  });
+
   it("round-trips a synthetic encrypted payload without encrypting the envelope", async () => {
     const corporate = new EncryptionInterceptorV2(
       new Reflector(),
-      {} as never,
+      {
+        encrypt: vi.fn((_key: string, value: string) => Buffer.from(value)),
+        decryptValue: vi.fn((_key: string, value: string) => value),
+      } as never,
       {} as never,
       {
         encrypt: vi.fn((_key: string, value: string) => `cipher:${value}`),
@@ -301,7 +464,7 @@ describe("logbook custom encryption composition", () => {
       mensaje: "Operación exitosa.",
       folio: "synthetic-correlation",
     });
-    expect((output as any).resultado.secret).toMatch(/^cipher:/);
+    expect((output as any).resultado.secret).toMatch(/^[A-Za-z0-9+/]+=*$/u);
     expect((output as any).codigo).not.toMatch(/^cipher:/);
     expect(request.body.datosAnteriores.nested).toBe("plain:cipher:request-value");
   });

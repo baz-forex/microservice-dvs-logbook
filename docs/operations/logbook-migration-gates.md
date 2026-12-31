@@ -108,13 +108,17 @@ Nest sí) y `logbook-envelope` (prefijo/códigos y `detalle`/`detalles` del
 envelope) fueron aceptadas explícitamente como diferencias de migración; no
 quedaron diferencias bloqueantes en el harness.
 
-Las dos solicitudes legacy disponibles en la colección Bruno se ejecutaron el
-8 de diciembre de 2026 con el environment `LEGACY DEVELOPMENT` y renovación
-local del token. `OBTENER BITÁCORA POR ID` respondió `404` con envelope Java
-válido; `OBTENER BITÁCORA POR FECHA` respondió `500` con envelope Java válido.
-Ambas solicitudes autenticaron correctamente y no devolvieron headers de
-correlación. El `500` permanece como falla de contrato legacy pendiente de
-análisis; no se registra el cuerpo, token ni headers sensibles.
+Las dos solicitudes legacy disponibles en la colección Bruno se ejecutaron con
+el environment `LEGACY DEVELOPMENT` y renovación local del token.
+`OBTENER BITÁCORA POR ID` respondió `200` con envelope Java válido;
+`OBTENER BITÁCORA POR FECHA` respondió `500` con envelope Java válido por la
+omisión de `idUsuario` y el `NullPointerException` conocido en
+`BitacoraDao.find()`. Ambas solicitudes autenticaron correctamente y no
+devolvieron headers de correlación. El `500` se clasifica como excepción
+aprobada por el solicitante el 31 de diciembre de 2026: Java Legacy es
+inmodificable dentro del alcance de este cambio, por lo que no bloquea el gate
+de coordinación; se conserva como riesgo operativo y no se registra el cuerpo,
+token ni headers sensibles.
 
 ### 7.2.2 Preflight local de índices canónicos
 

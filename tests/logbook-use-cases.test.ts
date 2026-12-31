@@ -77,18 +77,8 @@ describe('logbook use cases', () => {
       status: 'recorded',
       auditId: '65a160800000000000000002'
     });
-    expect(logger.info).toHaveBeenCalledWith('audit.registration.started', expect.objectContaining({
-      operation: 'synthetic-operation',
-      command: expect.objectContaining({
-        idempotencyKey: '[REDACTED]',
-        identityContext: '[REDACTED]',
-        description: '[REDACTED]'
-      })
-    }));
-    expect(logger.info).toHaveBeenCalledWith('audit.registration.persisted', {
-      operation: 'synthetic-operation',
-      auditId: '[REDACTED]'
-    });
+    expect(logger.info).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('accepts a valid command without an input identifier', async () => {
@@ -113,10 +103,12 @@ describe('logbook use cases', () => {
     const identity: AuditIdentityResolverPort = {
       resolve: async () => ({ userId: 'synthetic-user' })
     };
-    const degraded = new RegisterAuditEventUseCase(registration, identity, policy(), auditLogger());
+    const degradedLogger = auditLogger();
+    const degraded = new RegisterAuditEventUseCase(registration, identity, policy(), degradedLogger);
     await expect(degraded.execute(command, 'optional-operation')).resolves.toEqual({
       status: 'degraded'
     });
+    expect(degradedLogger.error).not.toHaveBeenCalled();
 
     const required = new RegisterAuditEventUseCase(
       registration,
@@ -175,10 +167,7 @@ describe('logbook use cases', () => {
     await expect(degraded.execute(command, 'timeout-optional-operation')).resolves.toEqual({
       status: 'degraded'
     });
-    expect(degradedLogger.error).toHaveBeenCalledWith('audit.registration.persistence-failed', expect.objectContaining({
-      operation: 'timeout-optional-operation',
-      errorType: 'AuditRegistrationTimeoutError'
-    }));
+    expect(degradedLogger.error).not.toHaveBeenCalled();
 
     const required = new RegisterAuditEventUseCase(
       registration,

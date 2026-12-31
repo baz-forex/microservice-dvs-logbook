@@ -143,7 +143,13 @@ describe('Logbook corporate compatibility', () => {
     const { app } = await createTestApplication();
     await app.init();
     try {
-      const expected = scenario('success');
+      const expected = structuredClone(scenario('success'));
+      const expectedBody = expected.expected.body as {
+        resultado?: { id?: string };
+      };
+      if (expectedBody.resultado) {
+        expectedBody.resultado.id = '${ciphertext}';
+      }
       const correlationId = 'synthetic-logbook-success-correlation';
       const response = await applyHeaders(
         request(app.getHttpServer()).post(expected.request.path),

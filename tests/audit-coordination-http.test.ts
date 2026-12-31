@@ -99,8 +99,10 @@ describe('audit coordination HTTP boundary', () => {
     }));
     expect(response).not.toHaveProperty('huellaOperacion');
     expect(response).toMatchObject({
-      idOperacion: 'operation-http',
-      estadoAuditoria: 'PENDIENTE'
+      resultado: {
+        idOperacion: 'operation-http',
+        estadoAuditoria: 'PENDIENTE'
+      }
     });
   });
 });

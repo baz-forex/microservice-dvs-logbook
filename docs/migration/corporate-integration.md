@@ -34,15 +34,16 @@ corporativa; sólo describen la instalación local observada.
 La integración efectiva usa `UseLogbookEncryption` en los ocho handlers. El
 decorador compone `KeysGuard`, metadata request/response e
 `LogbookEncryptionInterceptor`, que delega las primitivas a
-`EncryptionInterceptorV2`. El algoritmo declarado por la metadata es
-`AES_GCM`; no se implementan primitivas criptográficas locales.
+`EncryptionInterceptorV2`. Los requests funcionales declaran `AES_GCM` y los
+responses funcionales declaran `RSA_OAEP`; no se implementan primitivas
+criptográficas locales.
 
 El adaptador delega con el `ExecutionContext` y el handler originales, por lo
 que `decryptionClass` y `encryptionClass` provienen de `UseLogbookEncryption`.
 No usa `metadataHandler`, una lista fija de campos ni heurística para incluir el
 envelope. Las clases explícitas y su matriz son:
 
-| Operación | Request (`AES_GCM`) | Response (`AES_GCM`) |
+| Operación | Request (`AES_GCM`) | Response (`RSA_OAEP`) |
 | --- | --- | --- |
 | Consulta legacy | `idModulo`, `fechaInicio`, `fechaFin`, `idUsuario` | `resultado` y documentos anidados |
 | Registro interno | `datosAnteriores`, `datosActuales` | `resultado` y documentos anidados |

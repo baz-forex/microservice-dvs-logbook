@@ -22,13 +22,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function normalizeDecryptedValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(normalizeDecryptedValue);
+function normalizeDecryptedValue(
+  value: unknown,
+  preserveNumericString = false,
+): unknown {
+  if (Array.isArray(value)) {
+    return value.map((child) => normalizeDecryptedValue(child));
+  }
   if (!isRecord(value)) {
     if (typeof value !== "string") return value;
     if (value === "true") return true;
     if (value === "false") return false;
-    if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value)) return Number(value);
+    if (!preserveNumericString && /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value)) {
+      return Number(value);
+    }
     if (value.startsWith("{") || value.startsWith("[")) {
       try {
         return normalizeDecryptedValue(JSON.parse(value) as unknown);
@@ -44,6 +51,22 @@ function normalizeDecryptedValue(value: unknown): unknown {
       normalizeDecryptedValue(child),
     ]),
   );
+}
+
+function stringifyFunctionalLeaves(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stringifyFunctionalLeaves);
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [
+        key,
+        stringifyFunctionalLeaves(child),
+      ]),
+    );
+  }
+  if (typeof value === "boolean" || typeof value === "number") {
+    return String(value);
+  }
+  return value;
 }
 
 function hasEncryptedMaterial(value: unknown): boolean {
@@ -72,21 +95,24 @@ function addNestedMetadata(
   target: object,
   value: unknown,
   changes: MetadataChange[],
+  method: Parameters<typeof EncryptionMethod>[0],
 ): void {
   if (Array.isArray(value)) {
     value.forEach((item, index) => {
       if (typeof item === "string") {
-        addMetadata(target, String(index), changes);
+        addMetadata(target, String(index), changes, method);
       } else {
-        addNestedMetadata(target, item, changes);
+        addNestedMetadata(target, item, changes, method);
       }
     });
     return;
   }
   if (!isRecord(value)) return;
   for (const [key, child] of Object.entries(value)) {
-    if (typeof child === "string") addMetadata(target, key, changes);
-    addNestedMetadata(target, child, changes);
+    if (typeof child === "string" || Array.isArray(child)) {
+      addMetadata(target, key, changes, method);
+    }
+    addNestedMetadata(target, child, changes, method);
   }
 }
 
@@ -94,11 +120,15 @@ function addMetadata(
   target: object,
   key: string,
   changes: MetadataChange[],
+  method: Parameters<typeof EncryptionMethod>[0],
 ): void {
   const previous = getEncryptionMethod(target, key);
-  if (previous === "AES_GCM") return;
+  if (previous === method) return;
+  if (previous !== undefined) {
+    throw new Error(`Encryption metadata conflict for ${key}`);
+  }
   const before = new Set(Reflect.getMetadataKeys(target, key));
-  EncryptionMethod("AES_GCM")(target, key);
+  EncryptionMethod(method)(target, key);
   const metadataKey = Reflect.getMetadataKeys(target, key).find(
     (candidate) => !before.has(candidate),
   );
@@ -112,11 +142,11 @@ function restoreMetadata(changes: MetadataChange[]): void {
   for (const { target, key, previous, metadataKey } of changes.reverse()) {
     if (previous === undefined && metadataKey !== undefined) {
       Reflect.deleteMetadata(metadataKey, target, key);
-    }
-    else EncryptionMethod(previous as Parameters<typeof EncryptionMethod>[0])(
-      target,
-      key,
-    );
+    } else
+      EncryptionMethod(previous as Parameters<typeof EncryptionMethod>[0])(
+        target,
+        key,
+      );
   }
 }
 
@@ -154,6 +184,7 @@ export class LogbookEncryptionInterceptor implements NestInterceptor {
             (decryptionClass as new () => object).prototype,
             value,
             requestMetadataChanges,
+            "AES_GCM",
           );
         }
       }
@@ -166,8 +197,18 @@ export class LogbookEncryptionInterceptor implements NestInterceptor {
           for (const [field, value] of temporarilyRemoved) {
             currentBody[field] = value;
           }
+          const requestMetadata = decryptionClass
+            ? new decryptionClass()
+            : undefined;
           for (const field of Object.keys(currentBody)) {
-            currentBody[field] = normalizeDecryptedValue(currentBody[field]);
+            const isProtectedScalar =
+              typeof currentBody[field] === "string" &&
+              requestMetadata !== undefined &&
+              getEncryptionMethod(requestMetadata, field) !== undefined;
+            currentBody[field] = normalizeDecryptedValue(
+              currentBody[field],
+              isProtectedScalar,
+            );
           }
         }
         const encryptionClass = Reflect.getMetadata(
@@ -176,15 +217,21 @@ export class LogbookEncryptionInterceptor implements NestInterceptor {
         ) as (new () => object) | undefined;
         return next.handle().pipe(
           map((result) => {
-            const functional = isRecord(result) && "resultado" in result
-              ? result.resultado
-              : undefined;
+            const functional =
+              isRecord(result) && "resultado" in result
+                ? result.resultado
+                : undefined;
             if (encryptionClass && functional !== undefined) {
+              const encryptedShape = stringifyFunctionalLeaves(functional);
               addNestedMetadata(
                 encryptionClass.prototype,
-                functional,
+                encryptedShape,
                 responseMetadataChanges,
+                "RSA_OAEP",
               );
+              return isRecord(result)
+                ? { ...result, resultado: encryptedShape }
+                : result;
             }
             return result;
           }),

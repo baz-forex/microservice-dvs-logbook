@@ -1,6 +1,18 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
-import { AUDIT_ACTIONS, AUDIT_LIMITS, type AuditAction, type AuditDocument } from '../domain/audit-event';
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import {
+  IsIn,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from "class-validator";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_LIMITS,
+  type AuditAction,
+  type AuditDocument,
+} from "../domain/audit-event";
 
 export class CreateAuditEventDto {
   @ApiProperty({ maxLength: AUDIT_LIMITS.identifier })

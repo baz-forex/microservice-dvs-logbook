@@ -1,15 +1,45 @@
 import { EncryptionMethod } from "@gs/crypto";
-import type { AuditDocument } from "../domain/audit-event";
-
-const EncryptedField = (target: object, propertyKey: string) => {
-  EncryptionMethod("RSA_OAEP")(target, propertyKey);
-};
+import type { AuditAction, AuditDocument } from "../domain/audit-event";
+import { ReconciliationResult } from "../domain/audit-coordination";
 
 /**
  * Presentation metadata for fields whose content belongs to the audit payload.
  * The envelope is intentionally absent from every metadata class.
  */
-export class LogbookRequestEncryption {
+export class RegisterAuditRequestEncryption {
+  @EncryptionMethod("AES_GCM")
+  idOperacion?: String;
+
+  @EncryptionMethod("AES_GCM")
+  claveIdempotencia?: String;
+
+  @EncryptionMethod("AES_GCM")
+  idUsuario?: String;
+
+  @EncryptionMethod("AES_GCM")
+  idModulo?: String;
+
+  @EncryptionMethod("AES_GCM")
+  tipoAccion?: AuditAction;
+
+  @EncryptionMethod("AES_GCM")
+  descripcion?: String;
+
+  @EncryptionMethod("AES_GCM")
+  motivo?: String;
+
+  @EncryptionMethod("AES_GCM")
+  resultado?: String;
+
+  @EncryptionMethod("AES_GCM")
+  nombre?: String;
+
+  @EncryptionMethod("AES_GCM")
+  apellidoPaterno?: String;
+
+  @EncryptionMethod("AES_GCM")
+  apellidoMaterno?: String;
+
   @EncryptionMethod("AES_GCM")
   datosAnteriores?: AuditDocument;
 
@@ -18,17 +48,62 @@ export class LogbookRequestEncryption {
 
   @EncryptionMethod("AES_GCM")
   datosVerificados?: AuditDocument;
-
-  @EncryptionMethod("AES_GCM")
-  resultado?: string;
 }
 
+export class CoordinationRequestEncryption {
+  @EncryptionMethod("AES_GCM")
+  idOperacion?: String;
+
+  @EncryptionMethod("AES_GCM")
+  claveIdempotencia?: String;
+
+  @EncryptionMethod("AES_GCM")
+  idUsuario?: String;
+
+  @EncryptionMethod("AES_GCM")
+  idModulo?: String;
+
+  @EncryptionMethod("AES_GCM")
+  tipoAccion?: AuditAction;
+
+  @EncryptionMethod("AES_GCM")
+  descripcion?: String;
+
+  @EncryptionMethod("AES_GCM")
+  motivo?: String;
+
+  @EncryptionMethod("AES_GCM")
+  resultado?: ReconciliationResult;
+
+  @EncryptionMethod("AES_GCM")
+  nombre?: String;
+
+  @EncryptionMethod("AES_GCM")
+  apellidoPaterno?: String;
+
+  @EncryptionMethod("AES_GCM")
+  apellidoMaterno?: String;
+
+  @EncryptionMethod("AES_GCM")
+  datosAnteriores?: AuditDocument;
+
+  @EncryptionMethod("AES_GCM")
+  datosActuales?: AuditDocument;
+
+  @EncryptionMethod("AES_GCM")
+  datosVerificados?: AuditDocument;
+}
+
+/**
+ * Metadata marker for handlers that do not have functional request data.
+ */
+export class EmptyRequestEncryption {}
+
 export class LogbookResponseEncryption {
-  @EncryptedField
+  @EncryptionMethod("RSA_OAEP")
   resultado?: unknown;
 }
 
-export class RegisterAuditRequestEncryption extends LogbookRequestEncryption {}
 export class QueryAuditRequestEncryption {
   @EncryptionMethod("AES_GCM")
   idModulo?: string;
@@ -42,5 +117,4 @@ export class QueryAuditRequestEncryption {
   @EncryptionMethod("AES_GCM")
   idUsuario?: string;
 }
-export class CoordinationRequestEncryption extends LogbookRequestEncryption {}
 export class LogbookResultEncryption extends LogbookResponseEncryption {}

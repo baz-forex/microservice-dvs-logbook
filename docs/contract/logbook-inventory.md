@@ -258,7 +258,7 @@ conserva `KeysGuard` y la autorización de consumidor existentes, y adapta
 La metadata efectiva se conserva en el handler original; el adaptador no crea un
 handler sustituto ni una política global de campos. La matriz vigente es:
 
-| Handler/operación | Request protegido (`AES_GCM`) | Response protegido (`AES_GCM`) | Envelope excluido |
+| Handler/operación | Request protegido (`AES_GCM`) | Response protegido (`RSA_OAEP`) | Envelope excluido |
 | --- | --- | --- | --- |
 | `POST /api/bitacora` | `idModulo`, `fechaInicio`, `fechaFin`, `idUsuario` | `resultado` y documentos funcionales anidados que devuelva la operación | `codigo`, `mensaje`, `folio`, `info`, `detalle`, status y correlación |
 | `GET /api/bitacora/:idBitacora` | campos declarados por `QueryAuditRequestEncryption` cuando existan en el payload | `resultado` y documentos funcionales anidados | mismos campos públicos |
@@ -272,9 +272,9 @@ metadata durante la transformación corporativa; no agrega campos del envelope
 ni persiste metadata. Los valores opcionales permitidos en claro se restauran
 antes de la validación. Una falla de transformación aborta antes del handler.
 
-- El material funcional de `datosAnteriores`, `datosActuales`,
-  `datosVerificados` y `resultado` usa `AES_GCM` cuando el consumidor envía
-  ciphertext corporativo válido.
+- El material funcional de `datosAnteriores`, `datosActuales` y
+  `datosVerificados` usa `AES_GCM` en requests. El `resultado` y sus hojas
+  funcionales anidadas usan `RSA_OAEP` en responses.
 - La política recorre objetos y arreglos anidados sin cambiar su forma. Los
   valores desencriptados se normalizan sólo para booleanos, números, arreglos y
   objetos JSON; no se convierten headers ni metadata a texto cifrado.
